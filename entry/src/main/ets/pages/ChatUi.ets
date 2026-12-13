@@ -219,4 +219,16 @@ export class ChatMetrics {
   static readonly BADGE_MIN_WIDTH: number = 20;
   static readonly BADGE_RADIUS: number = 10;
   static readonly BADGE_PAD_H: number = 6;
+  /** 侧栏默认宽（tweb $default-column-width 360px） */
+  static readonly LIST_WIDTH: number = 360;
+  /** 行胶囊半径（tweb $row-border-radius = $border-radius-medium 1rem = 16px） */
+  static readonly ROW_PILL_RADIUS: number = 16;
+  /** 列表两侧留白（tweb ul.chatlist padding 0 .5rem = 8px） */
+  static readonly LIST_SIDE_INSET: number = 8;
+  /** 行内边距水平（tweb .row padding-inline 1rem = 16px） */
+  static readonly ROW_PAD_H: number = 16;
+  /** 搜索框高（tweb .input-search --height 44px） */
+  static readonly SEARCH_HEIGHT: number = 44;
+  /** 搜索框半径（tweb --border-radius: calc(var(--height) / 2) = 22px 胶囊） */
+  static readonly SEARCH_RADIUS: number = 22;
 }
