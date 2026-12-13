@@ -1520,41 +1520,48 @@ export struct MessageBubble {
   @Builder
   textBubble() {
     Column() {
-      if (this.model.text.length > 0) {
-        this.richBody(this.model.segments, this.model.text, 16, 21)
-      } else {
-        // 媒体类型占位（语音/动图/贴纸 M5 实装）或未知类型兜底——占位不崩溃
-        Text(this.model.placeholder.length > 0 ? this.model.placeholder : '[暂不支持的消息类型]')
-          .fontSize(13)
-          .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+      // T5 时间同行化：正文 layoutWeight + meta 右置——短消息时间贴正文右侧，
+      // 长消息时间沉右下角，不再独占一行（官方 float:right / tdesktop 内联 meta 语义）
+      Row({ space: 6 }) {
+        Column() {
+          if (this.model.text.length > 0) {
+            this.richBody(this.model.segments, this.model.text, 16, 21)
+          } else {
+            // 媒体类型占位（语音/动图/贴纸 M5 实装）或未知类型兜底——占位不崩溃
+            Text(this.model.placeholder.length > 0 ? this.model.placeholder : '[暂不支持的消息类型]')
+              .fontSize(13)
+              .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+          }
+        }
+        .layoutWeight(1)
+        if (!this.model.groupedWithNext || this.model.sendState === BubbleSendState.FAILED) {
+          Row({ space: 4 }) {
+            if (this.model.sendState === BubbleSendState.FAILED) {
+              Text(this.model.errorText.length > 0 ? this.model.errorText : '发送失败')
+                .fontSize(10)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .constraintSize({ maxWidth: 120 })
+                .fontColor(ChatUi.BUBBLE_ERROR)
+            }
+            if (this.model.edited) {
+              Text('已编辑')
+                .fontSize(12)
+                .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+            }
+            Text(this.model.timeText)
+              .fontSize(12)
+              .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+            this.stateMark()
+          }
+          .alignItems(VerticalAlign.Center)
+          // 官方 meta 下沉语义（float top 0.375rem）：时间悬入底部 padding，略低于正文底
+          .margin({ bottom: -4 })
+        }
       }
+      .alignItems(VerticalAlign.Bottom)
       if (this.model.reactionEmojis.length > 0) {
         this.reactionChipsRow()
-      }
-      if (!this.model.groupedWithNext || this.model.sendState === BubbleSendState.FAILED) {
-        Row({ space: 4 }) {
-        if (this.model.sendState === BubbleSendState.FAILED) {
-          Text(this.model.errorText.length > 0 ? this.model.errorText : '发送失败')
-            .fontSize(10)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .constraintSize({ maxWidth: '60%' })
-            .fontColor(ChatUi.BUBBLE_ERROR)
-        }
-        if (this.model.edited) {
-          Text('已编辑')
-            .fontSize(12)
-            .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
-        }
-        Text(this.model.timeText)
-          .fontSize(12)
-          .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
-        this.stateMark()
-      }
-      .width('100%')
-      .justifyContent(FlexAlign.End)
-      .alignItems(VerticalAlign.Center)
-      .margin({ top: 2 })
       }
     }
     .constraintSize({ maxWidth: 464 })
