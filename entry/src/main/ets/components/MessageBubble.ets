@@ -390,7 +390,7 @@ export struct MessageBubble {
   }
 
   build() {
-    Row({ space: 8 }) {
+    Row({ space: 0 }) {
       if (this.model.isOutgoing) {
         Blank()
           .layoutWeight(1)
@@ -498,7 +498,8 @@ export struct MessageBubble {
       }
     }
     .width('100%')
-    .padding({ left: 12, right: 12, top: 0, bottom: 0 })
+    // tdesktop msgMargin: margins(16, 6, 56, 2)——左 16（头像紧贴气泡），右 56 留给滚动条区
+    .padding({ left: 16, right: 56, top: 0, bottom: 0 })
     // 多选模式：行点击切换选中（M7-D3；内部业务点击已短路）
     .onClick((): void => {
       if (this.selectionMode && this.model.messageId > 0) {
@@ -590,9 +591,9 @@ export struct MessageBubble {
   }
 
   private groupedRadius(): BorderRadiuses {
-    // tweb $bubble-border-radius-big 15 / $bubble-border-radius-medium 5
-    const r: number = 15;
-    const s: number = 5;
+    // tdesktop chat.style：bubbleRadiusLarge 16 / bubbleRadiusSmall = roundRadiusLarge 12
+    const r: number = 16;
+    const s: number = 12;
     // incoming 收左上/左下，outgoing 收右上/右下（组内相邻侧 5；BorderRadiuses 为对象接口）；
     // 尾侧底角：有尾巴时归零（官方 Tail 角语义）
     const tail: boolean = this.tailVisible();
@@ -606,12 +607,9 @@ export struct MessageBubble {
   }
 
 
-  /** incoming 发丝描边（outgoing 无边框） */
+  /** 气泡无描边（tdesktop Night 气泡为纯色块，无发丝边） */
   private bubbleBorder(): BorderOptions {
-    if (this.model.isOutgoing) {
-      return { width: 0 };
-    }
-    return { width: 0.5, color: '#14FFFFFF' };
+    return { width: 0 };
   }
 
   /**
@@ -1033,8 +1031,9 @@ export struct MessageBubble {
       .alignItems(VerticalAlign.Center)
       }
     }
-    .constraintSize({ maxWidth: 464 })
-    .padding({ left: 8, right: 8, top: 4, bottom: 5 })
+    // tdesktop chat.style：msgMaxWidth 430 / msgPadding margins(11,8,11,8)
+    .constraintSize({ maxWidth: 430 })
+    .padding({ left: 11, right: 11, top: 8, bottom: 8 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
     // UI 打磨：outgoing 垂直渐变蓝（覆盖底色）；incoming 发丝描边提层次
@@ -1501,8 +1500,9 @@ export struct MessageBubble {
       .margin({ top: 2 })
       }
     }
-    .constraintSize({ maxWidth: 464 })
-    .padding({ left: 8, right: 8, top: 4, bottom: 5 })
+    // tdesktop chat.style：msgMaxWidth 430 / msgPadding margins(11,8,11,8)
+    .constraintSize({ maxWidth: 430 })
+    .padding({ left: 11, right: 11, top: 8, bottom: 8 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
     // UI 打磨：outgoing 垂直渐变蓝（覆盖底色）；incoming 发丝描边提层次
@@ -1520,20 +1520,18 @@ export struct MessageBubble {
   @Builder
   textBubble() {
     Column() {
-      // T5 时间同行化：正文 layoutWeight + meta 右置——短消息时间贴正文右侧，
-      // 长消息时间沉右下角，不再独占一行（官方 float:right / tdesktop 内联 meta 语义）
+      // tdesktop 语义：气泡贴合内容宽度，时间 inline 贴正文右侧（短消息同行，长消息沉底部）
       Row({ space: 6 }) {
         Column() {
           if (this.model.text.length > 0) {
-            this.richBody(this.model.segments, this.model.text, 16, 21)
+            this.richBody(this.model.segments, this.model.text, 14, 18)
           } else {
             // 媒体类型占位（语音/动图/贴纸 M5 实装）或未知类型兜底——占位不崩溃
             Text(this.model.placeholder.length > 0 ? this.model.placeholder : '[暂不支持的消息类型]')
-              .fontSize(13)
+              .fontSize(14)
               .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
           }
         }
-        .layoutWeight(1)
         if (!this.model.groupedWithNext || this.model.sendState === BubbleSendState.FAILED) {
           Row({ space: 4 }) {
             if (this.model.sendState === BubbleSendState.FAILED) {
@@ -1550,7 +1548,7 @@ export struct MessageBubble {
                 .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
             }
             Text(this.model.timeText)
-              .fontSize(12)
+              .fontSize(13)
               .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
             this.stateMark()
           }
@@ -1564,8 +1562,9 @@ export struct MessageBubble {
         this.reactionChipsRow()
       }
     }
-    .constraintSize({ maxWidth: 464 })
-    .padding({ left: 8, right: 8, top: 4, bottom: 5 })
+    // tdesktop chat.style：msgMaxWidth 430 / msgPadding margins(11,8,11,8)
+    .constraintSize({ maxWidth: 430 })
+    .padding({ left: 11, right: 11, top: 8, bottom: 8 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
     // UI 打磨：outgoing 垂直渐变蓝（覆盖底色）；incoming 发丝描边提层次

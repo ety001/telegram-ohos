@@ -36,13 +36,17 @@ export class ChatUi {
   // tmp/tdesktop-theme-spec.md；键名注释即官方 palette 键） ----------------
   static readonly NAV_BG: string = '#17212B'; // windowBg
   static readonly LIST_BG: string = '#17212B'; // windowBg
-  static readonly CHAT_BG: string = '#000E16'; // Night 壁纸实色（1×1 background.png）
-  static readonly SEARCH_BG: string = '#232E3C'; // windowBgOver
+  static readonly CHAT_BG: string = '#0E1621'; // 聊天区底（实测 Night 窗口聊天列 rgb(14,22,33)）
+  static readonly SEARCH_BG: string = '#242F3D'; // 搜索框实测 rgb(36,47,61)（windowBgOver）
   static readonly INPUT_BG: string = '#17212B'; // historyComposeAreaBg（平贴，非浮卡）
   static readonly ACCENT: string = '#5288C1'; // windowBgActive（发送图标/主按钮）
   static readonly TEXT_PRIMARY: string = '#F5F5F5'; // windowFg
   static readonly TEXT_SECONDARY: string = '#708499'; // windowSubTextFg
   static readonly ROW_PRESSED_BG: string = '#24303D'; // windowBgRipple
+  /** 会话行选中底（dialogsBgActive，实测桌面前台会话行 rgb(43,82,120)） */
+  static readonly LIST_ROW_ACTIVE: string = '#2B5278';
+  /** 会话行悬停底（dialogsBgOver） */
+  static readonly LIST_ROW_HOVER: string = '#202B36';
   static readonly BADGE_BG: string = '#4082BC'; // 未读角标（dialogs palette）
   static readonly BADGE_MUTED_BG: string = '#3E546A'; // 静音未读角标
   /** 本地草稿前缀色（Telegram 语义：未发送内容警示红） */
@@ -195,40 +199,68 @@ export class ChatUi {
 }
 
 /**
- * PC（md/lg）形态布局规格令牌，对齐官方桌面端 Web K（tweb）源码实值：
- * - 侧栏/行：src/scss/variables.scss、partials/_row.scss、partials/_chatlist.scss；
- * - 气泡：partials/_chatVariables.scss、partials/_chatBubble.scss；
- * - 消息正文/时间：Web A src/components/middle/message/_message-content.scss、MessageMeta.scss。
- * 配色不在此处——仍走 ChatUi 的 tdesktop Night palette。
- * 单位：vp/fp。移动端（sm）形态暂不对齐，维持既有视觉。
+ * PC（md/lg）形态布局规格令牌，对齐 Telegram Desktop v5.7.2 官方 style 文件实值：
+ * - 会话列表行：Telegram/SourceFiles/dialogs/dialogs.style（defaultDialogRow）
+ *      height 62 / padding margins(10,8,10,8) / photoSize 46 / nameLeft 68 / nameTop 10 / textTop 34
+ *      dialogsDateFont 13px、dialogsUnreadHeight 19px、dialogsUnreadPadding 5px、dialogsUnreadFont 12px bold
+ * - 列表列宽：window.style columnMinimalWidthLeft 260 / dialogsWithChatWidthRatio 默认 0.3125
+ *   （实测 1200/1500/1806 宽窗口分界 378/472/567 三点线性吻合）
+ * 配色不在此处——仍走 ChatUi 的 tdesktop Night palette。单位：vp/fp（1vp ≡ 官方 1px @100% 缩放）。
+ * 移动端（sm）形态暂不对齐，维持既有视觉。
  */
 export class ChatMetrics {
-  // ---------------- 会话列表行 ----------------
-  /** 会话头像：tweb .row-media-bigger 3.375rem = 54px */
-  static readonly ROW_AVATAR: number = 54;
-  /** 行高：tweb 行内容撑高 66-72px（avatar 54 + padding-block 6×2 起），取 68 */
-  static readonly ROW_HEIGHT: number = 68;
-  /** 标题字号：tweb dialog-title var(--font-size) = 16px */
-  static readonly ROW_TITLE_FONT: number = 16;
-  /** 预览/草稿字号：tweb --font-size-14 = 14px */
+  // ---------------- 会话列表行（defaultDialogRow） ----------------
+  /** 行高 dialogsRowHeight = 62 */
+  static readonly ROW_HEIGHT: number = 62;
+  /** 头像 photoSize = 46 */
+  static readonly ROW_AVATAR: number = 46;
+  /** 行内边距水平 padding.left/right = 10 */
+  static readonly ROW_PAD_H: number = 10;
+  /** 头像距行顶 padding.top = 8 */
+  static readonly ROW_AVATAR_TOP: number = 8;
+  /** 文字列起点 nameLeft/textLeft = 68 → 头像右缘 56 + 12 */
+  static readonly ROW_TEXT_SKIP: number = 12;
+  /** 标题行顶 nameTop = 10 */
+  static readonly ROW_NAME_TOP: number = 10;
+  /** 预览行顶 textTop = 34（= 标题行底 28 + 6） */
+  static readonly ROW_TEXT_TOP: number = 34;
+  /** 标题行盒高（34 - 10 - 6 间距） */
+  static readonly ROW_NAME_HEIGHT: number = 18;
+  /** 标题字号：semiboldFont 14 */
+  static readonly ROW_TITLE_FONT: number = 14;
+  /** 预览字号：normalFont 14 */
   static readonly ROW_SUBTITLE_FONT: number = 14;
-  /** 时间字号：tweb .dialog-title-details .75rem = 12px */
-  static readonly ROW_TIME_FONT: number = 12;
-  /** 未读角标：20px 高胶囊（tweb badge --size 1.25rem = 20px） */
-  static readonly BADGE_HEIGHT: number = 20;
-  static readonly BADGE_MIN_WIDTH: number = 20;
-  static readonly BADGE_RADIUS: number = 10;
-  static readonly BADGE_PAD_H: number = 6;
-  /** 侧栏默认宽（tweb $default-column-width 360px） */
-  static readonly LIST_WIDTH: number = 360;
-  /** 行胶囊半径（tweb $row-border-radius = $border-radius-medium 1rem = 16px） */
-  static readonly ROW_PILL_RADIUS: number = 16;
-  /** 列表两侧留白（tweb ul.chatlist padding 0 .5rem = 8px） */
-  static readonly LIST_SIDE_INSET: number = 8;
-  /** 行内边距水平（tweb .row padding-inline 1rem = 16px） */
-  static readonly ROW_PAD_H: number = 16;
-  /** 搜索框高（tweb .input-search --height 44px） */
-  static readonly SEARCH_HEIGHT: number = 44;
-  /** 搜索框半径（tweb --border-radius: calc(var(--height) / 2) = 22px 胶囊） */
-  static readonly SEARCH_RADIUS: number = 22;
+  /** 时间字号 dialogsDateFont = 13 */
+  static readonly ROW_TIME_FONT: number = 13;
+  /** 未读角标：dialogsUnreadHeight 19 / 半径 9.5 / 内边距 5 / 字 12 bold */
+  static readonly BADGE_HEIGHT: number = 19;
+  static readonly BADGE_MIN_WIDTH: number = 19;
+  static readonly BADGE_RADIUS: number = 9.5;
+  static readonly BADGE_PAD_H: number = 5;
+  static readonly BADGE_FONT: number = 12;
+  // ---------------- 列表列 ----------------
+  /** 列表列宽比例（dialogsWithChatWidthRatio 默认值，实测三点拟合 0.3125） */
+  static readonly LIST_WIDTH_RATIO: number = 0.3125;
+  /** 列表列最小宽 columnMinimalWidthLeft = 260 */
+  static readonly LIST_MIN_WIDTH: number = 260;
+  /** 单栏折叠阈值：columnMinimalWidthLeft + columnMinimalWidthMain = 260 + 380 */
+  static readonly ONE_COLUMN_MAX: number = 640;
+  /** 行不设胶囊圆角（桌面端行底色铺满整行） */
+  static readonly ROW_PILL_RADIUS: number = 0;
+  /** 列表两侧无留白（桌面端行/搜索框贴列边） */
+  static readonly LIST_SIDE_INSET: number = 0;
+  /** 列表顶栏高（菜单按钮 + 搜索框所在行；实测内容 32~85） */
+  static readonly TOP_BAR_HEIGHT: number = 54;
+  /** 搜索框高（实测 35，顶栏内垂直居中） */
+  static readonly SEARCH_HEIGHT: number = 35;
+  /** 搜索框半径（胶囊 35/2） */
+  static readonly SEARCH_RADIUS: number = 17.5;
+  /** 搜索框左起点（菜单按钮区宽，实测胶囊 x 从 66 开始） */
+  static readonly SEARCH_LEFT: number = 66;
+  /** 搜索框距列右缘（实测 567-552 = 15） */
+  static readonly SEARCH_RIGHT: number = 15;
+  /** 菜单按钮（汉堡）图标宽 22 / 条高 2 / 条间距 5 */
+  static readonly MENU_ICON_W: number = 22;
+  static readonly MENU_BAR_H: number = 2;
+  static readonly MENU_BAR_GAP: number = 5;
 }
