@@ -422,15 +422,17 @@ export struct MessageBubble {
           .height(20)
           .translate({ x: -8, y: -8 })
         }
-        // 尾巴（M7-C1）：组尾 + 气泡型消息，sender 侧底角向外伸 6px（官方 bubble_tail 语义）
+        // 尾巴（M7-C1/T4）：组尾 + 气泡型消息，按 Web A 官方 9×18 轮廓重画
+        // （直边贴气泡侧缘，顶点在上，外弧向下渐宽至 ~6.7px，底边高于气泡底 ~2px）
         if (this.tailVisible()) {
           Path()
-            .width(6)
-            .height(10)
+            .width(9)
+            .height(18)
             .commands(this.model.isOutgoing ?
-              'M6 0 L6 10 C3.2 9.2 0.6 6.8 0 2.4 L0 0 Z' : 'M0 0 L0 10 C2.8 9.2 5.4 6.8 6 2.4 L6 0 Z')
+              'M6 18 H0 V0 C0.19 2.84 0.88 5.77 2.05 8.78 C2.95 11.11 4.5 13.27 6.68 15.26 C7.35 16.1 6.65 17.5 6 18 Z' :
+              'M3 18 H9 V0 C8.81 2.84 8.12 5.77 6.95 8.78 C6.05 11.11 4.5 13.27 2.32 15.26 C1.65 16.1 2.35 17.5 3 18 Z')
             .fill(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
-            .translate({ x: this.model.isOutgoing ? 6 : -6, y: -2 })
+            .translate({ x: this.model.isOutgoing ? 9 : -9, y: -2 })
         }
         Column() {
         // 群聊发送者昵称（组首着色，仅非私聊 + incoming + 组首）
