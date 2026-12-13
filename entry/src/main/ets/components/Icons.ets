@@ -179,39 +179,38 @@ export struct BackIcon {
 export struct SmileIcon {
   iconSize: number = 22;
   iconColor: string = '#6C7883';
-  lineWidth: number = 1.8;
+  lineWidth: number = 1.5;
 
+  /** 按官方 composer 笑脸实测轮廓（22×22）：外环 stroke2、方点眼 3×3、下弯嘴弧 10 宽 4 高 */
   build() {
     Stack() {
-      // 外圆环
       Circle()
-        .width(this.iconSize * 0.86)
-        .height(this.iconSize * 0.86)
+        .width(this.iconSize - this.lineWidth)
+        .height(this.iconSize - this.lineWidth)
         .fillOpacity(0)
         .stroke(this.iconColor)
         .strokeWidth(this.lineWidth)
-      // 左眼
-      Circle()
-        .width(this.iconSize * 0.09)
-        .height(this.iconSize * 0.09)
+      Rect()
+        .width(this.iconSize * 0.15)
+        .height(this.iconSize * 0.15)
+        .radius(this.iconSize * 0.03)
         .fill(this.iconColor)
-        .translate({ x: -this.iconSize * 0.16, y: -this.iconSize * 0.14 })
-      // 右眼
-      Circle()
-        .width(this.iconSize * 0.09)
-        .height(this.iconSize * 0.09)
+        .translate({ x: -this.iconSize * 0.21, y: -this.iconSize * 0.08 })
+      Rect()
+        .width(this.iconSize * 0.15)
+        .height(this.iconSize * 0.15)
+        .radius(this.iconSize * 0.03)
         .fill(this.iconColor)
-        .translate({ x: this.iconSize * 0.16, y: -this.iconSize * 0.14 })
-      // 微笑弧嘴（下弯弧线）
+        .translate({ x: this.iconSize * 0.21, y: -this.iconSize * 0.08 })
       Path()
-        .width(this.iconSize * 0.5)
-        .height(this.iconSize * 0.3)
-        .commands(`M${this.iconSize * 0.06} ${this.iconSize * 0.06} A ${this.iconSize * 0.19} ${this.iconSize * 0.19} 0 0 0 ${this.iconSize * 0.44} ${this.iconSize * 0.06}`)
+        .width(this.iconSize * 0.52)
+        .height(this.iconSize * 0.13)
+        .commands(`M0 0 Q${this.iconSize * 0.26} ${this.iconSize * 0.13} ${this.iconSize * 0.52} 0`)
         .fillOpacity(0)
         .stroke(this.iconColor)
         .strokeWidth(this.lineWidth)
         .strokeLineCap(LineCapStyle.Round)
-        .translate({ x: this.iconSize * 0.0, y: this.iconSize * 0.18 })
+        .translate({ y: this.iconSize * 0.16 })
     }
     .width(this.iconSize)
     .height(this.iconSize)
@@ -257,7 +256,7 @@ export struct CalendarIcon {
         .fillOpacity(0)
         .stroke(this.iconColor)
         .strokeWidth(this.lineWidth)
-        .translate({ y: this.iconSize * 0.1 })
+        .translate({ y: this.iconSize * 0.16 })
       Rect()
         .width(this.iconSize * 0.78)
         .height(this.lineWidth)
@@ -285,37 +284,43 @@ export struct CalendarIcon {
 @Component
 export struct MicIcon {
   iconSize: number = 20;
-  iconColor: string = '#F5F5F5';
-  lineWidth: number = 1.8;
+  iconColor: string = '#6C7883';
+  lineWidth: number = 2;
 
+  /**
+   * 官方 composer 麦克风（实测 18×24，纯描边）：胶囊 8×13 圆角 4、支架 U 形 18×9
+   * 圆底、竖杆 2×3。支架用 border 三边绘制 —— ArkUI Path 的内置缩放会让描边形状
+   * 缩到 0.6 倍且错位（见 M7-Q6），border/rect 这类布局级绘制才是稳定的。
+   */
   build() {
     Stack() {
       // 胶囊头
       Rect()
-        .width(this.iconSize * 0.34)
-        .height(this.iconSize * 0.52)
-        .radius(this.iconSize * 0.17)
-        .fill(this.iconColor)
-        .translate({ y: -this.iconSize * 0.2 })
-      // 支架弧
-      Path()
-        .width(this.iconSize * 0.56)
-        .height(this.iconSize * 0.34)
-        .commands(`M${this.iconSize * 0.03} ${this.iconSize * 0.06} L${this.iconSize * 0.03} ${this.iconSize * 0.14} C ${this.iconSize * 0.03} ${this.iconSize * 0.28} ${this.iconSize * 0.53} ${this.iconSize * 0.28} ${this.iconSize * 0.53} ${this.iconSize * 0.14} L${this.iconSize * 0.53} ${this.iconSize * 0.06}`)
+        .width(this.iconSize * 0.4)
+        .height(this.iconSize * 0.65)
+        .radius(this.iconSize * 0.2)
         .fillOpacity(0)
         .stroke(this.iconColor)
         .strokeWidth(this.lineWidth)
-        .strokeLineCap(LineCapStyle.Round)
-        .translate({ y: this.iconSize * 0.08 })
+        .translate({ y: -this.iconSize * 0.175 })
+      // 支架（U 形：左右 + 圆底）
+      Row()
+        .width(this.iconSize * 0.9)
+        .height(this.iconSize * 0.45)
+        .border({
+          width: { left: this.lineWidth, right: this.lineWidth, bottom: this.lineWidth },
+          color: this.iconColor,
+          radius: { bottomLeft: this.iconSize * 0.4, bottomRight: this.iconSize * 0.4 }
+        })
+        .translate({ y: this.iconSize * 0.2 })
       // 竖杆
       Rect()
         .width(this.lineWidth)
-        .height(this.iconSize * 0.16)
-        .radius(this.lineWidth / 2)
+        .height(this.iconSize * 0.15)
         .fill(this.iconColor)
-        .translate({ y: this.iconSize * 0.4 })
+        .translate({ y: this.iconSize * 0.5 })
     }
-    .width(this.iconSize)
-    .height(this.iconSize)
+    .width(this.iconSize * 0.9)
+    .height(this.iconSize * 1.2)
   }
 }

@@ -1077,12 +1077,18 @@ export struct ChatPanel {
           .onClick((): void => {
             this.togglePanel();
           })
-          MicIcon({ iconSize: 20, iconColor: '#6C7883' })
-            .width(44)
-            .height(44)
-            .onClick((): void => {
-              this.startRecording();
-            })
+          // 图标自身尺寸非正方（18×24），必须用居中容器包一层：
+          // 直接把 44×44 施加到自定义组件会按起始角摆放，图标整体左移 13vp
+          Column({ space: 0 }) {
+            MicIcon({ iconSize: 20, iconColor: '#6C7883' })
+          }
+          .width(44)
+          .height(44)
+          .justifyContent(FlexAlign.Center)
+          .alignItems(HorizontalAlign.Center)
+          .onClick((): void => {
+            this.startRecording();
+          })
         } else {
           Column({ space: 0 }) {
             SendIcon({ iconSize: 18, iconColor: ChatUi.ACCENT }) // historySendIconFg
