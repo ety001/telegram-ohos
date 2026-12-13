@@ -69,7 +69,11 @@ export class TimeFormat {
       return '';
     }
     const date: Date = new Date(unixSeconds * 1000);
-    return `${TimeFormat.pad2(date.getHours())}:${TimeFormat.pad2(date.getMinutes())}`;
+    // tdesktop zh 口径：12 小时制 + 上午/下午前缀，小时不补零（如 上午10:52 / 下午12:20）
+    const hours: number = date.getHours();
+    const ampm: string = hours < 12 ? '上午' : '下午';
+    const hour12: number = hours % 12 === 0 ? 12 : hours % 12;
+    return `${ampm}${hour12}:${TimeFormat.pad2(date.getMinutes())}`;
   }
 
   /** 消息所属「天」的 key（当天零点毫秒，同天消息共用一个分组头） */

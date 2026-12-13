@@ -937,16 +937,16 @@ export struct ChatPanel {
   dayHeader(entry: ChatEntryModel) {
     Row() {
       Text(entry.headerText)
-        .fontSize(12)
-        .fontWeight(FontWeight.Bold)
+        .fontSize(13)
+        .fontWeight(FontWeight.Normal)
         .fontColor('#FFFFFF') // msgServiceFg
         .padding({ left: 12, right: 12, top: 3, bottom: 4 })
         .borderRadius(12)
         .backgroundColor('#D5213040') // msgServiceBg（#213040 + d5 alpha，ArkTS 前置 alpha）
     }
     .width('100%')
-    .justifyContent(FlexAlign.Start)
-    .padding({ left: 12, top: 8, bottom: 4 })
+    .justifyContent(FlexAlign.Center)
+    .padding({ top: 10, bottom: 4 })
   }
 
   /**
@@ -1025,7 +1025,7 @@ export struct ChatPanel {
         .alignItems(HorizontalAlign.Center)
         .bindMenu(this.attachMenu())
 
-        TextArea({ text: this.inputText, placeholder: '输入消息' })
+        TextArea({ text: this.inputText, placeholder: '输入消息...' })
           .layoutWeight(1)
           .constraintSize({ minHeight: 40, maxHeight: 120 })
           .borderRadius(0)
@@ -1095,8 +1095,9 @@ export struct ChatPanel {
         }
       }
       .width('100%')
-      .constraintSize({ minHeight: 60, maxHeight: 152 })
-      .padding({ left: 2, right: 2, top: 6, bottom: 8 })
+      // tdesktop compose 区：内容高 44 + 上下各 6 = 56（与实测输入区总高一致）
+      .constraintSize({ minHeight: 44, maxHeight: 152 })
+      .padding({ left: 2, right: 2, top: 6, bottom: 6 })
       .alignItems(VerticalAlign.Center)
     }
     .width('100%')

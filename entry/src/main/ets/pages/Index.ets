@@ -76,7 +76,6 @@ class AuthStateTextMap {
 const TD_STATUS_ERROR: string = 'TDLib 未连通（td_execute 不可用）';
 
 // 布局尺寸（单位：vp）；会话列表几何/字号/行态走 ChatMetrics 令牌（对齐官方桌面端）
-const NAV_RAIL_WIDTH: number = 60;
 
 const PAGE_CREDENTIALS: string = 'pages/CredentialsPage';
 const PAGE_LOGIN: string = 'pages/LoginPage';
@@ -469,9 +468,6 @@ struct Index {
 
   build() {
     Row() {
-      if (this.breakpoint === Breakpoint.LG) {
-        this.navRail()
-      }
       this.chatListColumn()
       if (this.breakpoint !== Breakpoint.SM) {
         this.chatArea()
@@ -482,46 +478,44 @@ struct Index {
     .backgroundColor(ChatUi.CHAT_BG)
   }
 
-  // 左侧导航条（仅 lg）
+  // 列表顶栏（md/lg）：汉堡菜单 + 搜索框，几何对齐 tdesktop dialogs 顶栏（高 54，搜索胶囊 35、x 66..列宽-15）
   @Builder
-  navRail() {
-    Column() {
-      // 头像占位圆（本人头像 M3 接 getMe）
-      Stack() {
-        Circle({ width: 34, height: 34 })
-          .fill(ChatUi.ACCENT)
-        Circle({ width: 14, height: 14 })
-          .fill(ChatUi.NAV_BG)
+  listTopBar() {
+    Row() {
+      // 汉堡菜单：图标 22 宽、条高 2、间距 5，图标左缘 25（实测桌面端 x 25..50）
+      Column({ space: ChatMetrics.MENU_BAR_GAP }) {
+        Rect({ width: ChatMetrics.MENU_ICON_W, height: ChatMetrics.MENU_BAR_H }).fill(ChatUi.TEXT_SECONDARY)
+        Rect({ width: ChatMetrics.MENU_ICON_W, height: ChatMetrics.MENU_BAR_H }).fill(ChatUi.TEXT_SECONDARY)
+        Rect({ width: ChatMetrics.MENU_ICON_W, height: ChatMetrics.MENU_BAR_H }).fill(ChatUi.TEXT_SECONDARY)
       }
-      .margin({ top: 16 })
+      .width(ChatMetrics.SEARCH_LEFT)
+      .height(ChatMetrics.TOP_BAR_HEIGHT)
+      .alignItems(HorizontalAlign.Start)
+      .padding({ left: 25 })
+      .justifyContent(FlexAlign.Center)
+      .bindMenu(this.settingsMenu())
 
-      Blank()
-
-      // 设置入口：菜单（代理设置 / 登出）
-      Column({ space: 7 }) {
-        Row({ space: 4 }) {
-          Rect({ width: 8, height: 2 }).fill(ChatUi.TEXT_SECONDARY)
-          Circle({ width: 4, height: 4 }).fill(ChatUi.TEXT_SECONDARY)
-          Rect({ width: 10, height: 2 }).fill(ChatUi.TEXT_SECONDARY)
-        }
-        Row({ space: 4 }) {
-          Rect({ width: 12, height: 2 }).fill(ChatUi.TEXT_SECONDARY)
-          Circle({ width: 4, height: 4 }).fill(ChatUi.TEXT_SECONDARY)
-          Rect({ width: 6, height: 2 }).fill(ChatUi.TEXT_SECONDARY)
-        }
-        Row({ space: 4 }) {
-          Rect({ width: 4, height: 2 }).fill(ChatUi.TEXT_SECONDARY)
-          Circle({ width: 4, height: 4 }).fill(ChatUi.TEXT_SECONDARY)
-          Rect({ width: 14, height: 2 }).fill(ChatUi.TEXT_SECONDARY)
-         }
-       }
-       .margin({ bottom: 18 })
-       .bindMenu(this.settingsMenu())
-     }
-    .width(NAV_RAIL_WIDTH)
-    .height('100%')
-    .alignItems(HorizontalAlign.Center)
-    .backgroundColor(ChatUi.NAV_BG)
+      TextInput({ text: this.searchText, placeholder: $r('app.string.search_placeholder') })
+        .layoutWeight(1)
+        .height(ChatMetrics.SEARCH_HEIGHT)
+        .borderRadius(ChatMetrics.SEARCH_RADIUS)
+        .backgroundColor(ChatUi.SEARCH_BG)
+        .fontColor(ChatUi.TEXT_PRIMARY)
+        .fontSize(14)
+        .placeholderColor(ChatUi.TEXT_SECONDARY)
+        .placeholderFont({ size: 14 })
+        .padding({ left: 14, right: 14 })
+        .onChange((value: string): void => {
+          this.searchText = value;
+          this.dataSource.setKeyword(value);
+          this.refreshVisibleCount();
+          this.scheduleServerSearch(value);
+        })
+    }
+    .width('100%')
+    .height(ChatMetrics.TOP_BAR_HEIGHT)
+    .padding({ right: ChatMetrics.SEARCH_RIGHT })
+    .alignItems(VerticalAlign.Center)
   }
 
   // 顶部标题栏（仅 sm：导航条收纳，设置入口保留）
@@ -557,33 +551,36 @@ struct Index {
     .alignItems(VerticalAlign.Center)
   }
 
-  // 会话列表列（sm 全宽 / md、lg 固定宽）
+  // 会话列表列（sm 全宽 / md、lg 按 0.3125 比例，最小 260）
   @Builder
   chatListColumn() {
     Column() {
       if (this.breakpoint === Breakpoint.SM) {
         this.smTopBar()
+      } else {
+        this.listTopBar()
       }
 
-      // 搜索框（M2：本地过滤已加载会话；服务端搜索见 ChatListDataSource 头注释）
-      // 几何对齐 tweb .input-search：高 44、r22 胶囊、两侧 .5rem（经列 padding 8 实现）
-      TextInput({ text: this.searchText, placeholder: $r('app.string.search_placeholder') })
-        .width(this.breakpoint === Breakpoint.SM ? '92%' : '100%')
-        .height(ChatMetrics.SEARCH_HEIGHT)
-        .borderRadius(ChatMetrics.SEARCH_RADIUS)
-        .backgroundColor(ChatUi.SEARCH_BG)
-        .fontColor(ChatUi.TEXT_PRIMARY)
-        .fontSize(14)
-        .placeholderColor(ChatUi.TEXT_SECONDARY)
-        .placeholderFont({ size: 14 })
-        .padding({ left: 14, right: 14 })
-        .margin({ top: 10, bottom: 6 })
-        .onChange((value: string): void => {
-          this.searchText = value;
-          this.dataSource.setKeyword(value);
-          this.refreshVisibleCount();
-          this.scheduleServerSearch(value);
-        })
+      if (this.breakpoint === Breakpoint.SM) {
+        // sm：搜索框独立一行（移动端形态维持既有视觉）
+        TextInput({ text: this.searchText, placeholder: $r('app.string.search_placeholder') })
+          .width('92%')
+          .height(44)
+          .borderRadius(22)
+          .backgroundColor(ChatUi.SEARCH_BG)
+          .fontColor(ChatUi.TEXT_PRIMARY)
+          .fontSize(14)
+          .placeholderColor(ChatUi.TEXT_SECONDARY)
+          .placeholderFont({ size: 14 })
+          .padding({ left: 14, right: 14 })
+          .margin({ top: 10, bottom: 6 })
+          .onChange((value: string): void => {
+            this.searchText = value;
+            this.dataSource.setKeyword(value);
+            this.refreshVisibleCount();
+            this.scheduleServerSearch(value);
+          })
+      }
 
       if (this.visibleCount === 0) {
         this.listEmptyState()
@@ -605,10 +602,12 @@ struct Index {
         })
       }
     }
-    .width(this.breakpoint === Breakpoint.SM ? '100%' : ChatMetrics.LIST_WIDTH)
+    .width(this.breakpoint === Breakpoint.SM
+      ? '100%'
+      : `${ChatMetrics.LIST_WIDTH_RATIO * 100}%`)
+    .constraintSize({ minWidth: this.breakpoint === Breakpoint.SM ? 0 : ChatMetrics.LIST_MIN_WIDTH })
     .height('100%')
     .backgroundColor(ChatUi.LIST_BG)
-    // 两侧留白 8（tweb ul.chatlist padding 0 .5rem；handhelds 为 0）：行胶囊与搜索框共同内缩
     .padding(this.breakpoint === Breakpoint.SM
       ? { left: 0, right: 0 }
       : { left: ChatMetrics.LIST_SIDE_INSET, right: ChatMetrics.LIST_SIDE_INSET })
@@ -644,21 +643,29 @@ struct Index {
     .justifyContent(FlexAlign.Center)
   }
 
-  /** 行高亮态（md/lg）：按压 > 悬停 > 透明（tweb hover/active 填充灰，色取 tdesktop windowBgRipple） */
+  /** 行高亮态（md/lg）：选中 > 按压 > 悬停 > 透明（tdesktop dialogsBgActive/BgOver） */
   private rowHighlight(item: ChatRowModel): ResourceColor {
     if (this.breakpoint === Breakpoint.SM) {
       return Color.Transparent;
     }
-    if (this.pressedChatId === item.chatId || this.hoveredChatId === item.chatId) {
+    if (this.selectedChatId === item.chatId) {
+      return ChatUi.LIST_ROW_ACTIVE;
+    }
+    if (this.pressedChatId === item.chatId) {
       return ChatUi.ROW_PRESSED_BG;
+    }
+    if (this.hoveredChatId === item.chatId) {
+      return ChatUi.LIST_ROW_HOVER;
     }
     return Color.Transparent;
   }
 
   // 会话行：头像（三级渐进 + 在线绿点）+ 标题 + 预览 + 相对时间 + 未读角标 + 置顶/静音标记
+  // 几何对齐 tdesktop defaultDialogRow：高 62、头像 46 距顶 8、文字列左 68（=列内边距 10 + 46 + 12）、
+  // 标题行顶 10、预览行顶 34
   @Builder
   chatRow(item: ChatRowModel) {
-    Row({ space: 12 }) {
+    Row() {
       ChatAvatar({
         chatId: item.chatId,
         title: item.title,
@@ -667,8 +674,9 @@ struct Index {
         online: item.online,
         avatarSize: ChatMetrics.ROW_AVATAR
       })
+        .margin({ top: ChatMetrics.ROW_AVATAR_TOP })
 
-      Column({ space: 4 }) {
+      Column() {
         Row() {
           Text(item.title)
             .fontSize(ChatMetrics.ROW_TITLE_FONT)
@@ -683,6 +691,7 @@ struct Index {
             .margin({ left: 8 })
         }
         .width('100%')
+        .height(ChatMetrics.ROW_NAME_HEIGHT)
         .alignItems(VerticalAlign.Center)
 
         Row() {
@@ -717,19 +726,19 @@ struct Index {
           }
           if (item.muted) {
             Text('静音')
-              .fontSize(10)
+              .fontSize(11)
               .fontColor(ChatUi.TEXT_SECONDARY)
               .margin({ left: 8 })
           }
           if (item.pinned) {
             Text('置顶')
-              .fontSize(10)
+              .fontSize(11)
               .fontColor(ChatUi.TEXT_SECONDARY)
               .margin({ left: 8 })
           }
           if (item.unreadText.length > 0) {
             Text(item.unreadText)
-              .fontSize(12)
+              .fontSize(ChatMetrics.BADGE_FONT)
               .fontWeight(FontWeight.Bold)
               .fontColor('#FFFFFF')
               .constraintSize({ minWidth: ChatMetrics.BADGE_MIN_WIDTH })
@@ -744,18 +753,18 @@ struct Index {
         }
         .width('100%')
         .alignItems(VerticalAlign.Center)
+        .margin({ top: ChatMetrics.ROW_TEXT_TOP - ChatMetrics.ROW_NAME_TOP - ChatMetrics.ROW_NAME_HEIGHT })
       }
       .layoutWeight(1)
-      .height('100%')
-      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Start)
+      .margin({ left: ChatMetrics.ROW_TEXT_SKIP, top: ChatMetrics.ROW_NAME_TOP })
     }
     .width('100%')
     .height(ChatMetrics.ROW_HEIGHT)
-    // 行胶囊高亮（md/lg 对齐 tweb：r16 胶囊 + hover/active 填充灰；sm 保持全宽平铺）
     .backgroundColor(this.rowHighlight(item))
     .borderRadius(this.breakpoint === Breakpoint.SM ? 0 : ChatMetrics.ROW_PILL_RADIUS)
     .padding({ left: ChatMetrics.ROW_PAD_H, right: ChatMetrics.ROW_PAD_H })
-    .alignItems(VerticalAlign.Center)
+    .alignItems(VerticalAlign.Top)
     .onClick((): void => {
       this.openChat(item);
     })
@@ -830,7 +839,7 @@ struct Index {
         Row() {
           Column({ space: 1 }) {
             Text(this.selectedChatTitle)
-              .fontSize(15)
+              .fontSize(14)
               .fontWeight(FontWeight.Medium)
               .fontColor(ChatUi.TEXT_PRIMARY)
               .maxLines(1)
@@ -841,7 +850,7 @@ struct Index {
               })
             if (this.chatStatusLine.length > 0) {
               Text(this.chatStatusLine)
-                .fontSize(12)
+                .fontSize(13)
                 .fontColor(this.chatStatusLine === '在线' ? ChatUi.ONLINE_FG : ChatUi.STATUS_FG)
                 .maxLines(1)
             }
