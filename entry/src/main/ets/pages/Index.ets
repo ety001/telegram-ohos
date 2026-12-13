@@ -29,7 +29,7 @@ import { StickerStore } from '../core/StickerStore';
 import { MessageContent } from '../core/MessageContent';
 import { TdUpdateRouter } from '../core/TdUpdateRouter';
 import { BreakpointTool, Breakpoint, BreakpointObserver } from '../core/BreakpointTool';
-import { ChatUi, ChatRowModel } from './ChatUi';
+import { ChatUi, ChatRowModel, ChatMetrics } from './ChatUi';
 import { ChatListDataSource } from './ChatListDataSource';
 import { ChatPanel } from '../components/ChatPanel';
 import { ChatAvatar } from '../components/ChatAvatar';
@@ -75,11 +75,9 @@ class AuthStateTextMap {
 // M1 连通验证：TDLib 版本探测（td_execute getOption(version)）
 const TD_STATUS_ERROR: string = 'TDLib 未连通（td_execute 不可用）';
 
-// 布局尺寸（单位：vp）
+// 布局尺寸（单位：vp）；会话行几何/字号走 ChatMetrics 令牌（对齐官方桌面端）
 const NAV_RAIL_WIDTH: number = 60;
 const CHAT_LIST_WIDTH: number = 300;
-const ROW_HEIGHT: number = 62; // tdesktop dialogs row height
-const AVATAR_SIZE: number = 46;
 
 const PAGE_CREDENTIALS: string = 'pages/CredentialsPage';
 const PAGE_LOGIN: string = 'pages/LoginPage';
@@ -649,20 +647,20 @@ struct Index {
         avatarFileId: item.avatarFileId,
         avatarMini: item.avatarMini,
         online: item.online,
-        avatarSize: AVATAR_SIZE
+        avatarSize: ChatMetrics.ROW_AVATAR
       })
 
       Column({ space: 4 }) {
         Row() {
           Text(item.title)
-            .fontSize(15)
+            .fontSize(ChatMetrics.ROW_TITLE_FONT)
             .fontWeight(FontWeight.Medium)
             .fontColor(ChatUi.TEXT_PRIMARY)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .layoutWeight(1)
           Text(item.timeText)
-            .fontSize(11)
+            .fontSize(ChatMetrics.ROW_TIME_FONT)
             .fontColor(ChatUi.LIST_TIME) // dialogsDateFg
             .margin({ left: 8 })
         }
@@ -673,27 +671,27 @@ struct Index {
           // 草稿优先（M6-1）：本地红前缀 > 云端灰前缀 > last_message 预览
           if (item.draftLocal.length > 0) {
             Text('草稿：')
-              .fontSize(13)
+              .fontSize(ChatMetrics.ROW_SUBTITLE_FONT)
               .fontColor(ChatUi.DRAFT_LOCAL)
             Text(item.draftLocal)
-              .fontSize(13)
+              .fontSize(ChatMetrics.ROW_SUBTITLE_FONT)
               .fontColor(ChatUi.TEXT_PRIMARY)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .layoutWeight(1)
           } else if (item.draftCloud.length > 0) {
             Text('草稿：')
-              .fontSize(13)
+              .fontSize(ChatMetrics.ROW_SUBTITLE_FONT)
               .fontColor(ChatUi.TEXT_SECONDARY)
             Text(item.draftCloud)
-              .fontSize(13)
+              .fontSize(ChatMetrics.ROW_SUBTITLE_FONT)
               .fontColor(ChatUi.TEXT_SECONDARY)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .layoutWeight(1)
           } else {
             Text(item.preview)
-              .fontSize(13)
+              .fontSize(ChatMetrics.ROW_SUBTITLE_FONT)
               .fontColor(ChatUi.LIST_PREVIEW) // dialogsTextFg
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -716,11 +714,11 @@ struct Index {
               .fontSize(12)
               .fontWeight(FontWeight.Bold)
               .fontColor('#FFFFFF')
-              .constraintSize({ minWidth: 19 })
-              .height(19)
-              .borderRadius(9.5)
+              .constraintSize({ minWidth: ChatMetrics.BADGE_MIN_WIDTH })
+              .height(ChatMetrics.BADGE_HEIGHT)
+              .borderRadius(ChatMetrics.BADGE_RADIUS)
               .textAlign(TextAlign.Center)
-              .padding({ left: 5, right: 5 })
+              .padding({ left: ChatMetrics.BADGE_PAD_H, right: ChatMetrics.BADGE_PAD_H })
               // 静音会话未读角标置灰（官方 dialogsUnreadBgMuted #3e546a）
               .backgroundColor(item.muted ? ChatUi.BADGE_MUTED_BG : ChatUi.BADGE_BG)
               .margin({ left: 8 })
@@ -734,7 +732,7 @@ struct Index {
       .justifyContent(FlexAlign.Center)
     }
     .width('100%')
-    .height(ROW_HEIGHT)
+    .height(ChatMetrics.ROW_HEIGHT)
     .padding({ left: 10, right: 12 })
     .alignItems(VerticalAlign.Center)
     .onClick((): void => {
