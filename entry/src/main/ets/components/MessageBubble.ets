@@ -422,18 +422,8 @@ export struct MessageBubble {
           .height(20)
           .translate({ x: -8, y: -8 })
         }
-        // 尾巴（M7-C1/T4）：组尾 + 气泡型消息，按 Web A 官方 9×18 轮廓重画
-        // （直边贴气泡侧缘，顶点在上，外弧向下渐宽至 ~6.7px，底边高于气泡底 ~2px）
-        if (this.tailVisible()) {
-          Path()
-            .width(9)
-            .height(18)
-            .commands(this.model.isOutgoing ?
-              'M6 18 H0 V0 C0.19 2.84 0.88 5.77 2.05 8.78 C2.95 11.11 4.5 13.27 6.68 15.26 C7.35 16.1 6.65 17.5 6 18 Z' :
-              'M3 18 H9 V0 C8.81 2.84 8.12 5.77 6.95 8.78 C6.05 11.11 4.5 13.27 2.32 15.26 C1.65 16.1 2.35 17.5 3 18 Z')
-            .fill(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
-            .translate({ x: this.model.isOutgoing ? 9 : -9, y: -2 })
-        }
+        // 尾巴（M7-C1/T4）：组尾 + 气泡型消息，按官方 9×18 轮廓重画
+        // 置于 Stack 内会被 Stack/ListItem 裁剪成残片 → 改用 Column.overlay 绘制（见 tailOverlay）
         Column() {
         // 群聊发送者昵称（组首着色，仅非私聊 + incoming + 组首）
         if (!this.model.isOutgoing && this.model.senderName.length > 0 && !this.model.groupedWithPrev) {
@@ -491,6 +481,13 @@ export struct MessageBubble {
       .margin({ top: this.model.groupedWithPrev ? 0 : 6, bottom: 2 })
       // 跳转高亮（M6-2/5）：短暂强调背景色（与气泡自身底色叠加由透明度保证可辨识）
       .backgroundColor(this.model.highlighted ? ChatUi.HIGHLIGHT_BG : Color.Transparent)
+      // 尾巴用 overlay 绘制，避免父级裁剪；直边贴气泡侧缘，外弧向外下方收尾
+      // TODO(M7-Q6)：ArkUI Path 在 overlay/Stack 内会被按组件框缩放+裁剪，9×18 轮廓只渲染出约 5×11
+      // 的残片（见 zoom_tail3 实测）。待参考端可用后改用 Shape+viewPort 或并入气泡单一 Path 再启用。
+      // .overlay(this.tailOverlay(), {
+      //   align: this.model.isOutgoing ? Alignment.BottomEnd : Alignment.BottomStart,
+      //   offset: { x: this.model.isOutgoing ? 9 : -9, y: 0 }
+      // })
       }
       if (!this.model.isOutgoing) {
         Blank()
@@ -588,6 +585,21 @@ export struct MessageBubble {
       this.model.mediaKind === MediaKind.DOCUMENT ||
       this.model.mediaKind === MediaKind.VOICE ||
       this.model.mediaKind === MediaKind.AUDIO;
+  }
+
+  /** 尾巴轮廓（overlay 绘制）：宽 9 高 18，直边贴气泡侧缘，外弧自顶向外下方展开 */
+  @Builder
+  tailOverlay() {
+    if (this.tailVisible()) {
+      Path()
+        .width(9)
+        .height(18)
+        .commands(this.model.isOutgoing ?
+          'M0 0 V18 C0.3 15 1 11.5 2.2 8.6 C3.2 6 4.8 3.4 6.6 1.4 C7.3 0.6 6.6 0 6 0 Z' :
+          'M9 0 V18 C8.7 15 8 11.5 6.8 8.6 C5.8 6 4.2 3.4 2.4 1.4 C1.7 0.6 2.4 0 3 0 Z')
+        .fill(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
+        .strokeWidth(0)
+    }
   }
 
   private groupedRadius(): BorderRadiuses {

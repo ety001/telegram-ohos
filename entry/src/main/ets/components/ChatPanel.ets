@@ -402,6 +402,8 @@ export struct ChatPanel {
           })
         }
         }
+        .width('100%')
+        .layoutWeight(1)
       }
       // @mention 补全浮层（M7-A3）：输入区上方，≤6 条
       if (this.mentionUserIds.length > 0) {
