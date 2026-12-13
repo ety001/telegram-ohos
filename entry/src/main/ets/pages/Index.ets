@@ -75,9 +75,8 @@ class AuthStateTextMap {
 // M1 连通验证：TDLib 版本探测（td_execute getOption(version)）
 const TD_STATUS_ERROR: string = 'TDLib 未连通（td_execute 不可用）';
 
-// 布局尺寸（单位：vp）；会话行几何/字号走 ChatMetrics 令牌（对齐官方桌面端）
+// 布局尺寸（单位：vp）；会话列表几何/字号/行态走 ChatMetrics 令牌（对齐官方桌面端）
 const NAV_RAIL_WIDTH: number = 60;
-const CHAT_LIST_WIDTH: number = 300;
 
 const PAGE_CREDENTIALS: string = 'pages/CredentialsPage';
 const PAGE_LOGIN: string = 'pages/LoginPage';
@@ -115,6 +114,9 @@ struct Index {
   @State visibleCount: number = 0;
   @State selectedChatId: number = 0;
   @State selectedChatTitle: string = '';
+  // 行胶囊高亮态（md/lg）：悬停 / 按压（tweb hover/active 填充灰）
+  @State hoveredChatId: number = 0;
+  @State pressedChatId: number = 0;
   // LazyForEach 数据源（非 @State：内部经 onDataReloaded 自通知）
   private dataSource: ChatListDataSource = new ChatListDataSource();
   private lastRoutedState: string = '';
@@ -564,10 +566,11 @@ struct Index {
       }
 
       // 搜索框（M2：本地过滤已加载会话；服务端搜索见 ChatListDataSource 头注释）
+      // 几何对齐 tweb .input-search：高 44、r22 胶囊、两侧 .5rem（经列 padding 8 实现）
       TextInput({ text: this.searchText, placeholder: $r('app.string.search_placeholder') })
-        .width('92%')
-        .height(34)
-        .borderRadius(17)
+        .width(this.breakpoint === Breakpoint.SM ? '92%' : '100%')
+        .height(ChatMetrics.SEARCH_HEIGHT)
+        .borderRadius(ChatMetrics.SEARCH_RADIUS)
         .backgroundColor(ChatUi.SEARCH_BG)
         .fontColor(ChatUi.TEXT_PRIMARY)
         .fontSize(14)
@@ -602,9 +605,13 @@ struct Index {
         })
       }
     }
-    .width(this.breakpoint === Breakpoint.SM ? '100%' : CHAT_LIST_WIDTH)
+    .width(this.breakpoint === Breakpoint.SM ? '100%' : ChatMetrics.LIST_WIDTH)
     .height('100%')
     .backgroundColor(ChatUi.LIST_BG)
+    // 两侧留白 8（tweb ul.chatlist padding 0 .5rem；handhelds 为 0）：行胶囊与搜索框共同内缩
+    .padding(this.breakpoint === Breakpoint.SM
+      ? { left: 0, right: 0 }
+      : { left: ChatMetrics.LIST_SIDE_INSET, right: ChatMetrics.LIST_SIDE_INSET })
     .alignItems(HorizontalAlign.Center)
   }
 
@@ -635,6 +642,17 @@ struct Index {
     .layoutWeight(1)
     .width('100%')
     .justifyContent(FlexAlign.Center)
+  }
+
+  /** 行高亮态（md/lg）：按压 > 悬停 > 透明（tweb hover/active 填充灰，色取 tdesktop windowBgRipple） */
+  private rowHighlight(item: ChatRowModel): ResourceColor {
+    if (this.breakpoint === Breakpoint.SM) {
+      return Color.Transparent;
+    }
+    if (this.pressedChatId === item.chatId || this.hoveredChatId === item.chatId) {
+      return ChatUi.ROW_PRESSED_BG;
+    }
+    return Color.Transparent;
   }
 
   // 会话行：头像（三级渐进 + 在线绿点）+ 标题 + 预览 + 相对时间 + 未读角标 + 置顶/静音标记
@@ -733,10 +751,25 @@ struct Index {
     }
     .width('100%')
     .height(ChatMetrics.ROW_HEIGHT)
-    .padding({ left: 10, right: 12 })
+    // 行胶囊高亮（md/lg 对齐 tweb：r16 胶囊 + hover/active 填充灰；sm 保持全宽平铺）
+    .backgroundColor(this.rowHighlight(item))
+    .borderRadius(this.breakpoint === Breakpoint.SM ? 0 : ChatMetrics.ROW_PILL_RADIUS)
+    .padding({ left: ChatMetrics.ROW_PAD_H, right: ChatMetrics.ROW_PAD_H })
     .alignItems(VerticalAlign.Center)
     .onClick((): void => {
       this.openChat(item);
+    })
+    .onHover((isHover: boolean): void => {
+      this.hoveredChatId = isHover ? item.chatId : 0;
+    })
+    .onTouch((event: TouchEvent): void => {
+      if (event.type === TouchType.Down) {
+        this.pressedChatId = item.chatId;
+      } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+        if (this.pressedChatId === item.chatId) {
+          this.pressedChatId = 0;
+        }
+      }
     })
     // 会话操作菜单（M5）：长按（触屏/触控板）与右键（PC 鼠标）双入口，同一份菜单
     .bindContextMenu(this.chatRowMenu(item), ResponseType.LongPress)
