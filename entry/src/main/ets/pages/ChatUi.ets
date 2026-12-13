@@ -193,3 +193,30 @@ export class ChatUi {
     return null;
   }
 }
+
+/**
+ * PC（md/lg）形态布局规格令牌，对齐官方桌面端 Web K（tweb）源码实值：
+ * - 侧栏/行：src/scss/variables.scss、partials/_row.scss、partials/_chatlist.scss；
+ * - 气泡：partials/_chatVariables.scss、partials/_chatBubble.scss；
+ * - 消息正文/时间：Web A src/components/middle/message/_message-content.scss、MessageMeta.scss。
+ * 配色不在此处——仍走 ChatUi 的 tdesktop Night palette。
+ * 单位：vp/fp。移动端（sm）形态暂不对齐，维持既有视觉。
+ */
+export class ChatMetrics {
+  // ---------------- 会话列表行 ----------------
+  /** 会话头像：tweb .row-media-bigger 3.375rem = 54px */
+  static readonly ROW_AVATAR: number = 54;
+  /** 行高：tweb 行内容撑高 66-72px（avatar 54 + padding-block 6×2 起），取 68 */
+  static readonly ROW_HEIGHT: number = 68;
+  /** 标题字号：tweb dialog-title var(--font-size) = 16px */
+  static readonly ROW_TITLE_FONT: number = 16;
+  /** 预览/草稿字号：tweb --font-size-14 = 14px */
+  static readonly ROW_SUBTITLE_FONT: number = 14;
+  /** 时间字号：tweb .dialog-title-details .75rem = 12px */
+  static readonly ROW_TIME_FONT: number = 12;
+  /** 未读角标：20px 高胶囊（tweb badge --size 1.25rem = 20px） */
+  static readonly BADGE_HEIGHT: number = 20;
+  static readonly BADGE_MIN_WIDTH: number = 20;
+  static readonly BADGE_RADIUS: number = 10;
+  static readonly BADGE_PAD_H: number = 6;
+}
