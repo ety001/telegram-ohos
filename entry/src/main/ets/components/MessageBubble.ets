@@ -588,14 +588,15 @@ export struct MessageBubble {
   }
 
   private groupedRadius(): BorderRadiuses {
-    const r: number = 16;
-    const s: number = 6;
-    // incoming 收左上/左下，outgoing 收右上/右下（组内相邻侧 6；BorderRadiuses 为对象接口）；
+    // tweb $bubble-border-radius-big 15 / $bubble-border-radius-medium 5
+    const r: number = 15;
+    const s: number = 5;
+    // incoming 收左上/左下，outgoing 收右上/右下（组内相邻侧 5；BorderRadiuses 为对象接口）；
     // 尾侧底角：有尾巴时归零（官方 Tail 角语义）
     const tail: boolean = this.tailVisible();
     const tl: number = !this.model.isOutgoing && this.model.groupedWithPrev ? s : r;
     const tr: number = this.model.isOutgoing && this.model.groupedWithPrev ? s : r;
-    // 尾侧底角：有尾巴时归零（与尾图无缝衔接），否则组内相邻 6 / 组尾 16
+    // 尾侧底角：有尾巴时归零（与尾图无缝衔接），否则组内相邻 5 / 组尾 15
     const br: number = this.model.isOutgoing ? (this.model.groupedWithNext ? s : (tail ? 0 : r)) : r;
     const bl: number = !this.model.isOutgoing ? (this.model.groupedWithNext ? s : (tail ? 0 : r)) : r;
     const radius: BorderRadiuses = { topLeft: tl, topRight: tr, bottomRight: br, bottomLeft: bl };
@@ -857,7 +858,7 @@ export struct MessageBubble {
 
         if (this.model.caption.length > 0) {
           Column() {
-            this.richBody(this.model.captionSegments, this.model.caption, 14, 20)
+            this.richBody(this.model.captionSegments, this.model.caption, 16, 21)
           }
           .alignItems(HorizontalAlign.Start)
           .margin({ top: 5, left: 4, right: 4 }) // mediaCaptionSkip
@@ -876,7 +877,7 @@ export struct MessageBubble {
       // 底部时间覆盖层（简版：图上右下角胶囊）
       Row({ space: 4 }) {
         Text(this.model.timeText)
-          .fontSize(10)
+          .fontSize(12)
           .fontColor('#FFFFFF')
         this.stateMark()
       }
@@ -885,7 +886,7 @@ export struct MessageBubble {
       .backgroundColor('#54000000')
       .margin(4)
     }
-    .constraintSize({ maxWidth: 430 })
+    .constraintSize({ maxWidth: 464 })
     .onClick((): void => {
       if (this.consumeLinkClick()) {
         return; // 链接切片点击已消费（见 linkClickConsumed 注释）
@@ -1017,11 +1018,11 @@ export struct MessageBubble {
         }
         if (this.model.edited) {
           Text('已编辑')
-            .fontSize(10)
+            .fontSize(12)
             .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
         }
         Text(this.model.timeText)
-          .fontSize(10)
+          .fontSize(12)
           .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
         this.stateMark()
       }
@@ -1030,8 +1031,8 @@ export struct MessageBubble {
       .alignItems(VerticalAlign.Center)
       }
     }
-    .constraintSize({ maxWidth: 430 })
-    .padding({ left: 11, right: 11, top: 8, bottom: 8 })
+    .constraintSize({ maxWidth: 464 })
+    .padding({ left: 8, right: 8, top: 4, bottom: 5 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
     // UI 打磨：outgoing 垂直渐变蓝（覆盖底色）；incoming 发丝描边提层次
@@ -1351,7 +1352,7 @@ export struct MessageBubble {
       // caption（PR19 审计 P1-1：媒体气泡均应渲染 caption）
       if (this.model.caption.length > 0) {
         Column() {
-          this.richBody(this.model.captionSegments, this.model.caption, 14, 20)
+          this.richBody(this.model.captionSegments, this.model.caption, 16, 21)
         }
         .alignItems(HorizontalAlign.Start)
         .margin({ top: 4, left: 4, right: 4 })
@@ -1463,7 +1464,7 @@ export struct MessageBubble {
 
       if (this.model.caption.length > 0) {
         Column() {
-          this.richBody(this.model.captionSegments, this.model.caption, 14, 20)
+          this.richBody(this.model.captionSegments, this.model.caption, 16, 21)
         }
         .alignItems(HorizontalAlign.Start)
         .margin({ top: 4 })
@@ -1484,11 +1485,11 @@ export struct MessageBubble {
         }
         if (this.model.edited) {
           Text('已编辑')
-            .fontSize(10)
+            .fontSize(12)
             .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
         }
         Text(this.model.timeText)
-          .fontSize(10)
+          .fontSize(12)
           .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
         this.stateMark()
       }
@@ -1498,8 +1499,8 @@ export struct MessageBubble {
       .margin({ top: 2 })
       }
     }
-    .constraintSize({ maxWidth: 430 })
-    .padding({ left: 11, right: 11, top: 8, bottom: 8 })
+    .constraintSize({ maxWidth: 464 })
+    .padding({ left: 8, right: 8, top: 4, bottom: 5 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
     // UI 打磨：outgoing 垂直渐变蓝（覆盖底色）；incoming 发丝描边提层次
@@ -1518,7 +1519,7 @@ export struct MessageBubble {
   textBubble() {
     Column() {
       if (this.model.text.length > 0) {
-        this.richBody(this.model.segments, this.model.text, 15, 21)
+        this.richBody(this.model.segments, this.model.text, 16, 21)
       } else {
         // 媒体类型占位（语音/动图/贴纸 M5 实装）或未知类型兜底——占位不崩溃
         Text(this.model.placeholder.length > 0 ? this.model.placeholder : '[暂不支持的消息类型]')
@@ -1540,11 +1541,11 @@ export struct MessageBubble {
         }
         if (this.model.edited) {
           Text('已编辑')
-            .fontSize(10)
+            .fontSize(12)
             .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
         }
         Text(this.model.timeText)
-          .fontSize(10)
+          .fontSize(12)
           .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
         this.stateMark()
       }
@@ -1554,8 +1555,8 @@ export struct MessageBubble {
       .margin({ top: 2 })
       }
     }
-    .constraintSize({ maxWidth: 430 })
-    .padding({ left: 11, right: 11, top: 8, bottom: 8 })
+    .constraintSize({ maxWidth: 464 })
+    .padding({ left: 8, right: 8, top: 4, bottom: 5 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
     // UI 打磨：outgoing 垂直渐变蓝（覆盖底色）；incoming 发丝描边提层次
