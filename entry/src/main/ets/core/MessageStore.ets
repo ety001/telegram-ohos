@@ -1377,6 +1377,28 @@ export class MessageStore {
     }, `reportChat: chat=${`${chatId}`} count=${messageIds.length}`);
   }
 
+  /**
+   * 文本翻译（1.8.63 translateText）：返回 formattedText 原始对象（text 字段为译文）。
+   * tone 必填，无语调传空串。
+   */
+  translateText(text: string, toLanguageCode: string): Promise<Record<string, Object>> {
+    const formatted: Record<string, Object> = {
+      ['@type']: TdInputMessage.FORMATTED_TEXT,
+      'text': text,
+      'entities': new Array<Object>()
+    };
+    return this.requestRecord(TdReq.TRANSLATE_TEXT, (extra: string): Record<string, Object> => {
+      const request: Record<string, Object> = {
+        ['@type']: TdReq.TRANSLATE_TEXT,
+        'text': formatted,
+        'to_language_code': toLanguageCode,
+        'tone': ''
+      };
+      request[TdField.EXTRA] = extra;
+      return request;
+    }, `translateText: to=${toLanguageCode} len=${text.length}`);
+  }
+
   /** 消息已读时间（1.8.63 getMessageReadDate）：返回 MessageReadDate 原始对象 */
   getMessageReadDate(chatId: number, messageId: number): Promise<Record<string, Object>> {
     return this.requestRecord(TdReq.GET_MESSAGE_READ_DATE, (extra: string): Record<string, Object> => {

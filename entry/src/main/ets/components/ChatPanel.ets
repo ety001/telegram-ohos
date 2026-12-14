@@ -33,6 +33,8 @@ import { ChatListStore, ChatListObserver } from '../core/ChatListStore';
 import { UserStore } from '../core/UserStore';
 import { AuthService, AppAuthState } from '../core/AuthService';
 import { picker } from '@kit.CoreFileKit';
+import { pasteboard } from '@kit.BasicServicesKit';
+import { i18n } from '@kit.LocalizationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { KeyCode } from '@kit.InputKit';
 import { promptAction } from '@kit.ArkUI';
@@ -75,6 +77,10 @@ class SearchHit {
   timeText: string = '';
   isOutgoing: boolean = false;
 }
+
+/** 底部弹层模式（单 bindSheet 共用） */
+const REPORT_SHEET_MODE: string = 'report';
+const TRANSLATE_SHEET_MODE: string = 'translate';
 
 /** 举报原因项（reportOption：id 为 bytes，JSON 下即 base64 串） */
 class ReportOptionItem {
@@ -138,14 +144,20 @@ export struct ChatPanel {
   @Prop @Watch('onJumpRequestChanged') jumpRequest: number = 0;
   /** 当前会话置顶消息 id（0 无；气泡菜单判定，M7-D2；@Prop 随宿主刷新） */
   @Prop chatPinnedId: number = 0;
+  // 底部弹层（同一组件只能挂一个 bindSheet，举报/翻译共用 + sheetMode 切换）
+  @State sheetVisible: boolean = false;
+  @State sheetMode: string = '';
   // 举报（reportChat 三态流）：OptionRequired 出原因列表弹层；TextRequired 需说明
-  @State reportVisible: boolean = false;
   @State reportTitle: string = '';
   @State reportOptions: Array<ReportOptionItem> = [];
   private reportMessageId: number = 0;
   /** 会话不可举报（TDLib "Chat can't be reported" 后置位，隐藏菜单项） */
   @State reportBlocked: boolean = false;
   private reportPendingOptionId: string = '';
+  // 翻译（translateText）：结果底部弹层（原消息仍在屏上，面板只放译文）
+  @State translateResult: string = '';
+  @State translateSourceLabel: string = '';
+  @State translatePending: boolean = false;
   // 多选批量（M7-D3）：selectionMode 下气泡点击切换选中；底栏批量转发/删除
   @State selectionMode: boolean = false;
   @State selectedIds: Array<number> = [];
@@ -384,6 +396,9 @@ export struct ChatPanel {
                   },
                   onReadInfoAction: (messageId: number): void => {
                     this.requestReadInfo(messageId);
+                  },
+                  onTranslateAction: (messageId: number): void => {
+                    this.translateMessage(messageId);
                   }
                 })
               }
@@ -572,15 +587,81 @@ export struct ChatPanel {
         action.dismiss();
       }
     })
-    // 举报原因选择（reportChatResultOptionRequired 驱动；系统动作菜单限 6 项，原因可能更多）
-    .bindSheet($$this.reportVisible, this.reportSheet(), {
+    // 底部弹层（举报原因 / 译文共用；ArkUI 单组件只允许一个 bindSheet）
+    .bindSheet($$this.sheetVisible, this.sheetContent(), {
+      preferType: SheetType.CENTER,
       height: SheetSize.MEDIUM,
       dragBar: true,
       backgroundColor: ChatUi.LIST_BG,
       onDisappear: (): void => {
-        this.reportVisible = false;
+        this.sheetVisible = false;
+        this.sheetMode = '';
       }
     })
+  }
+
+  /** 弹层分发（mode 决定内容） */
+  @Builder
+  sheetContent() {
+    if (this.sheetMode === REPORT_SHEET_MODE) {
+      this.reportSheet()
+    } else if (this.sheetMode === TRANSLATE_SHEET_MODE) {
+      this.translateSheet()
+    }
+  }
+
+  /** 译文面板：标题（来源 → 目标语言）+ 可滚动译文 */
+  @Builder
+  translateSheet() {
+    Column() {
+      Text(this.translateSourceLabel.length > 0 ? this.translateSourceLabel : '翻译')
+        .fontSize(16)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(ChatUi.TEXT_PRIMARY)
+        .margin({ top: 12, bottom: 8 })
+      if (this.translatePending) {
+        LoadingProgress()
+          .width(36)
+          .height(36)
+          .color(ChatUi.ACCENT)
+          .margin({ top: 24 })
+      } else {
+        Scroll() {
+          Text(this.translateResult)
+            .fontSize(15)
+            .lineHeight(21)
+            .fontColor(ChatUi.TEXT_PRIMARY)
+            .width('100%')
+            .padding({ left: 20, right: 20, bottom: 20 })
+            .copyOption(CopyOptions.LocalDevice)
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .scrollBar(BarState.Off)
+      }
+      Row() {
+        Blank()
+        Text('复制译文')
+          .fontSize(14)
+          .fontColor(ChatUi.ACCENT)
+          .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+          .onClick((): void => {
+            if (this.translateResult.length === 0) {
+              return;
+            }
+            const data: pasteboard.PasteData =
+              pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, this.translateResult);
+            pasteboard.getSystemPasteboard().setData(data).catch((): void => {
+            });
+            this.showToast('已复制译文');
+          })
+      }
+      .width('100%')
+      .padding({ left: 12, right: 12, bottom: 16 })
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(ChatUi.LIST_BG)
   }
 
   /** 举报原因列表弹层（标题 + 原因项；点选 → reportChat 二次调用） */
@@ -1665,7 +1746,10 @@ export struct ChatPanel {
         if (type === 'reportChatResultOptionRequired') {
           this.reportTitle = typeof result['title'] === 'string' ? result['title'] as string : '请选择举报原因';
           this.reportOptions = this.parseReportOptions(result['options']);
-          this.reportVisible = this.reportOptions.length > 0;
+          if (this.reportOptions.length > 0) {
+            this.sheetMode = REPORT_SHEET_MODE;
+            this.sheetVisible = true;
+          }
         } else if (type === 'reportChatResultTextRequired') {
           const optIdObj: Object | undefined = result['option_id'];
           const optId: string = typeof optIdObj === 'string' ? optIdObj as string : optionId;
@@ -1673,21 +1757,21 @@ export struct ChatPanel {
           if (optional) {
             this.requestReport(optId); // 说明可空：带 option_id 直接提交
           } else {
-            this.reportVisible = false;
+            this.sheetVisible = false;
             this.showToast('该举报原因需要填写说明，暂不支持');
           }
         } else if (type === 'reportChatResultOk') {
-          this.reportVisible = false;
+          this.sheetVisible = false;
           this.showToast('感谢举报');
         } else {
-          this.reportVisible = false;
+          this.sheetVisible = false;
           this.showToast('举报失败');
         }
       })
       .catch((reason: string): void => {
         if (reason.includes('report')) {
           this.reportBlocked = true;
-          this.reportVisible = false;
+          this.sheetVisible = false;
           this.showToast('该会话不支持举报');
           return;
         }
@@ -1721,6 +1805,53 @@ export struct ChatPanel {
   private pickReportOption(opt: ReportOptionItem): void {
     this.reportPendingOptionId = opt.id;
     this.requestReport(opt.id);
+  }
+
+  /** 翻译：取消息正文 → translateText(系统语言) → 译文面板 */
+  private translateMessage(messageId: number): void {
+    let text: string = '';
+    for (const entry of this.entries) {
+      if (entry.bubble !== null && entry.bubble.messageId === messageId) {
+        const b: MessageBubbleModel = entry.bubble;
+        text = b.text.length > 0 ? b.text : b.caption;
+        break;
+      }
+    }
+    if (text.length === 0) {
+      return;
+    }
+    const lang: string = this.systemLanguageCode();
+    this.translateSourceLabel = `翻译为 ${lang.toUpperCase()}`;
+    this.translateResult = '';
+    this.translatePending = true;
+    this.sheetMode = TRANSLATE_SHEET_MODE;
+    this.sheetVisible = true;
+    MessageStore.getInstance().translateText(text, lang)
+      .then((result: Record<string, Object>): void => {
+        const textObj: Object | undefined = result['text'];
+        this.translateResult = typeof textObj === 'string' ? textObj as string : '';
+        this.translatePending = false;
+        if (this.translateResult.length === 0) {
+          this.sheetVisible = false;
+          this.showToast('翻译失败');
+        }
+      })
+      .catch((reason: string): void => {
+        this.translatePending = false;
+        this.sheetVisible = false;
+        this.showToast(reason.length > 0 ? reason : '翻译失败');
+      });
+  }
+
+  /** 目标语言：取系统语言主标签（zh-Hans → zh；失败回退 en） */
+  private systemLanguageCode(): string {
+    try {
+      const lang: string = i18n.System.getSystemLanguage();
+      const primary: string = lang.split('-')[0].toLowerCase();
+      return primary.length > 0 ? primary : 'en';
+    } catch (err) {
+      return 'en';
+    }
   }
 
   /** 已读时间：getMessageReadDate 五态 → toast */

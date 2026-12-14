@@ -251,6 +251,9 @@ export struct MessageBubble {
   /** 举报回调（reportChat 流程在宿主：原因列表/说明补填需弹层） */
   onReportAction: (messageId: number) => void = (messageId: number): void => {
   };
+  /** 翻译回调（translateText 流程在宿主：结果面板） */
+  onTranslateAction: (messageId: number) => void = (messageId: number): void => {
+  };
   /** 已读时间回调（getMessageReadDate → toast 结果） */
   onReadInfoAction: (messageId: number) => void = (messageId: number): void => {
   };
@@ -772,16 +775,6 @@ export struct MessageBubble {
         .onClick((): void => {
           this.onPinToggle(this.model.messageId, this.model.messageId !== this.chatPinnedId);
         })
-      if (this.copyableText().length > 0) {
-        MenuItem({
-          content: '复制文本',
-          symbolStartIcon: this.menuIcon($r('sys.symbol.doc_filled_on_doc'), ChatUi.TEXT_PRIMARY)
-        })
-          .contentFontColor(ChatUi.TEXT_PRIMARY)
-          .onClick((): void => {
-            this.copyToClipboard();
-          })
-      }
       if (this.mediaDownloading()) {
         MenuItem({
           content: '取消下载',
@@ -809,6 +802,26 @@ export struct MessageBubble {
           .contentFontColor(ChatUi.TEXT_PRIMARY)
           .onClick((): void => {
             this.copyPhotoImage();
+          })
+      }
+      if (this.copyableText().length > 0) {
+        MenuItem({
+          content: '复制文本',
+          symbolStartIcon: this.menuIcon($r('sys.symbol.doc_filled_on_doc'), ChatUi.TEXT_PRIMARY)
+        })
+          .contentFontColor(ChatUi.TEXT_PRIMARY)
+          .onClick((): void => {
+            this.copyToClipboard();
+          })
+      }
+      if (this.model.text.length > 0) {
+        MenuItem({
+          content: '翻译',
+          symbolStartIcon: this.menuIcon($r('sys.symbol.translate'), ChatUi.TEXT_PRIMARY)
+        })
+          .contentFontColor(ChatUi.TEXT_PRIMARY)
+          .onClick((): void => {
+            this.onTranslateAction(this.model.messageId);
           })
       }
       if (this.firstLink().length > 0) {

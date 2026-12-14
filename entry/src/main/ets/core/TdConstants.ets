@@ -64,6 +64,8 @@ export class TdReq {
   // TextRequired/Ok；getMessageReadDate 五态：Read/Unread/TooOld/双方隐私限制）
   static readonly REPORT_CHAT: string = 'reportChat';
   static readonly GET_MESSAGE_READ_DATE: string = 'getMessageReadDate';
+  // 1.8.63 schema：translateText(text:formattedText, to_language_code, tone) = formattedText
+  static readonly TRANSLATE_TEXT: string = 'translateText';
   // 会话搜索与用户（M6-4）
   // 1.8.63 schema：searchChats(query:string, limit:int32) = Chats——离线搜全部已知会话
   static readonly SEARCH_CHATS: string = 'searchChats';
