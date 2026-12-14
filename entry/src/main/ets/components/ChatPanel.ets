@@ -1081,7 +1081,7 @@ export struct ChatPanel {
           // 图标自身尺寸非正方（18×24），必须用居中容器包一层：
           // 直接把 44×44 施加到自定义组件会按起始角摆放，图标整体左移 13vp
           Column({ space: 0 }) {
-            SymbolIcon({ symbol: $r('sys.symbol.mic'), iconSize: 21, iconColor: ChatUi.ICON_FG })
+            SymbolIcon({ symbol: $r('sys.symbol.mic'), iconSize: 26, iconColor: ChatUi.ICON_FG })
           }
           .width(44)
           .height(44)
