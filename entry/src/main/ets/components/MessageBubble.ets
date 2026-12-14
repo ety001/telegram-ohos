@@ -872,6 +872,10 @@ export struct MessageBubble {
         return this.model.videoFileId;
       case MediaKind.DOCUMENT:
         return this.model.docFileId;
+      case MediaKind.STICKER:
+        return this.model.stickerFileId;
+      case MediaKind.ANIMATION:
+        return this.model.animFileId;
       default:
         return 0;
     }
@@ -906,6 +910,10 @@ export struct MessageBubble {
       prefix = 'photo';
     } else if (this.model.mediaKind === MediaKind.VIDEO) {
       prefix = 'video';
+    } else if (this.model.mediaKind === MediaKind.STICKER) {
+      prefix = 'sticker';
+    } else if (this.model.mediaKind === MediaKind.ANIMATION) {
+      prefix = 'animation';
     }
     return `${prefix}_${this.model.messageId}${ext}`;
   }
