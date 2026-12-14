@@ -955,16 +955,28 @@ export struct MessageBubble {
               .margin({ bottom: 2 })
           }
           // 波形带（y8..25）：条宽 2 / 间距 1 / 高 3..17（msgWaveformBar/Skip/Min/Max）
+          // 官方 PaintWaveform：已播亮色 / 未播暗色，进度边界条像素级左右分色
+          //（每条 Stack = 暗底满宽 + 亮色按 activeWidth 截断 → 边界自然左亮右暗）
           Row({ space: 1 }) {
             ForEach(this.voiceBars(), (bar: number, index: number) => {
-              Column()
-                .width(2)
-                .height(this.voiceBarHeight(bar))
-                .borderRadius(1)
-                .backgroundColor(this.voiceBarPlayed(index) ?
-                  (this.model.isOutgoing ? '#62B2FD' : '#549CD7') :
-                  (this.model.isOutgoing ? '#4B7FB3' : '#3A4D61'))
-            }, (bar: number, index: number) => `${index}_${bar}_${this.voiceBarPlayed(index)}`)
+              Stack({ alignContent: Alignment.TopStart }) {
+                Column()
+                  .width(2)
+                  .height(this.voiceBarHeight(bar))
+                  .borderRadius(1)
+                  .backgroundColor(this.voiceBarInactiveColor())
+                if (this.voiceBarActivePortion(index) > 0) {
+                  Column()
+                    .width(this.voiceBarActivePortion(index))
+                    .height(this.voiceBarHeight(bar))
+                    .borderRadius(1)
+                    .backgroundColor(this.voiceBarActiveColor())
+                }
+              }
+              .width(2)
+              .height(this.voiceBarHeight(bar))
+            }, (bar: number, index: number) =>
+              `${index}_${bar}_${this.voiceBarActivePortion(index).toFixed(1)}`)
           }
           .height(17)
           .alignItems(VerticalAlign.Center)
@@ -1164,14 +1176,48 @@ export struct MessageBubble {
     return bar;
   }
 
-  /** 第 index 根是否已播（进度比例着色） */
-  private voiceBarPlayed(index: number): boolean {
-    const bars: Array<number> = this.voiceBars();
-    if (bars.length === 0 || this.voiceDurationMs <= 0) {
-      return false;
+  /**
+   * 播放进度比例（对齐官方 PaintWaveform 的 progress 语义）：
+   * - 收到的、未听、未播放 → 1（波形全亮，官方 incomingUnread 口径）
+   * - 播放/暂停后 → position / duration
+   * - duration 未知（prepared 前）→ 0（全暗）
+   */
+  private voiceProgressRatio(): number {
+    if (!this.model.isOutgoing && this.model.voiceUnheard && !this.voicePlaying) {
+      return 1;
+    }
+    if (this.voiceDurationMs <= 0) {
+      return 0;
     }
     const ratio: number = this.voicePositionMs / this.voiceDurationMs;
-    return index / bars.length <= ratio;
+    return Math.min(1, Math.max(0, ratio));
+  }
+
+  /**
+   * 第 index 根条的已播宽度（0..2vp）：官方边界条像素级左右分色的等价实现。
+   * 官方：activeWidth = round(availableWidth * progress)，条内 [0,leftWidth) 亮。
+   */
+  private voiceBarActivePortion(index: number): number {
+    const width: number = this.voiceWaveWidth();
+    if (width <= 0) {
+      return 0;
+    }
+    const barLeft: number = index * 3;
+    return Math.min(2, Math.max(0, width * this.voiceProgressRatio() - barLeft));
+  }
+
+  /** 波形总宽（100 条 × (2+1) − 末条无间隙） */
+  private voiceWaveWidth(): number {
+    const count: number = this.voiceBars().length;
+    return count <= 0 ? 0 : count * 3 - 1;
+  }
+
+  private voiceBarActiveColor(): string {
+    return this.model.isOutgoing ? '#62B2FD' : '#549CD7';
+  }
+
+  private voiceBarInactiveColor(): string {
+    return this.model.isOutgoing ? '#4B7FB3' : '#3A4D61';
   }
 
   /** 播放时间文本（播放中 显示 已播/总长；静止显示总长） */
