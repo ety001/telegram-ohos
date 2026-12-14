@@ -40,21 +40,23 @@ export struct SearchIcon {
   iconColor: string = '#F5F5F5';
   lineWidth: number = 2;
 
+  /** 官方顶栏搜索：圆环 0.72R + 斜柄自圆边伸出右下（柄不进入圆内） */
   build() {
-    Stack({ alignContent: Alignment.BottomEnd }) {
+    Stack() {
       Circle()
-        .width(this.iconSize * 0.68)
-        .height(this.iconSize * 0.68)
+        .width(this.iconSize * 0.72)
+        .height(this.iconSize * 0.72)
         .fillOpacity(0)
         .stroke(this.iconColor)
         .strokeWidth(this.lineWidth)
+        .translate({ x: -this.iconSize * 0.08, y: -this.iconSize * 0.08 })
       Rect()
         .width(this.iconSize * 0.34)
         .height(this.lineWidth)
         .radius(this.lineWidth / 2)
         .fill(this.iconColor)
         .rotate({ angle: 45 })
-        .margin({ right: this.iconSize * 0.02, bottom: this.iconSize * 0.06 })
+        .translate({ x: this.iconSize * 0.3, y: this.iconSize * 0.3 })
     }
     .width(this.iconSize)
     .height(this.iconSize)
@@ -322,5 +324,126 @@ export struct MicIcon {
     }
     .width(this.iconSize * 0.9)
     .height(this.iconSize * 1.2)
+  }
+}
+
+/** 附件回形针（官方 composer 实测轮廓 19×22）：内外两段 U 形钩，整体逆时针倾斜 40° */
+@Component
+export struct ClipIcon {
+  iconSize: number = 20;
+  iconColor: string = '#6C7883';
+  lineWidth: number = 1.6;
+
+  build() {
+    Stack() {
+      Row()
+        .width(this.iconSize * 0.46)
+        .height(this.iconSize * 1.02)
+        .border({
+          width: { left: this.lineWidth, right: this.lineWidth, bottom: this.lineWidth },
+          color: this.iconColor,
+          radius: { bottomLeft: this.iconSize * 0.23, bottomRight: this.iconSize * 0.23 }
+        })
+        .rotate({ angle: -40 })
+      Row()
+        .width(this.iconSize * 0.28)
+        .height(this.iconSize * 0.74)
+        .border({
+          width: { left: this.lineWidth, right: this.lineWidth, bottom: this.lineWidth },
+          color: this.iconColor,
+          radius: { bottomLeft: this.iconSize * 0.14, bottomRight: this.iconSize * 0.14 }
+        })
+        .rotate({ angle: -40 })
+        .translate({ x: this.iconSize * 0.02, y: this.iconSize * 0.1 })
+    }
+    .width(this.iconSize)
+    .height(this.iconSize)
+  }
+}
+
+/** 语音通话（官方顶栏图标 16×16）：粗描边「手」形——左竖、右下圆弯、右横 */
+@Component
+export struct PhoneIcon {
+  iconSize: number = 18;
+  iconColor: string = '#6C7883';
+
+  /**
+   * 语音通话（官方顶栏 16×16 听筒）：一条粗描边折线，上端短竖、右下圆弯、末端横出，
+   * 端点收圆，近似官方「两端粗、中段细」的听筒剪影。
+   * 放在 Shape+viewPort 内：viewPort 把命令按 18×18 归一，不受 Stack 缩放影响（M7-Q6）。
+   */
+  build() {
+    Shape() {
+      Path()
+        .commands('M2.4 2.2 V9 A6.4 6.4 0 0 0 8.8 15.4 H15.6')
+        .fillOpacity(0)
+        .stroke(this.iconColor)
+        .strokeWidth(this.iconSize * 0.26)
+        .strokeLineCap(LineCapStyle.Round)
+    }
+    .viewPort({ x: 0, y: 0, width: 18, height: 18 })
+    .width(this.iconSize)
+    .height(this.iconSize)
+    // 听筒整体斜置 45°，贴近官方「左上耳—右下耳」的对角摆放
+    .rotate({ angle: 45 })
+  }
+}
+
+/** 视频通话（官方顶栏图标 18×16）：圆角机身 + 右侧三角镜头 */
+@Component
+export struct VideoIcon {
+  iconSize: number = 18;
+  iconColor: string = '#6C7883';
+  lineWidth: number = 1.8;
+
+  build() {
+    Stack({ alignContent: Alignment.Center }) {
+      Rect()
+        .width(this.iconSize * 0.62)
+        .height(this.iconSize * 0.78)
+        .radius(this.iconSize * 0.17)
+        .fillOpacity(0)
+        .stroke(this.iconColor)
+        .strokeWidth(this.lineWidth)
+        .translate({ x: -this.iconSize * 0.16 })
+      Path()
+        .width(this.iconSize * 0.26)
+        .height(this.iconSize * 0.62)
+        .commands('M0 0 L11 3 V11 L0 14 Z')
+        .fillOpacity(0)
+        .stroke(this.iconColor)
+        .strokeWidth(this.lineWidth)
+        .translate({ x: this.iconSize * 0.3 })
+    }
+    .width(this.iconSize)
+    .height(this.iconSize * 0.89)
+  }
+}
+
+/** 更多（官方顶栏图标）：竖排三点，点径 4、间距 6 */
+@Component
+export struct MoreIcon {
+  iconSize: number = 18;
+  iconColor: string = '#6C7883';
+
+  build() {
+    Stack() {
+      Circle()
+        .width(this.iconSize * 0.22)
+        .height(this.iconSize * 0.22)
+        .fill(this.iconColor)
+        .translate({ y: -this.iconSize * 0.33 })
+      Circle()
+        .width(this.iconSize * 0.22)
+        .height(this.iconSize * 0.22)
+        .fill(this.iconColor)
+      Circle()
+        .width(this.iconSize * 0.22)
+        .height(this.iconSize * 0.22)
+        .fill(this.iconColor)
+        .translate({ y: this.iconSize * 0.33 })
+    }
+    .width(this.iconSize)
+    .height(this.iconSize)
   }
 }
