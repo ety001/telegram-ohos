@@ -19,6 +19,7 @@
  */
 import { common } from '@kit.AbilityKit';
 import { pasteboard } from '@kit.BasicServicesKit';
+import { SymbolGlyphModifier } from '@kit.ArkUI';
 import { util } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { ChatUi } from '../pages/ChatUi';
@@ -722,8 +723,10 @@ export struct MessageBubble {
   }
 
   /**
-   * 消息上下文菜单（M6-2 建立，M6-3 增编辑/转发）。
-   * 复制直接走系统剪贴板（文本优先，媒体消息回退 caption，均无则菜单项禁用态文案）。
+   * 消息上下文菜单（M6-2 建立，M6-3 增编辑/转发；条目顺序/图标对齐 tdesktop 5.7.2
+   * history_view_context_menu.cpp FillContextMenu：回复→编辑→置顶→复制文本→复制链接
+   * →转发→删除→选择；反应为触屏补充项，置于删除前）。
+   * 复制直接走系统剪贴板（文本优先，媒体消息回退 caption，均无则不出菜单项）。
    * 编辑可用性客户端判定：自己发的 + 48h 内 + 有文本或 caption（服务端拒绝时 toast 透传，
    * getMessageProperties.can_be_edited 精确判定登记 M7 精化）。
    */
@@ -731,55 +734,116 @@ export struct MessageBubble {
   bubbleMenu() {
     Menu() {
       if (!this.selectionMode) {
-      MenuItem({ content: '回复' })
+      MenuItem({
+        content: '回复',
+        symbolStartIcon: this.menuIcon($r('sys.symbol.arrowshape_turn_up_left'), ChatUi.TEXT_PRIMARY)
+      })
         .contentFontColor(ChatUi.TEXT_PRIMARY)
         .onClick((): void => {
           this.onReplyAction(this.model.messageId);
         })
       if (this.editable()) {
-        MenuItem({ content: '编辑' })
+        MenuItem({
+          content: '编辑',
+          symbolStartIcon: this.menuIcon($r('sys.symbol.doc_plaintext_and_pencil'), ChatUi.TEXT_PRIMARY)
+        })
           .contentFontColor(ChatUi.TEXT_PRIMARY)
           .onClick((): void => {
             this.onEditAction(this.model.messageId);
           })
       }
-      MenuItem({ content: '反应' })
-        .contentFontColor(ChatUi.TEXT_PRIMARY)
-        .onClick((): void => {
-          this.onReactionPicker(this.model.messageId);
-        })
-      MenuItem({ content: this.model.messageId === this.chatPinnedId ? '取消置顶' : '置顶' })
+      MenuItem({
+        content: this.model.messageId === this.chatPinnedId ? '取消置顶' : '置顶',
+        symbolStartIcon: this.menuIcon(
+          this.model.messageId === this.chatPinnedId ?
+            $r('sys.symbol.pin_slash') : $r('sys.symbol.pin'), ChatUi.TEXT_PRIMARY)
+      })
         .contentFontColor(ChatUi.TEXT_PRIMARY)
         .onClick((): void => {
           this.onPinToggle(this.model.messageId, this.model.messageId !== this.chatPinnedId);
         })
-      MenuItem({ content: '转发' })
-        .contentFontColor(ChatUi.TEXT_PRIMARY)
-        .onClick((): void => {
-          this.onForwardAction(this.model.messageId);
-        })
       if (this.copyableText().length > 0) {
-        MenuItem({ content: '复制' })
+        MenuItem({
+          content: '复制文本',
+          symbolStartIcon: this.menuIcon($r('sys.symbol.doc_filled_on_doc'), ChatUi.TEXT_PRIMARY)
+        })
           .contentFontColor(ChatUi.TEXT_PRIMARY)
           .onClick((): void => {
             this.copyToClipboard();
           })
       }
-      MenuItem({ content: '多选' })
+      if (this.firstLink().length > 0) {
+        MenuItem({
+          content: '复制链接',
+          symbolStartIcon: this.menuIcon($r('sys.symbol.link'), ChatUi.TEXT_PRIMARY)
+        })
+          .contentFontColor(ChatUi.TEXT_PRIMARY)
+          .onClick((): void => {
+            this.copyLink();
+          })
+      }
+      MenuItem({
+        content: '转发',
+        symbolStartIcon: this.menuIcon($r('sys.symbol.arrowshape_turn_up_right'), ChatUi.TEXT_PRIMARY)
+      })
         .contentFontColor(ChatUi.TEXT_PRIMARY)
         .onClick((): void => {
-          this.onEnterSelection(this.model.messageId);
+          this.onForwardAction(this.model.messageId);
         })
-      MenuItem({ content: '删除' })
+      // 触屏无 hover 反应条，保留「反应」菜单项（Linux 桌面为悬停快捷反应）
+      MenuItem({
+        content: '反应',
+        symbolStartIcon: this.menuIcon($r('sys.symbol.face_smiling'), ChatUi.TEXT_PRIMARY)
+      })
+        .contentFontColor(ChatUi.TEXT_PRIMARY)
+        .onClick((): void => {
+          this.onReactionPicker(this.model.messageId);
+        })
+      MenuItem({
+        content: '删除',
+        symbolStartIcon: this.menuIcon($r('sys.symbol.trash'), ChatUi.BUBBLE_ERROR)
+      })
         .contentFontColor(ChatUi.BUBBLE_ERROR)
         .onClick((): void => {
           this.onDeleteAction(this.model.messageId);
+        })
+      MenuItem({
+        content: '选择',
+        symbolStartIcon: this.menuIcon($r('sys.symbol.checkmark_circle'), ChatUi.TEXT_PRIMARY)
+      })
+        .contentFontColor(ChatUi.TEXT_PRIMARY)
+        .onClick((): void => {
+          this.onEnterSelection(this.model.messageId);
         })
       }
     }
     // 应用为固定深色视觉，Menu 默认底色跟随系统会跳浅色——显式对齐列表底色
     .backgroundColor(ChatUi.LIST_BG)
     .radius(12)
+  }
+
+  /** 菜单项前置图标（HM Symbol，18 号单色） */
+  private menuIcon(symbol: Resource, color: string): SymbolGlyphModifier {
+    return new SymbolGlyphModifier(symbol)
+      .fontColor([color])
+      .fontSize(18);
+  }
+
+  /** 消息内首个链接（http/https，官方「复制链接」对链接实体的入口） */
+  private firstLink(): string {
+    const match: RegExpMatchArray | null = this.copyableText().match(/https?:\/\/[^\s]+/);
+    return match === null ? '' : match[0];
+  }
+
+  /** 复制链接到剪贴板 */
+  private copyLink(): void {
+    const link: string = this.firstLink();
+    if (link.length === 0) {
+      return;
+    }
+    const data: pasteboard.PasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, link);
+    pasteboard.getSystemPasteboard().setData(data).catch((): void => {
+    });
   }
 
   /** 编辑可用性：自己发的 + 48h 编辑窗内 + 有可编辑文本（正文或 caption） */

@@ -1962,13 +1962,6 @@ export struct ChatPanel {
         bubble.voiceWaveform = voice.waveform;
         bubble.voiceUnheard = !voice.isListened;
         bubble.audioDurationText = duration;
-        const noteRaw: Object | undefined = content['voice_note'];
-        const noteRec: Record<string, Object> | null =
-          typeof noteRaw === 'object' && noteRaw !== null ? noteRaw as Record<string, Object> : null;
-        const wfRaw: Object | undefined = noteRec === null ? undefined : noteRec['waveform'];
-        hilog.info(0x0012, 'VoiceBubble', 'parse voice msg=%{public}d wfType=%{public}s wfSample=%{public}s',
-          bubble.messageId, typeof wfRaw,
-          typeof wfRaw === 'string' ? (wfRaw as string).slice(0, 40) : JSON.stringify(wfRaw)?.slice(0, 40) ?? 'undefined');
         files.trackFile(voice.voiceFile);
       }
     } else if (kind === MediaKind.AUDIO) {
