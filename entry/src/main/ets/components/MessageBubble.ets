@@ -246,6 +246,14 @@ export struct MessageBubble {
   onPinToggle: (messageId: number, pinned: boolean) => void =
     (messageId: number, pinned: boolean): void => {
   };
+  /** 会话被 TDLib 判定不可举报（host 缓存该结果后隐藏举报项；当前 schema 无 chat.can_be_reported） */
+  @Prop chatReportBlocked: boolean = false;
+  /** 举报回调（reportChat 流程在宿主：原因列表/说明补填需弹层） */
+  onReportAction: (messageId: number) => void = (messageId: number): void => {
+  };
+  /** 已读时间回调（getMessageReadDate → toast 结果） */
+  onReadInfoAction: (messageId: number) => void = (messageId: number): void => {
+  };
   /** 多选模式（M7-D3）：true 时气泡点击=切换选中，业务点击全部短路 */
   selectionMode: boolean = false;
   /** 本条是否已选中（多选模式勾选标记） */
@@ -838,6 +846,16 @@ export struct MessageBubble {
         .onClick((): void => {
           this.onDeleteAction(this.model.messageId);
         })
+      if (!this.model.isOutgoing && this.model.messageId > 0 && !this.chatReportBlocked) {
+        MenuItem({
+          content: '举报',
+          symbolStartIcon: this.menuIcon($r('sys.symbol.flag'), ChatUi.TEXT_PRIMARY)
+        })
+          .contentFontColor(ChatUi.TEXT_PRIMARY)
+          .onClick((): void => {
+            this.onReportAction(this.model.messageId);
+          })
+      }
       MenuItem({
         content: '选择',
         symbolStartIcon: this.menuIcon($r('sys.symbol.checkmark_circle'), ChatUi.TEXT_PRIMARY)
@@ -846,6 +864,17 @@ export struct MessageBubble {
         .onClick((): void => {
           this.onEnterSelection(this.model.messageId);
         })
+      if (this.model.isOutgoing && this.model.messageId > 0 &&
+        this.model.sendState === BubbleSendState.SENT) {
+        MenuItem({
+          content: '已读时间',
+          symbolStartIcon: this.menuIcon($r('sys.symbol.clock'), ChatUi.TEXT_PRIMARY)
+        })
+          .contentFontColor(ChatUi.TEXT_PRIMARY)
+          .onClick((): void => {
+            this.onReadInfoAction(this.model.messageId);
+          })
+      }
       }
     }
     // 应用为固定深色视觉，Menu 默认底色跟随系统会跳浅色——显式对齐列表底色

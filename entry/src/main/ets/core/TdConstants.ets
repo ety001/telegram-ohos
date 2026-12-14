@@ -60,6 +60,10 @@ export class TdReq {
   // 1.8.63 schema：forwardMessages(chat_id, topic_id:MessageTopic 可空, from_chat_id, message_ids,
   // options:messageSendOptions 可空, send_copy:Bool, remove_caption:Bool) = Messages
   static readonly FORWARD_MESSAGES: string = 'forwardMessages';
+  // 举报/已读（1.8.63 统一 reportChat 三态：reportChatResultOptionRequired/
+  // TextRequired/Ok；getMessageReadDate 五态：Read/Unread/TooOld/双方隐私限制）
+  static readonly REPORT_CHAT: string = 'reportChat';
+  static readonly GET_MESSAGE_READ_DATE: string = 'getMessageReadDate';
   // 会话搜索与用户（M6-4）
   // 1.8.63 schema：searchChats(query:string, limit:int32) = Chats——离线搜全部已知会话
   static readonly SEARCH_CHATS: string = 'searchChats';

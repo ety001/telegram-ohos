@@ -76,6 +76,12 @@ class SearchHit {
   isOutgoing: boolean = false;
 }
 
+/** 举报原因项（reportOption：id 为 bytes，JSON 下即 base64 串） */
+class ReportOptionItem {
+  id: string = '';
+  text: string = '';
+}
+
 /** 消息流条目：分组头 / 未读分隔条 / 气泡（单类 + isHeader/isDivider 区分） */
 class ChatEntryModel {
   isHeader: boolean = false;
@@ -132,6 +138,14 @@ export struct ChatPanel {
   @Prop @Watch('onJumpRequestChanged') jumpRequest: number = 0;
   /** 当前会话置顶消息 id（0 无；气泡菜单判定，M7-D2；@Prop 随宿主刷新） */
   @Prop chatPinnedId: number = 0;
+  // 举报（reportChat 三态流）：OptionRequired 出原因列表弹层；TextRequired 需说明
+  @State reportVisible: boolean = false;
+  @State reportTitle: string = '';
+  @State reportOptions: Array<ReportOptionItem> = [];
+  private reportMessageId: number = 0;
+  /** 会话不可举报（TDLib "Chat can't be reported" 后置位，隐藏菜单项） */
+  @State reportBlocked: boolean = false;
+  private reportPendingOptionId: string = '';
   // 多选批量（M7-D3）：selectionMode 下气泡点击切换选中；底栏批量转发/删除
   @State selectionMode: boolean = false;
   @State selectedIds: Array<number> = [];
@@ -319,6 +333,7 @@ export struct ChatPanel {
                 MessageBubble({
                   model: entry.bubble,
                   chatPinnedId: this.chatPinnedId,
+                  chatReportBlocked: this.reportBlocked,
                   selectionMode: entry.bubble !== null ? entry.bubble.selectionMode : false,
                   selected: entry.bubble !== null ? entry.bubble.selected : false,
                   onEnterSelection: (messageId: number): void => {
@@ -363,6 +378,12 @@ export struct ChatPanel {
                   },
                   onReactionRemove: (messageId: number, emoji: string): void => {
                     MessageStore.getInstance().removeReaction(this.chatId, messageId, emoji);
+                  },
+                  onReportAction: (messageId: number): void => {
+                    this.startReport(messageId);
+                  },
+                  onReadInfoAction: (messageId: number): void => {
+                    this.requestReadInfo(messageId);
                   }
                 })
               }
@@ -551,6 +572,48 @@ export struct ChatPanel {
         action.dismiss();
       }
     })
+    // 举报原因选择（reportChatResultOptionRequired 驱动；系统动作菜单限 6 项，原因可能更多）
+    .bindSheet($$this.reportVisible, this.reportSheet(), {
+      height: SheetSize.MEDIUM,
+      dragBar: true,
+      backgroundColor: ChatUi.LIST_BG,
+      onDisappear: (): void => {
+        this.reportVisible = false;
+      }
+    })
+  }
+
+  /** 举报原因列表弹层（标题 + 原因项；点选 → reportChat 二次调用） */
+  @Builder
+  reportSheet() {
+    Column() {
+      Text(this.reportTitle.length > 0 ? this.reportTitle : '请选择举报原因')
+        .fontSize(16)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(ChatUi.TEXT_PRIMARY)
+        .margin({ top: 12, bottom: 6 })
+      List() {
+        ForEach(this.reportOptions, (opt: ReportOptionItem) => {
+          ListItem() {
+            Text(opt.text)
+              .fontSize(15)
+              .fontColor(ChatUi.TEXT_PRIMARY)
+              .width('100%')
+              .height(48)
+              .padding({ left: 20, right: 20 })
+          }
+          .onClick((): void => {
+            this.pickReportOption(opt);
+          })
+        }, (opt: ReportOptionItem, index: number) => `${opt.id}_${index}`)
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(ChatUi.LIST_BG)
   }
 
   /** 会话内搜索条 + 结果面板（M6-5）：命中项点击 → jumpToMessage（复用 M6-2 跳转+高亮） */
@@ -1585,6 +1648,123 @@ export struct ChatPanel {
   }
 
   /** 删除消息：ActionMenu 三选（仅自己 / 所有人 / 取消）；乐观移除由 MessageStore 承担 */
+  /** 举报入口：首调 reportChat（option_id/text 空）→ 三态响应驱动 */
+  private startReport(messageId: number): void {
+    this.reportMessageId = messageId;
+    this.reportPendingOptionId = '';
+    this.requestReport('');
+  }
+
+  /** reportChat 二次调用；optionId 为空 = 首调取原因列表 */
+  private requestReport(optionId: string): void {
+    const ids: Array<number> = [this.reportMessageId];
+    MessageStore.getInstance().reportChat(this.chatId, ids, optionId, '')
+      .then((result: Record<string, Object>): void => {
+        const typeObj: Object | undefined = result['@type'];
+        const type: string = typeof typeObj === 'string' ? typeObj : '';
+        if (type === 'reportChatResultOptionRequired') {
+          this.reportTitle = typeof result['title'] === 'string' ? result['title'] as string : '请选择举报原因';
+          this.reportOptions = this.parseReportOptions(result['options']);
+          this.reportVisible = this.reportOptions.length > 0;
+        } else if (type === 'reportChatResultTextRequired') {
+          const optIdObj: Object | undefined = result['option_id'];
+          const optId: string = typeof optIdObj === 'string' ? optIdObj as string : optionId;
+          const optional: boolean = result['is_optional'] === true;
+          if (optional) {
+            this.requestReport(optId); // 说明可空：带 option_id 直接提交
+          } else {
+            this.reportVisible = false;
+            this.showToast('该举报原因需要填写说明，暂不支持');
+          }
+        } else if (type === 'reportChatResultOk') {
+          this.reportVisible = false;
+          this.showToast('感谢举报');
+        } else {
+          this.reportVisible = false;
+          this.showToast('举报失败');
+        }
+      })
+      .catch((reason: string): void => {
+        if (reason.includes('report')) {
+          this.reportBlocked = true;
+          this.reportVisible = false;
+          this.showToast('该会话不支持举报');
+          return;
+        }
+        this.showToast(reason.length > 0 ? reason : '举报失败');
+      });
+  }
+
+  private parseReportOptions(raw: Object | undefined): Array<ReportOptionItem> {
+    const items: Array<ReportOptionItem> = new Array<ReportOptionItem>();
+    if (!Array.isArray(raw)) {
+      return items;
+    }
+    for (const entry of raw as Array<Object>) {
+      if (typeof entry !== 'object' || entry === null) {
+        continue;
+      }
+      const rec: Record<string, Object> = entry as Record<string, Object>;
+      const item: ReportOptionItem = new ReportOptionItem();
+      const idObj: Object | undefined = rec['id'];
+      const textObj: Object | undefined = rec['text'];
+      item.id = typeof idObj === 'string' ? idObj as string : '';
+      item.text = typeof textObj === 'string' ? textObj as string : '';
+      if (item.id.length > 0) {
+        items.push(item);
+      }
+    }
+    return items;
+  }
+
+  /** 原因点选：带 option_id 二次调用 */
+  private pickReportOption(opt: ReportOptionItem): void {
+    this.reportPendingOptionId = opt.id;
+    this.requestReport(opt.id);
+  }
+
+  /** 已读时间：getMessageReadDate 五态 → toast */
+  private requestReadInfo(messageId: number): void {
+    MessageStore.getInstance().getMessageReadDate(this.chatId, messageId)
+      .then((result: Record<string, Object>): void => {
+        const typeObj: Object | undefined = result['@type'];
+        const type: string = typeof typeObj === 'string' ? typeObj : '';
+        let label: string = '读取状态未知';
+        if (type === 'messageReadDateRead') {
+          const secObj: Object | undefined = result['read_date'];
+          const sec: number = typeof secObj === 'number' ? secObj as number : 0;
+          label = `已读于 ${this.formatReadTime(sec)}`;
+        } else if (type === 'messageReadDateUnread') {
+          label = '未读';
+        } else if (type === 'messageReadDateTooOld') {
+          label = '消息过旧，无法查询已读时间';
+        } else if (type === 'messageReadDateUserPrivacyRestricted') {
+          label = '对方隐私设置不允许查看已读时间';
+        } else if (type === 'messageReadDateMyPrivacyRestricted') {
+          label = '你的隐私设置不允许查看已读时间';
+        }
+        this.showToast(label);
+      })
+      .catch((reason: string): void => {
+        // 1.8.63 对过旧消息以 error 返回（Message is too old），而非 messageReadDateTooOld
+        if (reason.toLowerCase().includes('too old')) {
+          this.showToast('消息过旧，无法查询已读时间');
+          return;
+        }
+        this.showToast(reason.length > 0 ? reason : '查询失败');
+      });
+  }
+
+  private formatReadTime(seconds: number): string {
+    if (seconds <= 0) {
+      return '未知时间';
+    }
+    const d: Date = new Date(seconds * 1000);
+    const pad = (n: number): string => (n < 10 ? `0${n}` : `${n}`);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
+      `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
   private confirmDeleteMessage(messageId: number): void {
     this.getUIContext().getPromptAction().showActionMenu({
       title: '删除消息？',
