@@ -29,6 +29,10 @@ import { AudioPlayerController, AudioSnapshot, AudioState } from '../core/AudioP
 import { MessageStore } from '../core/MessageStore';
 import { TdType } from '../core/TdConstants';
 import { PlayIcon, PauseIcon } from './Icons';
+/** 气泡尾巴是否绘制：ArkUI Path 裁剪问题未解决前停用（见 tailOverlay TODO）。
+ *  尾巴不画时不能把尾侧底角归零，否则自己发的消息右下角是直角、像被切掉。 */
+const TAIL_RENDERED: boolean = false;
+
 
 /** 媒体气泡展示尺寸（vp） */
 const MEDIA_WIDTH: number = 240;
@@ -496,8 +500,9 @@ export struct MessageBubble {
       }
     }
     .width('100%')
-    // tdesktop msgMargin: margins(16, 6, 56, 2)——左 16（头像紧贴气泡），右 56 留给滚动条区
-    .padding({ left: 16, right: 56, top: 0, bottom: 0 })
+    // 官方实测（窄窗 Linux 版）：incoming 左缘距分栏 16、outgoing 右缘距窗口 14~16，
+    // 两侧都是 16 —— 自己发的消息不需要预留头像位（原右 56 是宽窗口径，明显偏大）
+    .padding({ left: 16, right: 16, top: 0, bottom: 0 })
     // 多选模式：行点击切换选中（M7-D3；内部业务点击已短路）
     .onClick((): void => {
       if (this.selectionMode && this.model.messageId > 0) {
@@ -610,7 +615,7 @@ export struct MessageBubble {
     const s: number = 12;
     // incoming 收左上/左下，outgoing 收右上/右下（组内相邻侧 5；BorderRadiuses 为对象接口）；
     // 尾侧底角：有尾巴时归零（官方 Tail 角语义）
-    const tail: boolean = this.tailVisible();
+    const tail: boolean = TAIL_RENDERED && this.tailVisible();
     const tl: number = !this.model.isOutgoing && this.model.groupedWithPrev ? s : r;
     const tr: number = this.model.isOutgoing && this.model.groupedWithPrev ? s : r;
     // 尾侧底角：有尾巴时归零（与尾图无缝衔接），否则组内相邻 5 / 组尾 15
