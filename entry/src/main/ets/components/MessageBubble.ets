@@ -20,6 +20,7 @@
 import { common } from '@kit.AbilityKit';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { util } from '@kit.ArkTS';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { ChatUi } from '../pages/ChatUi';
 import { MediaKind } from '../core/MessageContent';
 import { RichSegment } from '../core/RichText';
@@ -921,141 +922,122 @@ export struct MessageBubble {
   // ---------------- 语音/音频气泡（M6-6） ----------------
 
   /**
-   * 语音/音频播放气泡：波形（或音频标题行）+ 播放/暂停 + 进度 + 倍速 + 未听蓝点。
-   * 点击整泡：文件未就绪 → 高优下载（完成自动开播）；就绪 → toggle 播放/暂停。
-   * 倍速角标：独立点击（不冒泡切播）。进度条 Slider 拖动 seek。
+   * 语音/音频气泡：官方 msgFileLayout 1:1（固定 377×60）。
+   * 44×44 白色播放钮（加载完成态无圆圈）+ 波形带（y8..25）+ 时长行（statustop 34）
+   * + 未听蓝点 7px / 倍速角标 + 右下时间与已读标记。
+   * 播放钮：未就绪 → 高优下载（完成自动开播）；就绪 → toggle 播放/暂停。点击波形 seek。
    */
   @Builder
   voiceBubble() {
-    Column({ space: 6 }) {
-      Row({ space: 8 }) {
+    Column() {
+      Row() {
         Stack({ alignContent: Alignment.Center }) {
-          Circle({ width: 38, height: 38 })
-            .fill(this.model.isOutgoing ? '#4DFFFFFF' : ChatUi.SEARCH_BG)
           if (this.voicePlaying) {
-            PauseIcon({ iconSize: 13, iconColor: this.model.isOutgoing ? '#FFFFFF' : ChatUi.ACCENT })
+            PauseIcon()
           } else {
-            PlayIcon({ iconSize: 14, iconColor: this.model.isOutgoing ? '#FFFFFF' : ChatUi.ACCENT })
+            PlayIcon()
           }
         }
-        .width(38)
-        .height(38)
+        .width(44)
+        .height(44)
         .onClick((): void => {
           this.handleVoiceClick();
         })
 
-        Column({ space: 3 }) {
+        Column() {
           if (this.model.mediaKind === MediaKind.AUDIO && this.model.audioTitle.length > 0) {
             Text(this.model.audioTitle)
               .fontSize(13)
               .fontWeight(FontWeight.Medium)
-              .fontColor(this.model.isOutgoing ? '#FFFFFF' : ChatUi.TEXT_PRIMARY)
+              .fontColor(ChatUi.TEXT_PRIMARY)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .margin({ bottom: 2 })
           }
-          if (this.voiceBars().length > 0) {
-            // 波形条：已播段强调色 / 未播段次级色（progress 比例着色）
-            Row({ space: 2 }) {
-              ForEach(this.voiceBars(), (bar: number, index: number) => {
-                Column()
-                  .width(3)
-                  .height(this.voiceBarHeight(bar))
-                  .borderRadius(1)
-                  .backgroundColor(this.voiceBarPlayed(index) ?
-                    (this.model.isOutgoing ? '#FFFFFF' : ChatUi.ACCENT) :
-                    (this.model.isOutgoing ? '#80FFFFFF' : ChatUi.TEXT_SECONDARY))
-              }, (bar: number, index: number) => `${index}_${bar}_${this.voiceBarPlayed(index)}`)
-            }
-            .height(30)
-            .alignItems(VerticalAlign.Center)
-          } else if (this.model.mediaKind === MediaKind.AUDIO) {
-            // 音频无波形：时长条降级
-            Text(this.model.audioDurationText)
-              .fontSize(12)
-              .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+          // 波形带（y8..25）：条宽 2 / 间距 1 / 高 3..17（msgWaveformBar/Skip/Min/Max）
+          Row({ space: 1 }) {
+            ForEach(this.voiceBars(), (bar: number, index: number) => {
+              Column()
+                .width(2)
+                .height(this.voiceBarHeight(bar))
+                .borderRadius(1)
+                .backgroundColor(this.voiceBarPlayed(index) ?
+                  (this.model.isOutgoing ? '#62B2FD' : '#549CD7') :
+                  (this.model.isOutgoing ? '#4B7FB3' : '#3A4D61'))
+            }, (bar: number, index: number) => `${index}_${bar}_${this.voiceBarPlayed(index)}`)
           }
-          Row({ space: 8 }) {
-            Text(this.voiceTimeText())
-              .fontSize(11)
-              .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
-            if (this.voicePlaying || this.voiceSpeed !== 1) {
-              Text(`${this.voiceSpeed}x`)
-                .fontSize(11)
-                .fontColor(this.model.isOutgoing ? ChatUi.SERVICE_TEXT_OUT : ChatUi.SERVICE_TEXT_IN)
-                .onClick((): void => {
-                  if (this.selectionMode) {
-                    return;
-                  }
-                  AudioPlayerController.getInstance().cycleSpeed(this.audioKey());
-                })
-            }
-          }
-        }
-        .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
-
-        // 未听蓝点（语音；播放过即上报 openMessageContent 后由 update 刷新消失）
-        if (this.model.voiceUnheard) {
-          Circle({ width: 8, height: 8 })
-            .fill(ChatUi.ACCENT)
-            .margin({ left: 4 })
-        }
-      }
-      .width('100%')
-      .alignItems(VerticalAlign.Center)
-
-      if (this.voicePlaying || this.voicePositionMs > 0) {
-        Slider({
-          value: this.voicePositionMs,
-          min: 0,
-          max: this.voiceDurationMs > 0 ? this.voiceDurationMs : 1,
-          step: 500
-        })
-          .blockColor(ChatUi.ACCENT)
-          .selectedColor(ChatUi.ACCENT)
-          .trackColor(this.model.isOutgoing ? '#80FFFFFF' : ChatUi.SEARCH_BG)
-          .height(18)
-          .onChange((value: number, mode: SliderChangeMode): void => {
-            if (mode === SliderChangeMode.End) {
-              AudioPlayerController.getInstance().seek(this.audioKey(), value);
-            }
+          .height(17)
+          .alignItems(VerticalAlign.Center)
+          .onClick((event: ClickEvent): void => {
+            this.handleWaveSeek(event);
           })
-      }
 
+          // 时长行（statustop 34）：左=时长+未听点/倍速；右=时间+已读标记
+          Row() {
+            Row({ space: 5 }) {
+              Text(this.voiceTimeText())
+                .fontSize(13)
+                .lineHeight(16)
+                .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+              if (this.model.voiceUnheard && !this.voicePlaying) {
+                Circle({ width: 7, height: 7 })
+                  .fill(this.model.isOutgoing ? '#4C9CE2' : '#3F96D0')
+              } else if (this.voicePlaying || this.voiceSpeed !== 1) {
+                Text(`${this.voiceSpeed}x`)
+                  .fontSize(13)
+                  .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+                  .onClick((): void => {
+                    if (this.selectionMode) {
+                      return;
+                    }
+                    AudioPlayerController.getInstance().cycleSpeed(this.audioKey());
+                  })
+              }
+            }
+            .alignItems(VerticalAlign.Center)
+
+            Row({ space: 4 }) {
+              if (this.model.edited) {
+                Text('已编辑')
+                  .fontSize(12)
+                  .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+              }
+              Text(this.model.timeText)
+                .fontSize(12)
+                .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+              this.stateMark()
+            }
+            .alignItems(VerticalAlign.Center)
+          }
+          .width('100%')
+          .justifyContent(FlexAlign.SpaceBetween)
+          .alignItems(VerticalAlign.Center)
+          .margin({ top: 9 })
+        }
+        .margin({ left: 11 })
+        .layoutWeight(1)
+        .alignItems(HorizontalAlign.Start)
+      }
+      .alignItems(VerticalAlign.Top)
+
+      if (this.model.sendState === BubbleSendState.FAILED) {
+        Text(this.model.errorText.length > 0 ? this.model.errorText : '发送失败')
+          .fontSize(10)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .constraintSize({ maxWidth: '60%' })
+          .fontColor(ChatUi.BUBBLE_ERROR)
+          .margin({ top: 2 })
+      }
       if (this.model.reactionEmojis.length > 0) {
         this.reactionChipsRow()
       }
-      if (!this.model.groupedWithNext || this.model.sendState === BubbleSendState.FAILED) {
-        Row({ space: 4 }) {
-        if (this.model.sendState === BubbleSendState.FAILED) {
-          Text(this.model.errorText.length > 0 ? this.model.errorText : '发送失败')
-            .fontSize(10)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .constraintSize({ maxWidth: '60%' })
-            .fontColor(ChatUi.BUBBLE_ERROR)
-        }
-        if (this.model.edited) {
-          Text('已编辑')
-            .fontSize(12)
-            .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
-        }
-        Text(this.model.timeText)
-          .fontSize(12)
-          .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
-        this.stateMark()
-      }
-      .width('100%')
-      .justifyContent(FlexAlign.End)
-      .alignItems(VerticalAlign.Center)
-      }
     }
-    // tdesktop chat.style：msgMaxWidth 430 / msgPadding margins(11,8,11,8)
-    .constraintSize({ maxWidth: 430 })
-    .padding({ left: 11, right: 11, top: 8, bottom: 8 })
+    // msgFileLayout margins(12,8,10,8)；语音气泡固定宽 377（100 条×3-1 + 22 + 44 + 11）
+    .width(377)
+    .padding({ left: 12, right: 10, top: 8, bottom: 8 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
-    // UI 打磨：outgoing 垂直渐变蓝（覆盖底色）；incoming 发丝描边提层次
     .border(this.bubbleBorder())
   }
 
@@ -1079,6 +1061,21 @@ export struct MessageBubble {
     }
     // 点击触发下载 → 完成后自动开播（onAudioFileChanged 消费）
     this.voicePendingPlay = true;
+  }
+
+  /** 点击波形 seek：点击 x / 波形总宽 → 比例 × 总时长（官方播放中点击波形拖动定位） */
+  private handleWaveSeek(event: ClickEvent): void {
+    const bars: Array<number> = this.voiceBars();
+    if (bars.length === 0 || !this.voiceFileReady) {
+      return;
+    }
+    const total: number = this.voiceDurationMs > 0 ? this.voiceDurationMs : this.parseDurationText();
+    if (total <= 0) {
+      return;
+    }
+    const width: number = bars.length * 3 - 1;
+    const ratio: number = Math.min(1, Math.max(0, event.x / width));
+    AudioPlayerController.getInstance().seek(this.audioKey(), Math.floor(ratio * total));
   }
 
   private onAudioFileChanged(): void {
@@ -1115,11 +1112,14 @@ export struct MessageBubble {
       const helper: util.Base64Helper = new util.Base64Helper();
       bytes = helper.decodeSync(waveform);
     } catch (err) {
+      hilog.error(0x0012, 'VoiceBubble', 'waveform base64 decode fail: %{public}s len=%{public}d',
+        (err as Error).message, waveform.length);
       return [];
     }
     const totalBits: number = bytes.length * 8;
     const sampleCount: number = Math.floor(totalBits / 5);
     if (sampleCount === 0) {
+      hilog.error(0x0012, 'VoiceBubble', 'waveform empty samples: bytes=%{public}d', bytes.length);
       return [];
     }
     const samples: Array<number> = new Array<number>();
@@ -1137,31 +1137,21 @@ export struct MessageBubble {
     return samples;
   }
 
-  /** 波形重采样为展示条（归一化 4..28vp 高度；最多 44 根） */
+  /**
+   * 波形展示条：全量样本直接渲染（官方 kWaveformSamplesCount=100，不重采样），
+   * 归一化 3..17（msgWaveformMin/Max）；条宽 2 间距 1 → 宽 = n×3-1。
+   */
   private voiceBars(): Array<number> {
     if (this.model.voiceWaveform.length === 0) {
+      hilog.info(0x0012, 'VoiceBubble', 'voiceBars: waveform empty msg=%{public}d', this.model.messageId);
       return [];
     }
     if (this.voiceBarCache === null) {
       const samples: Array<number> = MessageBubble.decodeWaveform(this.model.voiceWaveform);
-      const targetCount: number = Math.min(44, samples.length);
-      if (targetCount === 0) {
-        this.voiceBarCache = [];
-        return this.voiceBarCache;
-      }
-      const groupSize: number = samples.length / targetCount;
       const bars: Array<number> = new Array<number>();
-      for (let i: number = 0; i < targetCount; i++) {
-        let max: number = 0;
-        const start: number = Math.floor(i * groupSize);
-        const end: number = Math.min(samples.length, Math.floor((i + 1) * groupSize));
-        for (let j: number = start; j < end; j++) {
-          if (samples[j] > max) {
-            max = samples[j];
-          }
-        }
-        // 归一化：5bit 值域 0..31 → 4..28vp
-        bars.push(4 + Math.round(max * 24 / 31));
+      for (let i: number = 0; i < samples.length; i++) {
+        // 归一化：5bit 值域 0..31 → 3..17
+        bars.push(3 + Math.round(samples[i] * 14 / 31));
       }
       this.voiceBarCache = bars;
     }

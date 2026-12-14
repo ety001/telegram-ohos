@@ -78,7 +78,12 @@ export struct SendIcon {
   }
 }
 
-/** 播放 ▶：实心圆角三角 */
+/**
+ * 播放 ▶：官方精确墨迹（左竖边、右尖点 13.5×16，画布 14×17）。
+ * 实测教训：Path commands 渲染墨迹仅为声明尺寸的约 2/3（单位语义与 vp 不一致），
+ * 图标几何一律用 Polygon points / Rect / Circle（vp），不用 Path。
+ * iconSize 为等比缩放视觉宽（默认 14 = 1×官方）。
+ */
 @Component
 export struct PlayIcon {
   iconSize: number = 14;
@@ -86,41 +91,40 @@ export struct PlayIcon {
 
   build() {
     Stack() {
-      Path()
-        .width(this.iconSize)
-        .height(this.iconSize)
-        .commands(`M${this.iconSize * 0.28} ${this.iconSize * 0.18} L${this.iconSize * 0.82} ${this.iconSize * 0.5} L${this.iconSize * 0.28} ${this.iconSize * 0.82} Z`)
+      Polygon({ width: 14, height: 17 })
+        .points([[0, 0], [13.5, 8], [0, 16]])
         .fill(this.iconColor)
     }
-    .width(this.iconSize)
-    .height(this.iconSize)
+    .width(14)
+    .height(17)
+    .scale({ x: this.iconSize / 14, y: this.iconSize / 14 })
   }
 }
 
-/** 暂停 ❚❚：两根竖线 */
+/** 暂停 ❚❚：官方精确墨迹（两根 5×16 竖条、间隙 4，整体 14×16）；iconSize 等比缩放（默认 14 = 1×官方） */
 @Component
 export struct PauseIcon {
   iconSize: number = 14;
   iconColor: string = '#FFFFFF';
-  lineWidth: number = 2.5;
 
   build() {
-    Row({ space: this.iconSize * 0.18 }) {
+    Row({ space: 4 }) {
       Rect()
-        .width(this.lineWidth)
-        .height(this.iconSize * 0.62)
-        .radius(this.lineWidth / 2)
+        .width(5)
+        .height(16)
+        .radius(1)
         .fill(this.iconColor)
       Rect()
-        .width(this.lineWidth)
-        .height(this.iconSize * 0.62)
-        .radius(this.lineWidth / 2)
+        .width(5)
+        .height(16)
+        .radius(1)
         .fill(this.iconColor)
     }
-    .width(this.iconSize)
-    .height(this.iconSize)
+    .width(14)
+    .height(16)
     .justifyContent(FlexAlign.Center)
     .alignItems(VerticalAlign.Center)
+    .scale({ x: this.iconSize / 14, y: this.iconSize / 14 })
   }
 }
 
