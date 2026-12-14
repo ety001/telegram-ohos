@@ -33,7 +33,7 @@ import { ChatUi, ChatRowModel, ChatMetrics } from './ChatUi';
 import { ChatListDataSource } from './ChatListDataSource';
 import { ChatPanel } from '../components/ChatPanel';
 import { ChatAvatar } from '../components/ChatAvatar';
-import { SearchIcon, PhoneIcon, VideoIcon, MoreIcon } from '../components/Icons';
+import { SymbolIcon, MoreIcon } from '../components/Icons';
 
 /** 认证状态 → 中文提示（M2 复审建议：技术串不直出用户 UI） */
 class AuthStateTextMap {
@@ -865,7 +865,7 @@ struct Index {
           // 顶栏右侧四按钮（对齐官方：搜索 / 通话 / 视频 / 更多，图标色 #6C7883）
           Row({ space: 2 }) {
             Column() {
-              SearchIcon({ iconSize: 18, iconColor: ChatUi.ICON_FG })
+              SymbolIcon({ symbol: $r('sys.symbol.magnifyingglass'), iconSize: 18, iconColor: ChatUi.ICON_FG })
             }
             .width(36)
             .height(36)
@@ -875,7 +875,7 @@ struct Index {
               this.chatSearchOpen = !this.chatSearchOpen;
             })
             Column() {
-              PhoneIcon({ iconSize: 18, iconColor: ChatUi.ICON_FG })
+              SymbolIcon({ symbol: $r('sys.symbol.phone_fill'), iconSize: 18, iconColor: ChatUi.ICON_FG })
             }
             .width(36)
             .height(36)
@@ -885,7 +885,7 @@ struct Index {
               this.toastNotImplemented('通话');
             })
             Column() {
-              VideoIcon({ iconSize: 18, iconColor: ChatUi.ICON_FG })
+              SymbolIcon({ symbol: $r('sys.symbol.video'), iconSize: 20, iconColor: ChatUi.ICON_FG })
             }
             .width(36)
             .height(36)

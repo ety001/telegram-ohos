@@ -40,7 +40,7 @@ import { common } from '@kit.AbilityKit';
 import { VideoPlayCover } from './MediaOverlays';
 import { MediaViewer, ViewerPhoto } from './MediaViewer';
 import { ForwardPicker } from './ForwardPicker';
-import { PlusIcon, SendIcon, SearchIcon, CloseIcon, SmileIcon, DownIcon, CalendarIcon, MicIcon, ClipIcon } from './Icons';
+import { PlusIcon, SendIcon, CloseIcon, DownIcon, CalendarIcon, SymbolIcon } from './Icons';
 import { VoiceNoteRecorder, VoiceRecorderState, VoiceRecording } from '../core/VoiceNoteRecorder';
 import { InputPanel, PanelKind } from './InputPanel';
 import { StickerStore } from '../core/StickerStore';
@@ -583,7 +583,7 @@ export struct ChatPanel {
             .color(ChatUi.ACCENT)
             .margin({ left: 8, right: 8 })
         } else {
-          SearchIcon({ iconSize: 17, iconColor: ChatUi.ACCENT })
+          SymbolIcon({ symbol: $r('sys.symbol.magnifyingglass'), iconSize: 16, iconColor: ChatUi.ACCENT })
             .width(34)
             .height(32)
             .onClick((): void => {
@@ -1019,7 +1019,7 @@ export struct ChatPanel {
       // 附件/发送 44×44 图标钮——附件灰 menuIconFg，发送蓝 windowBgActive，无圆底）
       Row({ space: 0 }) {
         Column({ space: 0 }) {
-          ClipIcon({ iconSize: 22, iconColor: ChatUi.ICON_FG }) // 附件回形针（官方 composer 实测 19×22）
+          SymbolIcon({ symbol: $r('sys.symbol.paperclip'), iconSize: 22, iconColor: ChatUi.ICON_FG }) // 附件回形针
         }
         .width(44)
         .height(44)
@@ -1065,9 +1065,10 @@ export struct ChatPanel {
         // 官方交互：输入空显示笑脸（开/关面板）+ 麦克风（M7-F2），非空切换发送钮
         if (this.inputText.trim().length === 0) {
           Column({ space: 0 }) {
-            SmileIcon({
-              iconSize: 22,
-              iconColor: this.panelKind !== PanelKind.NONE ? ChatUi.ACCENT : '#6C7883'
+            SymbolIcon({
+              symbol: $r('sys.symbol.face_smiling'),
+              iconSize: 23,
+              iconColor: this.panelKind !== PanelKind.NONE ? ChatUi.ACCENT : ChatUi.ICON_FG
             })
           }
           .width(44)
@@ -1080,7 +1081,7 @@ export struct ChatPanel {
           // 图标自身尺寸非正方（18×24），必须用居中容器包一层：
           // 直接把 44×44 施加到自定义组件会按起始角摆放，图标整体左移 13vp
           Column({ space: 0 }) {
-            MicIcon({ iconSize: 20, iconColor: '#6C7883' })
+            SymbolIcon({ symbol: $r('sys.symbol.mic'), iconSize: 21, iconColor: ChatUi.ICON_FG })
           }
           .width(44)
           .height(44)
