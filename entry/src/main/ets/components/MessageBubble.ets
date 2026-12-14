@@ -477,8 +477,9 @@ export struct MessageBubble {
       // 与气泡对齐；避免外层百分比与气泡自身 78% 嵌套把文本气泡压到 ~61% 行宽
       .borderRadius(13)
       .alignItems(HorizontalAlign.Start)
-      // 分组间距（UI 打磨）：组内 2、跨组 10
-      .margin({ top: this.model.groupedWithPrev ? 0 : 6, bottom: 2 })
+      // 气泡间距（对齐官方 pitch42-h34=8 再放宽一档，避免一屏内挤成一坨）：
+      // 组内 8、跨组 12；底部留 4 让相邻两条之间不小于 12
+      .margin({ top: this.model.groupedWithPrev ? 10 : 8, bottom: this.model.groupedWithPrev ? 6 : 8 })
       // 跳转高亮（M6-2/5）：短暂强调背景色（与气泡自身底色叠加由透明度保证可辨识）
       .backgroundColor(this.model.highlighted ? ChatUi.HIGHLIGHT_BG : Color.Transparent)
       // 尾巴用 overlay 绘制，避免父级裁剪；直边贴气泡侧缘，外弧向外下方收尾
@@ -551,6 +552,7 @@ export struct MessageBubble {
       }
     }
     .width(33)
+    .margin({ right: 10 }) // 头像与气泡间距（官方实测 ~10，原为 0 贴死）
     .constraintSize({ minHeight: 33 })
   }
 
