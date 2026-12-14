@@ -954,35 +954,62 @@ export struct MessageBubble {
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .margin({ bottom: 2 })
           }
-          // 波形带（y8..25）：条宽 2 / 间距 1 / 高 3..17（msgWaveformBar/Skip/Min/Max）
-          // 官方 PaintWaveform：已播亮色 / 未播暗色，进度边界条像素级左右分色
-          //（每条 Stack = 暗底满宽 + 亮色按 activeWidth 截断 → 边界自然左亮右暗）
-          Row({ space: 1 }) {
-            ForEach(this.voiceBars(), (bar: number, index: number) => {
-              Stack({ alignContent: Alignment.TopStart }) {
-                Column()
-                  .width(2)
-                  .height(this.voiceBarHeight(bar))
-                  .borderRadius(1)
-                  .backgroundColor(this.voiceBarInactiveColor())
-                if (this.voiceBarActivePortion(index) > 0) {
+          if (this.voiceBars().length > 0) {
+            // 波形带（y8..25）：条宽 2 / 间距 1 / 高 3..17（msgWaveformBar/Skip/Min/Max）
+            // 官方 PaintWaveform：已播亮色 / 未播暗色，进度边界条像素级左右分色
+            //（每条 Stack = 暗底满宽 + 亮色按 activeWidth 截断 → 边界自然左亮右暗）
+            Row({ space: 1 }) {
+              ForEach(this.voiceBars(), (bar: number, index: number) => {
+                Stack({ alignContent: Alignment.TopStart }) {
                   Column()
-                    .width(this.voiceBarActivePortion(index))
+                    .width(2)
                     .height(this.voiceBarHeight(bar))
                     .borderRadius(1)
-                    .backgroundColor(this.voiceBarActiveColor())
+                    .backgroundColor(this.voiceBarInactiveColor())
+                  if (this.voiceBarActivePortion(index) > 0) {
+                    Column()
+                      .width(this.voiceBarActivePortion(index))
+                      .height(this.voiceBarHeight(bar))
+                      .borderRadius(1)
+                      .backgroundColor(this.voiceBarActiveColor())
+                  }
                 }
+                .width(2)
+                .height(this.voiceBarHeight(bar))
+              }, (bar: number, index: number) =>
+                `${index}_${bar}_${this.voiceBarActivePortion(index).toFixed(1)}`)
+            }
+            .height(17)
+            .alignItems(VerticalAlign.Center)
+            .onClick((event: ClickEvent): void => {
+              this.handleWaveSeek(event);
+            })
+          } else {
+            // 无 waveform 数据（发送侧未带波形）：退化为细进度条，
+            // 同样承担播放进度显示与点击 seek，几何沿用 17 带高
+            Stack({ alignContent: Alignment.Start }) {
+              Column()
+                .width('100%')
+                .height(3)
+                .borderRadius(1.5)
+                .backgroundColor(this.voiceBarInactiveColor())
+              if (this.voiceProgressRatio() > 0) {
+                Column()
+                  .width(this.voiceProgressPercent())
+                  .height(3)
+                  .borderRadius(1.5)
+                  .backgroundColor(this.voiceBarActiveColor())
               }
-              .width(2)
-              .height(this.voiceBarHeight(bar))
-            }, (bar: number, index: number) =>
-              `${index}_${bar}_${this.voiceBarActivePortion(index).toFixed(1)}`)
+            }
+            .height(17)
+            .width('100%')
+            .onAreaChange((oldArea: Area, newArea: Area): void => {
+              this.waveBandWidth = Number(newArea.width);
+            })
+            .onClick((event: ClickEvent): void => {
+              this.handleWaveSeek(event);
+            })
           }
-          .height(17)
-          .alignItems(VerticalAlign.Center)
-          .onClick((event: ClickEvent): void => {
-            this.handleWaveSeek(event);
-          })
 
           // 时长行（statustop 34）：左=时长+未听点/倍速；右=时间+已读标记
           Row() {
@@ -1075,17 +1102,17 @@ export struct MessageBubble {
     this.voicePendingPlay = true;
   }
 
-  /** 点击波形 seek：点击 x / 波形总宽 → 比例 × 总时长（官方播放中点击波形拖动定位） */
+  /** 点击波形/进度条 seek：点击 x / 总宽 → 比例 × 总时长（官方播放中点击波形拖动定位） */
   private handleWaveSeek(event: ClickEvent): void {
     const bars: Array<number> = this.voiceBars();
-    if (bars.length === 0 || !this.voiceFileReady) {
+    const width: number = bars.length > 0 ? bars.length * 3 - 1 : this.waveBandWidth;
+    if (width <= 0 || !this.voiceFileReady) {
       return;
     }
     const total: number = this.voiceDurationMs > 0 ? this.voiceDurationMs : this.parseDurationText();
     if (total <= 0) {
       return;
     }
-    const width: number = bars.length * 3 - 1;
     const ratio: number = Math.min(1, Math.max(0, event.x / width));
     AudioPlayerController.getInstance().seek(this.audioKey(), Math.floor(ratio * total));
   }
@@ -1211,6 +1238,14 @@ export struct MessageBubble {
     const count: number = this.voiceBars().length;
     return count <= 0 ? 0 : count * 3 - 1;
   }
+
+  /** 进度条宽度百分比（无波形退化形态用） */
+  private voiceProgressPercent(): string {
+    return `${(this.voiceProgressRatio() * 100).toFixed(1)}%`;
+  }
+
+  /** 无波形时进度条带宽（vp，onAreaChange 实测，seek 比例换算用） */
+  private waveBandWidth: number = 0;
 
   private voiceBarActiveColor(): string {
     return this.model.isOutgoing ? '#62B2FD' : '#549CD7';
