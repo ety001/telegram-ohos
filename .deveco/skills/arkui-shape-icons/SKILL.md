@@ -1,36 +1,31 @@
 ---
 name: arkui-shape-icons
-description: "Use when drawing custom icons/vector shapes in ArkTS-ArkUI (.ets) — Path, Shape, Circle, Rect, border, or any hand-drawn glyph — and especially when a shape renders wrong: too small, clipped, offset, or squeezed inside a Stack/Row. Covers which primitives render predictably, the Shape+viewPort fix for paths, the custom-component centering trap, and the measure-mask-compare loop used to verify pixel geometry against a reference."
+description: "Use when drawing custom icons/vector shapes in ArkTS-ArkUI (.ets) — Path, Shape, Circle, Rect, border, or any hand-drawn glyph — and especially when a shape renders wrong: too small, clipped, offset, or squeezed inside a Stack/Row. Covers which primitives render predictably, what Path actually does with width/height, the custom-component centering trap, and the measure-mask-compare loop used to verify pixel geometry against a reference."
 ---
 
 # ArkUI 手绘图标：哪些画法稳、画歪了怎么查
 
 ## 零、先别画：系统 HM Symbol 库优先
 
-API 12+ 自带符号库，`SymbolGlyph($r('sys.symbol.xxx'))`，光学重心/描边宽度统一，
-观感接近官方客户端，**手绘之前先翻一遍**：
+API 12+ 自带 7000+ 个系统符号（`SymbolGlyph($r('sys.symbol.xxx'))`），光学重心与描边
+天然统一。**手绘之前先查系统库**，用法、符号名清单与坑见 `hmos-symbol-icons` skill。
 
-```ts
-SymbolGlyph($r('sys.symbol.magnifyingglass'))   // 搜索
-  .fontSize(18)
-  .fontColor(['#6C7883'])                        // 单色；不传则用多色策略
-```
+只有系统库里确实没有的才手绘（本工程案例：竖排三点 ⋮）。
 
-常用名：`magnifyingglass` / `phone` / `phone_fill` / `video` / `video_fill` /
-`paperclip` / `mic` / `mic_fill` / `face_smiling` / `xmark` / `ellipsis_message`。
-查全量清单：`$SDK/default/openharmony/ets/build-tools/ets-loader/sysResource.js`
-里 `symbol: { ... }` 段（约 4800 个，注意 `more` 是"九宫格"，不是竖排三点）。
+## 一、`Path` 到底怎么画（三次实测的结论）
 
-只有系统库没有的才手绘（本工程：竖排三点 ⋮）。
+**`Path` 按命令坐标直接绘制，不会按 `width/height` 缩放命令，并按自身声明框裁剪。**
+声明框和命令的墨迹范围不一致时，就会出现"声明 15.3 宽、只画出 11 宽""9×18 的轮廓
+只剩 5×11 残片"这类诡异现象——本工程的麦克风支架、气泡尾巴、通话图标都栽在这里。
 
-## 一、手绘图标：哪些画法稳、画歪了怎么查
+推论（照做即可）：
 
-在 ArkUI 里手绘图标有一类反复踩的坑：**`Path` 在 `Stack`/`Row` 里会被缩放、裁剪或错位**，
-声明的 `width/height` 与命令坐标对不上，9×18 的轮廓画出来只剩 5×11 的残片。
-本工程的麦克风支架、气泡尾巴、顶栏图标都栽过同一个坑。结论先行：
+- 命令的**墨迹范围**必须铺满声明框（含 `strokeWidth/2`，否则描边被裁掉一半）；
+- 需要位移就用 `translate`，但位移后仍要落在声明框内；
+- 弧线用 `Q`（二次贝塞尔）最稳，`A`（椭圆弧）要确认 `sweep-flag`：从左到右画下凸弧是 `1`。
 
-> 描边/填充图形优先用 `Rect` / `Circle` / `border` 拼合；
-> 必须用路径时，一律放进 `Shape()+Path()` 并显式给 `viewPort`。
+> 描边/填充图形优先用 `Rect` / `Circle` / `border` 拼合（布局级绘制，尺寸由盒子决定，
+> 完全不受上面这些影响）；确实需要曲线/斜线时才退回 `Path`。
 
 ## 二、稳定画法清单
 
@@ -40,11 +35,11 @@ SymbolGlyph($r('sys.symbol.magnifyingglass'))   // 搜索
 | 圆角矩形、胶囊 | `Rect().radius()` | — |
 | 方点眼、竖杆 | 小 `Rect().radius(小值)` | 用 `Path` 画方块 |
 | U 形 / 括号 / 托架 | `Row().border({width:{left,right,bottom}, radius:{bottomLeft,bottomRight}})` | `Path` 画弧 |
-| 任意路径 | `Shape(){ Path().commands(...) }.viewPort({x,y,width,height})` | 裸 `Path()` + `translate()` |
+| 任意路径 | `Path()`，且命令墨迹铺满声明框 | 声明框与命令范围不一致 |
 | 倾斜摆放 | 对整块 `.rotate({angle})`，坐标仍按正放写 | 在命令里手算旋转 |
 
-`viewPort` 是关键：它把命令坐标按声明的虚拟画布归一化，渲染尺寸可预测；裸 `Path`
-没有这个锚点，实际尺寸会随父容器/`translate` 变化，肉眼极小但仍能"看起来像"。
+`Shape + viewPort` 并不保险：实测它在 `Stack` 里同样会按自身几何缩放，通话图标因此
+只渲染出 0.73 倍。真要可控就回到"命令铺满声明框"的裸 `Path`，或者干脆用 `border` 拼。
 
 ## 三、自定义组件居中的坑
 
