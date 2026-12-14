@@ -19,6 +19,8 @@
  */
 import { common } from '@kit.AbilityKit';
 import { pasteboard } from '@kit.BasicServicesKit';
+import { image } from '@kit.ImageKit';
+import { fileIo } from '@kit.CoreFileKit';
 import { SymbolGlyphModifier } from '@kit.ArkUI';
 import { util } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -772,6 +774,35 @@ export struct MessageBubble {
             this.copyToClipboard();
           })
       }
+      if (this.mediaDownloading()) {
+        MenuItem({
+          content: '取消下载',
+          symbolStartIcon: this.menuIcon($r('sys.symbol.xmark_circle'), ChatUi.TEXT_PRIMARY)
+        })
+          .contentFontColor(ChatUi.TEXT_PRIMARY)
+          .onClick((): void => {
+            this.cancelMediaDownload();
+          })
+      } else if (this.mediaSaveReady()) {
+        MenuItem({
+          content: '另存为…',
+          symbolStartIcon: this.menuIcon($r('sys.symbol.arrow_down_to_line'), ChatUi.TEXT_PRIMARY)
+        })
+          .contentFontColor(ChatUi.TEXT_PRIMARY)
+          .onClick((): void => {
+            this.saveMediaFile();
+          })
+      }
+      if (this.model.mediaKind === MediaKind.PHOTO && this.mediaSaveReady()) {
+        MenuItem({
+          content: '复制图片',
+          symbolStartIcon: this.menuIcon($r('sys.symbol.doc_filled_on_doc'), ChatUi.TEXT_PRIMARY)
+        })
+          .contentFontColor(ChatUi.TEXT_PRIMARY)
+          .onClick((): void => {
+            this.copyPhotoImage();
+          })
+      }
       if (this.firstLink().length > 0) {
         MenuItem({
           content: '复制链接',
@@ -827,6 +858,113 @@ export struct MessageBubble {
     return new SymbolGlyphModifier(symbol)
       .fontColor([color])
       .fontSize(18);
+  }
+
+  /** 当前媒体文件 id（另存为/取消下载的公共目标；非媒体消息为 0） */
+  private mediaFileId(): number {
+    switch (this.model.mediaKind) {
+      case MediaKind.VOICE:
+      case MediaKind.AUDIO:
+        return this.model.audioFileId;
+      case MediaKind.PHOTO:
+        return this.model.photoFileId;
+      case MediaKind.VIDEO:
+        return this.model.videoFileId;
+      case MediaKind.DOCUMENT:
+        return this.model.docFileId;
+      default:
+        return 0;
+    }
+  }
+
+  /** 「另存为…」可用：媒体文件已下载到本地 */
+  private mediaSaveReady(): boolean {
+    const fileId: number = this.mediaFileId();
+    return fileId !== 0 && FileDownloadStore.getInstance().isReady(fileId);
+  }
+
+  /** 「取消下载」可用：媒体文件正在下载（官方 document->loading() 口径） */
+  private mediaDownloading(): boolean {
+    const fileId: number = this.mediaFileId();
+    return fileId !== 0 && FileDownloadStore.getInstance().isActive(fileId);
+  }
+
+  /** 另存为文件名：文档用服务器原名；其余按类型_消息id + 本地扩展名 */
+  private mediaSaveName(): string {
+    if (this.model.docFileName.length > 0) {
+      return this.model.docFileName;
+    }
+    const path: string = FileDownloadStore.getInstance().getLocalPath(this.mediaFileId());
+    const dot: number = path.lastIndexOf('.');
+    const ext: string = (dot > 0 && path.length - dot <= 8) ? path.substring(dot) : '';
+    let prefix: string = 'file';
+    if (this.model.mediaKind === MediaKind.VOICE) {
+      prefix = 'voice';
+    } else if (this.model.mediaKind === MediaKind.AUDIO) {
+      prefix = 'audio';
+    } else if (this.model.mediaKind === MediaKind.PHOTO) {
+      prefix = 'photo';
+    } else if (this.model.mediaKind === MediaKind.VIDEO) {
+      prefix = 'video';
+    }
+    return `${prefix}_${this.model.messageId}${ext}`;
+  }
+
+  /** 另存为…：MediaSaver 系统保存对话框（与文档气泡保存同路径） */
+  private saveMediaFile(): void {
+    const store: FileDownloadStore = FileDownloadStore.getInstance();
+    const path: string = store.getLocalPath(this.mediaFileId());
+    const hostContext: Object | undefined = this.getUIContext().getHostContext();
+    if (path.length === 0 || hostContext === undefined) {
+      return;
+    }
+    const context: common.UIAbilityContext = hostContext as common.UIAbilityContext;
+    MediaSaver.saveDocument(context, path, this.mediaSaveName())
+      .then((result: string): void => {
+        if (result === SaveResult.SAVED) {
+          this.getUIContext().getPromptAction().showToast({ message: '已保存', duration: 2000 });
+        }
+      })
+      .catch((): void => {
+      });
+  }
+
+  /** 复制图片：photo 文件 → PixelMap → 系统剪贴板（官方 CopyImage） */
+  private async copyPhotoImage(): Promise<void> {
+    const fileId: number = this.model.photoFileId;
+    if (fileId === 0 || !FileDownloadStore.getInstance().isReady(fileId)) {
+      return;
+    }
+    const path: string = FileDownloadStore.getInstance().getLocalPath(fileId);
+    if (path.length === 0) {
+      return;
+    }
+    let file: fileIo.File | null = null;
+    try {
+      file = fileIo.openSync(path, fileIo.OpenMode.READ_ONLY);
+      const source: image.ImageSource = image.createImageSource(file.fd);
+      const pixelMap: image.PixelMap = await source.createPixelMap();
+      const data: pasteboard.PasteData =
+        pasteboard.createData(pasteboard.MIMETYPE_PIXELMAP, pixelMap);
+      await pasteboard.getSystemPasteboard().setData(data);
+      this.getUIContext().getPromptAction().showToast({ message: '已复制图片', duration: 2000 });
+    } catch (err) {
+      hilog.error(0x0012, 'MessageBubble', 'copyPhotoImage fail: %{public}s',
+        (err as Error).message);
+    } finally {
+      if (file !== null) {
+        fileIo.closeSync(file);
+      }
+    }
+  }
+
+  /** 取消下载：TDLib cancelDownloadFile（only_if_pending=false） */
+  private cancelMediaDownload(): void {
+    const fileId: number = this.mediaFileId();
+    if (fileId === 0) {
+      return;
+    }
+    FileDownloadStore.getInstance().cancelDownload(fileId);
   }
 
   /** 消息内首个链接（http/https，官方「复制链接」对链接实体的入口） */
