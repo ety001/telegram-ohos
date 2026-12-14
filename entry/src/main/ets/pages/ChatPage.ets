@@ -17,7 +17,7 @@ import { TdUpdateRouter } from '../core/TdUpdateRouter';
 import { TdReq, TdField, TdType } from '../core/TdConstants';
 import { ChatPanel } from '../components/ChatPanel';
 import { ChatUi } from './ChatUi';
-import { BackIcon, SearchIcon } from '../components/Icons';
+import { BackIcon, SymbolIcon } from '../components/Icons';
 
 @Entry
 @Component
@@ -177,7 +177,7 @@ struct ChatPage {
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
-        SearchIcon({ iconSize: 18, iconColor: ChatUi.TEXT_PRIMARY })
+        SymbolIcon({ symbol: $r('sys.symbol.magnifyingglass'), iconSize: 18, iconColor: ChatUi.TEXT_PRIMARY })
           .width(32)
           .height(32)
           .onClick((): void => {
