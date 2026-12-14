@@ -1359,6 +1359,76 @@ export class MessageStore {
   }
 
   /**
+   * 举报消息（1.8.63 统一 reportChat）：首调 option_id/text 传空，按响应三态驱动二次调用——
+   * reportChatResultOptionRequired 出原因列表；TextRequired 补说明（is_optional 可空）；
+   * Ok 即完成。返回响应原始对象，error reject(message)。
+   */
+  reportChat(chatId: number, messageIds: Array<number>, optionId: string, text: string): Promise<Record<string, Object>> {
+    return this.requestRecord(TdReq.REPORT_CHAT, (extra: string): Record<string, Object> => {
+      const request: Record<string, Object> = {
+        ['@type']: TdReq.REPORT_CHAT,
+        'chat_id': chatId,
+        'option_id': optionId,
+        'message_ids': messageIds,
+        'text': text
+      };
+      request[TdField.EXTRA] = extra;
+      return request;
+    }, `reportChat: chat=${`${chatId}`} count=${messageIds.length}`);
+  }
+
+  /** 消息已读时间（1.8.63 getMessageReadDate）：返回 MessageReadDate 原始对象 */
+  getMessageReadDate(chatId: number, messageId: number): Promise<Record<string, Object>> {
+    return this.requestRecord(TdReq.GET_MESSAGE_READ_DATE, (extra: string): Record<string, Object> => {
+      const request: Record<string, Object> = {
+        ['@type']: TdReq.GET_MESSAGE_READ_DATE,
+        'chat_id': chatId,
+        'message_id': messageId
+      };
+      request[TdField.EXTRA] = extra;
+      return request;
+    }, `getMessageReadDate: chat=${`${chatId}`} id=${`${messageId}`}`);
+  }
+
+  /** @extra 请求 → 原始结果对象（正常 resolve 响应本身；error reject(message)；超时 reject('操作超时')） */
+  private requestRecord(reqType: string, build: (extra: string) => Record<string, Object>,
+    logLabel: string): Promise<Record<string, Object>> {
+    if (!this.started) {
+      const empty: Record<string, Object> = {};
+      return Promise.resolve(empty);
+    }
+    this.actionSeq += 1;
+    const extra: string = `${reqType}_${this.actionSeq}`;
+    const promise: Promise<Record<string, Object>> = new Promise<Record<string, Object>>(
+      (resolve: (value: Record<string, Object>) => void, reject: (reason: string) => void): void => {
+        TdUpdateRouter.getInstance().waitForExtra(extra, SEND_TIMEOUT_MS)
+          .then((update: Record<string, Object>): void => {
+            const typeObj: Object | undefined = update[TdField.TYPE];
+            const type: string = typeof typeObj === 'string' ? typeObj as string : '';
+            if (type === ErrorType.INVALID) {
+              const msgObj: Object | undefined = update[TdField.MESSAGE];
+              const msgText: string = typeof msgObj === 'string' ? msgObj : '操作失败';
+              hilog.warn(LOG_DOMAIN, TAG, '%{public}s rejected: %{public}s', logLabel, msgText);
+              reject(msgText);
+              return;
+            }
+            hilog.info(LOG_DOMAIN, TAG, '%{public}s ok', logLabel);
+            resolve(update);
+          })
+          .catch((): void => {
+            reject('操作超时');
+          });
+      });
+    try {
+      TdClient.getInstance().send(build(extra));
+    } catch (err) {
+      TdUpdateRouter.getInstance().rejectExtra(extra, `${reqType} send failed`);
+      hilog.error(LOG_DOMAIN, TAG, '%{public}s send failed: %{private}s', logLabel, JSON.stringify(err));
+    }
+    return promise;
+  }
+
+  /**
    * @extra 请求结果 → Promise<void>：error 响应 reject(error.message)、正常响应 resolve；
    * 超时 reject('超时')。日志仅记动作与 id（不落内容）。
    */
