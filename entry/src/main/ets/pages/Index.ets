@@ -12,7 +12,7 @@
  * 安全区策略：应用未开 setWindowLayoutFullScreen 全屏布局，系统默认避让状态栏/手势条，
  * 页根组件不主动延伸安全区——真机（手机挖孔/手势条）验证挂 M2 验收。
  */
-import { router } from '@kit.ArkUI';
+import { router, promptAction } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
@@ -33,7 +33,7 @@ import { ChatUi, ChatRowModel, ChatMetrics } from './ChatUi';
 import { ChatListDataSource } from './ChatListDataSource';
 import { ChatPanel } from '../components/ChatPanel';
 import { ChatAvatar } from '../components/ChatAvatar';
-import { SearchIcon } from '../components/Icons';
+import { SearchIcon, PhoneIcon, VideoIcon, MoreIcon } from '../components/Icons';
 
 /** 认证状态 → 中文提示（M2 复审建议：技术串不直出用户 UI） */
 class AuthStateTextMap {
@@ -831,6 +831,11 @@ struct Index {
     });
   }
 
+  /** 顶栏未实现功能提示（通话/视频/会话菜单占位，避免点了没反应） */
+  private toastNotImplemented(name: string): void {
+    promptAction.showToast({ message: `${name}暂未实现`, duration: 1500 });
+  }
+
   // 右侧聊天区（md/lg）：空态欢迎 / ChatPanel 内嵌（M3 组件化，消息流+输入区与 sm 复用）
   @Builder
   chatArea() {
@@ -857,12 +862,50 @@ struct Index {
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
-          SearchIcon({ iconSize: 18, iconColor: ChatUi.TEXT_PRIMARY })
-            .width(32)
-            .height(32)
+          // 顶栏右侧四按钮（对齐官方：搜索 / 通话 / 视频 / 更多，图标色 #6C7883）
+          Row({ space: 2 }) {
+            Column() {
+              SearchIcon({ iconSize: 17, iconColor: ChatUi.ICON_FG })
+            }
+            .width(36)
+            .height(36)
+            .justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Center)
             .onClick((): void => {
               this.chatSearchOpen = !this.chatSearchOpen;
             })
+            Column() {
+              PhoneIcon({ iconSize: 22, iconColor: ChatUi.ICON_FG })
+            }
+            .width(36)
+            .height(36)
+            .justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Center)
+            .onClick((): void => {
+              this.toastNotImplemented('通话');
+            })
+            Column() {
+              VideoIcon({ iconSize: 18, iconColor: ChatUi.ICON_FG })
+            }
+            .width(36)
+            .height(36)
+            .justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Center)
+            .onClick((): void => {
+              this.toastNotImplemented('视频通话');
+            })
+            Column() {
+              MoreIcon({ iconSize: 18, iconColor: ChatUi.ICON_FG })
+            }
+            .width(36)
+            .height(36)
+            .justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Center)
+            .onClick((): void => {
+              this.toastNotImplemented('会话菜单');
+            })
+          }
+          .margin({ right: -6 })
         }
         .width('100%')
         .height(54)

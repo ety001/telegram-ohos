@@ -40,7 +40,7 @@ import { common } from '@kit.AbilityKit';
 import { VideoPlayCover } from './MediaOverlays';
 import { MediaViewer, ViewerPhoto } from './MediaViewer';
 import { ForwardPicker } from './ForwardPicker';
-import { PlusIcon, SendIcon, SearchIcon, CloseIcon, SmileIcon, DownIcon, CalendarIcon, MicIcon } from './Icons';
+import { PlusIcon, SendIcon, SearchIcon, CloseIcon, SmileIcon, DownIcon, CalendarIcon, MicIcon, ClipIcon } from './Icons';
 import { VoiceNoteRecorder, VoiceRecorderState, VoiceRecording } from '../core/VoiceNoteRecorder';
 import { InputPanel, PanelKind } from './InputPanel';
 import { StickerStore } from '../core/StickerStore';
@@ -1019,7 +1019,7 @@ export struct ChatPanel {
       // 附件/发送 44×44 图标钮——附件灰 menuIconFg，发送蓝 windowBgActive，无圆底）
       Row({ space: 0 }) {
         Column({ space: 0 }) {
-          PlusIcon({ iconSize: 20, iconColor: '#6C7883' }) // menuIconFg
+          ClipIcon({ iconSize: 22, iconColor: ChatUi.ICON_FG }) // 附件回形针（官方 composer 实测 19×22）
         }
         .width(44)
         .height(44)

@@ -42,6 +42,7 @@ export class ChatUi {
   static readonly ACCENT: string = '#5288C1'; // windowBgActive（发送图标/主按钮）
   static readonly TEXT_PRIMARY: string = '#F5F5F5'; // windowFg
   static readonly TEXT_SECONDARY: string = '#708499'; // windowSubTextFg
+  static readonly ICON_FG: string = '#6C7883'; // 顶栏/输入区图标实测色（windowSubTextFg 图标档）
   static readonly ROW_PRESSED_BG: string = '#24303D'; // windowBgRipple
   /** 会话行选中底（dialogsBgActive，实测桌面前台会话行 rgb(43,82,120)） */
   static readonly LIST_ROW_ACTIVE: string = '#2B5278';
