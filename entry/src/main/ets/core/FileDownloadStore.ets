@@ -189,6 +189,33 @@ export class FileDownloadStore {
   }
 
   /**
+   * 取消下载（官方消息菜单「取消下载」）：cancelDownloadFile(only_if_pending=false
+   * 进行中的下载立即停止)。乐观降 ACTIVE→IDLE，后续以 TDLib updateFile 流为准。
+   */
+  cancelDownload(fileId: number): void {
+    if (fileId === 0 || !this.started) {
+      return;
+    }
+    const entry: DownloadEntry | undefined = this.entries.get(fileId);
+    if (entry !== undefined && entry.state === DownloadState.ACTIVE) {
+      entry.state = DownloadState.IDLE;
+      entry.progress = -1;
+      this.notify(fileId);
+    }
+    try {
+      TdClient.getInstance().send({
+        ['@type']: TdReq.CANCEL_DOWNLOAD_FILE,
+        'file_id': fileId,
+        'only_if_pending': false
+      });
+    } catch (err) {
+      hilog.error(LOG_DOMAIN, TAG, 'cancelDownload send failed: file=%{public}d err=%{private}s',
+        fileId, JSON.stringify(err));
+    }
+    hilog.info(LOG_DOMAIN, TAG, 'cancelDownload: file=%{public}d', fileId);
+  }
+
+  /**
    * 状态种子：消息 content 携带的 file 对象直接入表（不入请求）。
    * 场景：TDLib 自动下载已进行中（is_downloading_active）或历史文件缓存已完成（completed+path）。
    */
