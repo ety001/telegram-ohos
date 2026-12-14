@@ -38,9 +38,9 @@ export struct CloseIcon {
 export struct SearchIcon {
   iconSize: number = 18;
   iconColor: string = '#F5F5F5';
-  lineWidth: number = 2;
+  lineWidth: number = 1.8;
 
-  /** 官方顶栏搜索：圆环 0.72R + 斜柄自圆边伸出右下（柄不进入圆内） */
+  /** 官方顶栏搜索：圆环 d13 + 45° 斜柄自圆边伸出右下，整体墨迹 ≈16×16 居中 */
   build() {
     Stack() {
       Circle()
@@ -49,14 +49,14 @@ export struct SearchIcon {
         .fillOpacity(0)
         .stroke(this.iconColor)
         .strokeWidth(this.lineWidth)
-        .translate({ x: -this.iconSize * 0.08, y: -this.iconSize * 0.08 })
+        .translate({ x: -this.iconSize * 0.1, y: -this.iconSize * 0.1 })
       Rect()
-        .width(this.iconSize * 0.34)
+        .width(this.iconSize * 0.3)
         .height(this.lineWidth)
         .radius(this.lineWidth / 2)
         .fill(this.iconColor)
         .rotate({ angle: 45 })
-        .translate({ x: this.iconSize * 0.3, y: this.iconSize * 0.3 })
+        .translate({ x: this.iconSize * 0.33, y: this.iconSize * 0.33 })
     }
     .width(this.iconSize)
     .height(this.iconSize)
@@ -368,24 +368,40 @@ export struct PhoneIcon {
   iconColor: string = '#6C7883';
 
   /**
-   * 语音通话（官方顶栏 16×16 听筒）：一条粗描边折线，上端短竖、右下圆弯、末端横出，
-   * 端点收圆，近似官方「两端粗、中段细」的听筒剪影。
-   * 放在 Shape+viewPort 内：viewPort 把命令按 18×18 归一，不受 Stack 缩放影响（M7-Q6）。
+   * 语音通话（官方顶栏 16×16 听筒）：细「L」形连线（左竖 + 圆角转弯 + 底横）+
+   * 两端外扩的喇叭口耳罩，整体呈官方那种「上端朝左上、下端朝右下」的听筒剪影。
    */
   build() {
-    Shape() {
-      Path()
-        .commands('M2.4 2.2 V9 A6.4 6.4 0 0 0 8.8 15.4 H15.6')
-        .fillOpacity(0)
-        .stroke(this.iconColor)
-        .strokeWidth(this.iconSize * 0.26)
-        .strokeLineCap(LineCapStyle.Round)
+    Stack() {
+      // 细连线（左竖 + 圆角转弯 + 底横）
+      Row()
+        .width(this.iconSize * 0.66)
+        .height(this.iconSize * 0.66)
+        .border({
+          width: { left: this.iconSize * 0.15, bottom: this.iconSize * 0.15 },
+          color: this.iconColor,
+          radius: { bottomLeft: this.iconSize * 0.26 }
+        })
+        .translate({ x: -this.iconSize * 0.09, y: -this.iconSize * 0.08 })
+      // 左上耳罩
+      Rect()
+        .width(this.iconSize * 0.38)
+        .height(this.iconSize * 0.26)
+        .radius(this.iconSize * 0.13)
+        .fill(this.iconColor)
+        .rotate({ angle: -25 })
+        .translate({ x: -this.iconSize * 0.21, y: -this.iconSize * 0.29 })
+      // 右下耳罩
+      Rect()
+        .width(this.iconSize * 0.38)
+        .height(this.iconSize * 0.26)
+        .radius(this.iconSize * 0.13)
+        .fill(this.iconColor)
+        .rotate({ angle: -25 })
+        .translate({ x: this.iconSize * 0.21, y: this.iconSize * 0.29 })
     }
-    .viewPort({ x: 0, y: 0, width: 18, height: 18 })
     .width(this.iconSize)
     .height(this.iconSize)
-    // 听筒整体斜置 45°，贴近官方「左上耳—右下耳」的对角摆放
-    .rotate({ angle: 45 })
   }
 }
 
@@ -396,27 +412,28 @@ export struct VideoIcon {
   iconColor: string = '#6C7883';
   lineWidth: number = 1.8;
 
+  /** 视频通话（官方顶栏 18×16）：圆角机身 12×13.4（r3，描边）+ 右侧描边三角镜头 */
   build() {
-    Stack({ alignContent: Alignment.Center }) {
+    Stack() {
       Rect()
-        .width(this.iconSize * 0.62)
-        .height(this.iconSize * 0.78)
+        .width(this.iconSize * 0.69)
+        .height(this.iconSize * 0.75)
         .radius(this.iconSize * 0.17)
         .fillOpacity(0)
         .stroke(this.iconColor)
         .strokeWidth(this.lineWidth)
-        .translate({ x: -this.iconSize * 0.16 })
+        .translate({ x: -this.iconSize * 0.13 })
       Path()
-        .width(this.iconSize * 0.26)
-        .height(this.iconSize * 0.62)
-        .commands('M0 0 L11 3 V11 L0 14 Z')
+        .width(this.iconSize * 0.29)
+        .height(this.iconSize * 0.6)
+        .commands('M0 0 L10 2.6 V9.7 L0 12.3 Z')
         .fillOpacity(0)
         .stroke(this.iconColor)
         .strokeWidth(this.lineWidth)
         .translate({ x: this.iconSize * 0.3 })
     }
     .width(this.iconSize)
-    .height(this.iconSize * 0.89)
+    .height(this.iconSize * 0.9)
   }
 }
 

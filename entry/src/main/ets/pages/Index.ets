@@ -865,7 +865,7 @@ struct Index {
           // 顶栏右侧四按钮（对齐官方：搜索 / 通话 / 视频 / 更多，图标色 #6C7883）
           Row({ space: 2 }) {
             Column() {
-              SearchIcon({ iconSize: 17, iconColor: ChatUi.ICON_FG })
+              SearchIcon({ iconSize: 18, iconColor: ChatUi.ICON_FG })
             }
             .width(36)
             .height(36)
@@ -875,7 +875,7 @@ struct Index {
               this.chatSearchOpen = !this.chatSearchOpen;
             })
             Column() {
-              PhoneIcon({ iconSize: 22, iconColor: ChatUi.ICON_FG })
+              PhoneIcon({ iconSize: 18, iconColor: ChatUi.ICON_FG })
             }
             .width(36)
             .height(36)
