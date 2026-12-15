@@ -87,7 +87,8 @@ export class ChatUi {
   static readonly LIST_PREVIEW: string = '#7F91A4';
   static readonly LIST_TIME: string = '#8696A8';
   static readonly LIST_SERVICE: string = '#73B9F5';
-  static readonly POLL_BAR: string = '#2F3F4F'; // 投票填充条（msgFileBg 夜间档）
+  static readonly POLL_BAR: string = '#2F3F4F'; // 投票填充条 / 位置卡片底图占位（msgFileBg 夜间档）
+  static readonly DIVIDER: string = '#2F3F4F'; // 气泡内分隔线（历史页按钮行上下描边）
   // 顶栏状态行（historyStatusFg=windowSubTextFg / typing online=windowActiveTextFg）
   static readonly STATUS_FG: string = '#708499';
   // 回复/置顶条底（historyPinnedBg）

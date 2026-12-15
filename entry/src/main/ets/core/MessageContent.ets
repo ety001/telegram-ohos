@@ -18,6 +18,7 @@
  */
 import { TdField, TdMessageContent, TdType } from './TdConstants';
 import { PollModel, PollOptionModel, finalizePoll } from './PollModel';
+import { LocationModel, ContactModel } from './PlaceModel';
 import { ChatListStore } from './ChatListStore';
 
 /** photoSize 投影（保留原 file 对象引用：FileDownloadStore.trackFile 需要完整 local 状态做种子） */
@@ -399,6 +400,21 @@ export class MessageContent {
       // 多行文本压成单行预览
       return MessageContent.readString(formatted, TdField.TEXT).replace(/\s+/g, ' ').trim();
     }
+    if (type === TdMessageContent.LOCATION || type === TdMessageContent.VENUE) {
+      const place: LocationModel | null = MessageContent.locationOf(message);
+      if (place !== null) {
+        const title: string = place.titleText();
+        return place.hasVenue && title.length > 0 ? `[位置] ${title}` : '[位置]';
+      }
+      return '[位置]';
+    }
+    if (type === TdMessageContent.CONTACT) {
+      const person: ContactModel | null = MessageContent.contactOf(message);
+      if (person !== null) {
+        return `[联系人] ${person.displayName()}`;
+      }
+      return '[联系人]';
+    }
     if (type === TdMessageContent.POLL) {
       // F05：投票预览显示问题文本（官方同为 question）；问题为空才回退占位
       const poll: PollModel | null = MessageContent.pollOf(message);
@@ -645,6 +661,72 @@ export class MessageContent {
       return `${value as number}`;
     }
     return '';
+  }
+
+  // ---------------- 位置 / 联系人（F06） ----------------
+
+  /** messageLocation → LocationModel（无 venue 时为纯坐标）；非位置消息返回 null */
+  static locationOf(message: Record<string, Object>): LocationModel | null {
+    const content: Record<string, Object> | null = MessageContent.asRecord(message[TdField.CONTENT]);
+    if (content === null) {
+      return null;
+    }
+    const type: string = MessageContent.readString(content, TdField.TYPE);
+    const isVenue: boolean = type === TdMessageContent.VENUE;
+    if (!isVenue && type !== TdMessageContent.LOCATION) {
+      return null;
+    }
+    const model: LocationModel = new LocationModel();
+    if (isVenue) {
+      // messageVenue.venue{location, title, address, provider, id, type}
+      const venue: Record<string, Object> | null = MessageContent.asRecord(content[TdField.VENUE_FIELD]);
+      if (venue === null) {
+        return null;
+      }
+      const location: Record<string, Object> | null = MessageContent.asRecord(venue[TdField.LOCATION_FIELD]);
+      if (location !== null) {
+        model.latitude = MessageContent.readNumber(location, TdField.LATITUDE);
+        model.longitude = MessageContent.readNumber(location, TdField.LONGITUDE);
+      }
+      model.hasVenue = true;
+      model.venueTitle = MessageContent.readString(venue, TdField.TITLE);
+      model.venueAddress = MessageContent.readString(venue, TdField.ADDRESS);
+      model.venueProvider = MessageContent.readString(venue, TdField.PROVIDER);
+    } else {
+      // messageLocation.location{latitude,longitude,horizontal_accuracy,heading}（直接字段，不套 venue）
+      const location: Record<string, Object> | null = MessageContent.asRecord(content[TdField.LOCATION_FIELD]);
+      if (location === null) {
+        return null;
+      }
+      model.latitude = MessageContent.readNumber(location, TdField.LATITUDE);
+      model.longitude = MessageContent.readNumber(location, TdField.LONGITUDE);
+      model.livePeriod = MessageContent.readNumber(content, TdField.LIVE_PERIOD);
+      model.expiresIn = MessageContent.readNumber(content, TdField.EXPIRES_IN);
+    }
+    return model;
+  }
+
+  /** messageContact → ContactModel；非联系人消息返回 null */
+  static contactOf(message: Record<string, Object>): ContactModel | null {
+    const content: Record<string, Object> | null = MessageContent.asRecord(message[TdField.CONTENT]);
+    if (content === null) {
+      return null;
+    }
+    if (MessageContent.readString(content, TdField.TYPE) !== TdMessageContent.CONTACT) {
+      return null;
+    }
+    const contact: Record<string, Object> | null = MessageContent.asRecord(content[TdField.CONTACT_FIELD]);
+    if (contact === null) {
+      return null;
+    }
+    const model: ContactModel = new ContactModel();
+    model.phoneNumber = MessageContent.readString(contact, TdField.PHONE_NUMBER);
+    model.firstName = MessageContent.readString(contact, TdField.FIRST_NAME);
+    model.lastName = MessageContent.readString(contact, TdField.LAST_NAME);
+    model.vcard = MessageContent.readString(contact, TdField.VCARD);
+    const userId: Object | undefined = contact[TdField.USER_ID];
+    model.userId = typeof userId === 'number' ? userId as number : 0;
+    return model;
   }
 
   /** 文本字段两态：formattedText 对象（1.8.63 poll.question/option.text/explanation）或纯字符串 */

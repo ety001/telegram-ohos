@@ -196,7 +196,11 @@ export class TdMessageContent {
   static readonly STICKER: string = 'messageSticker';
   static readonly AUDIO: string = 'messageAudio';
   static readonly LOCATION: string = 'messageLocation';
+  static readonly VENUE: string = 'messageVenue';
   static readonly CONTACT: string = 'messageContact';
+  // 发送侧（附件菜单「位置」「联系人」）
+  static readonly INPUT_LOCATION: string = 'inputMessageLocation';
+  static readonly INPUT_CONTACT: string = 'inputMessageContact';
   static readonly POLL: string = 'messagePoll';
   static readonly CALL: string = 'messageCall';
   // F05：发送投票（sendMessage 的 input_message_content 子类型）
@@ -417,6 +421,19 @@ export class TdField {
   static readonly POLL_ID: string = 'poll_id';
   /** poll.type（PollType 对象字段；注意不是 '@type'——那是对象类名） */
   static readonly POLL_TYPE_FIELD: string = 'type';
+  // 位置 / 联系人（F06；1.8.63 messageLocation.venue / messageVenue.venue / messageContact.contact）
+  static readonly LOCATION_FIELD: string = 'location';
+  static readonly VENUE_FIELD: string = 'venue';
+  static readonly CONTACT_FIELD: string = 'contact';
+  static readonly LATITUDE: string = 'latitude';
+  static readonly LONGITUDE: string = 'longitude';
+  static readonly HORIZONTAL_ACCURACY: string = 'horizontal_accuracy';
+  static readonly LIVE_PERIOD: string = 'live_period';
+  static readonly EXPIRES_IN: string = 'expires_in';
+  static readonly ADDRESS: string = 'address';
+  static readonly PROVIDER: string = 'provider';
+  static readonly VCARD: string = 'vcard';
+  static readonly ONLY_LOCATION: string = 'only_location';
   static readonly QUESTION: string = 'question';
   static readonly OPTIONS: string = 'options';
   static readonly OPTION_IDS: string = 'option_ids';
