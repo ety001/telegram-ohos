@@ -16,9 +16,11 @@
  * M3-notifications 增补 previewTextOf/contentPlaceholderOf：单行预览提取下沉 core，
  * 会话列表行（ChatUi）与本地通知正文（NotificationService）共用一份。
  */
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { TdField, TdMessageContent, TdType } from './TdConstants';
 import { PollModel, PollOptionModel, finalizePoll } from './PollModel';
 import { LocationModel, ContactModel } from './PlaceModel';
+import { WebPageModel } from './WebPageModel';
 import { ChatListStore } from './ChatListStore';
 
 /** photoSize 投影（保留原 file 对象引用：FileDownloadStore.trackFile 需要完整 local 状态做种子） */
@@ -649,6 +651,112 @@ export class MessageContent {
       model.options = options;
     }
     return finalizePoll(model);
+  }
+
+  // ---------------- 网页预览（F07） ----------------
+
+  /**
+   * content.web_page → WebPageModel；无预览返回 null。
+   * 1.8.63：photo{small:file, big:file?}；has_large_media/show_large_media 决定大图布局。
+   */
+  static webPageOf(message: Record<string, Object>): WebPageModel | null {
+    const content: Record<string, Object> | null = MessageContent.asRecord(message[TdField.CONTENT]);
+    if (content === null) {
+      return null;
+    }
+    // 1.8.63 字段名 link_preview；兼容旧版 web_page
+    let page: Record<string, Object> | null = MessageContent.asRecord(content[TdField.LINK_PREVIEW]);
+    if (page === null) {
+      page = MessageContent.asRecord(content[TdField.WEB_PAGE]);
+    }
+    if (page === null) {
+      return null;
+    }
+    const model: WebPageModel = new WebPageModel();
+    model.url = MessageContent.readString(page, TdField.URL);
+    model.displayUrl = MessageContent.readString(page, TdField.DISPLAY_URL);
+    model.siteName = MessageContent.readString(page, TdField.SITE_NAME);
+    model.title = MessageContent.readString(page, TdField.TITLE);
+    model.description = MessageContent.formattedTextOf(page[TdField.DESCRIPTION]);
+    model.hasLargeMedia = MessageContent.readBool(page, TdField.HAS_LARGE_MEDIA);
+    model.showLargeMedia = MessageContent.readBool(page, TdField.SHOW_LARGE_MEDIA);
+
+    // type{@type, photo:{sizes:[{type:"m"/"x"/"y", photo:file{id}, width, height}]}}
+    const typeObj: Record<string, Object> | null = MessageContent.asRecord(page[TdField.POLL_TYPE_FIELD]);
+    if (typeObj !== null) {
+      model.pageType = MessageContent.readString(typeObj, TdField.TYPE);
+      const photo: Record<string, Object> | null = MessageContent.asRecord(typeObj[TdField.PHOTO]);
+      if (photo !== null) {
+        MessageContent.pickPreviewSizes(model, photo);
+      }
+    }
+    if (model.url.length === 0 && !model.hasText() && model.thumbFileId === 0) {
+      return null;
+    }
+    return model;
+  }
+
+  /**
+   * 从 linkPreview 的 photo.sizes 选档：
+   * - 缩略图：优先 "m" 档，退化为最小档
+   * - 大图：优先 "y"，其次 "x"，再次最大档
+   */
+  private static pickPreviewSizes(model: WebPageModel, photo: Record<string, Object>): void {
+    const rawSizes: Object | undefined = photo[TdField.SIZES];
+    if (!Array.isArray(rawSizes)) {
+      return;
+    }
+    let smallestId: number = 0;
+    let smallestArea: number = 0;
+    let biggestId: number = 0;
+    let biggestArea: number = 0;
+    for (const rawSize of rawSizes as Array<Object>) {
+      const size: Record<string, Object> | null = MessageContent.asRecord(rawSize);
+      if (size === null) {
+        continue;
+      }
+      const file: Record<string, Object> | null = MessageContent.asRecord(size[TdField.PHOTO]);
+      if (file === null) {
+        continue;
+      }
+      const fileId: number = MessageContent.readNumber(file, TdField.ID);
+      if (fileId === 0) {
+        continue;
+      }
+      const width: number = MessageContent.readNumber(size, TdField.WIDTH);
+      const height: number = MessageContent.readNumber(size, TdField.HEIGHT);
+      const kind: string = MessageContent.readString(size, TdField.POLL_TYPE_FIELD);
+      const area: number = width * height;
+      if (kind === 'm') {
+        model.thumbFileId = fileId;
+        model.thumbWidth = width;
+        model.thumbHeight = height;
+      }
+      if (smallestId === 0 || area < smallestArea) {
+        smallestId = fileId;
+        smallestArea = area;
+      }
+      if (kind === 'y' || (kind === 'x' && model.bigFileId === 0)) {
+        model.bigFileId = fileId;
+        model.bigWidth = width;
+        model.bigHeight = height;
+      }
+      if (area > biggestArea) {
+        biggestId = fileId;
+        biggestArea = area;
+        if (model.bigFileId === 0) {
+          model.bigFileId = fileId;
+          model.bigWidth = width;
+          model.bigHeight = height;
+        }
+      }
+    }
+    if (model.bigFileId === 0) {
+      model.bigFileId = biggestId;
+    }
+    if (model.thumbFileId === 0) {
+      model.thumbFileId = smallestId;
+    }
   }
 
   /** int64 标识字段原文（tdjson 对超大值输出字符串，小值为 number；统一转字符串保留精度） */

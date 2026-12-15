@@ -2494,6 +2494,8 @@ export struct ChatPanel {
     this.attachMedia(bubble, message);
     // F05：投票投影（mediaKind 恒 NONE；poll 非空时气泡走 pollBubble 分支）
     bubble.poll = MessageContent.pollOf(message);
+    // F07：网页链接预览（content.web_page）
+    bubble.webPage = MessageContent.webPageOf(message);
     // F06：位置/联系人投影
     bubble.location = MessageContent.locationOf(message);
     bubble.contact = MessageContent.contactOf(message);

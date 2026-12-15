@@ -421,6 +421,16 @@ export class TdField {
   static readonly POLL_ID: string = 'poll_id';
   /** poll.type（PollType 对象字段；注意不是 '@type'——那是对象类名） */
   static readonly POLL_TYPE_FIELD: string = 'type';
+  // 网页预览（F07；content.web_page 及其 photo.small/big）
+  static readonly WEB_PAGE: string = 'web_page';
+  /** 1.8.63 网页预览字段名是 link_preview（linkPreview 对象），web_page 为旧名 */
+  static readonly LINK_PREVIEW: string = 'link_preview';
+  static readonly AUTHOR: string = 'author';
+  static readonly SITE_NAME: string = 'site_name';
+  static readonly DISPLAY_URL: string = 'display_url';
+  static readonly DESCRIPTION: string = 'description';
+  static readonly HAS_LARGE_MEDIA: string = 'has_large_media';
+  static readonly SHOW_LARGE_MEDIA: string = 'show_large_media';
   // 位置 / 联系人（F06；1.8.63 messageLocation.venue / messageVenue.venue / messageContact.contact）
   static readonly LOCATION_FIELD: string = 'location';
   static readonly VENUE_FIELD: string = 'venue';
