@@ -82,3 +82,44 @@
             → sendMessage{inputMessageContact{contact{...}}}
 气泡：ChatPanel.buildBubble → bubble.location / bubble.contact → locationBubble / contactBubble
 ```
+
+## 6 静态地图增强（高德，Key 即开关）
+
+> 2026-12-16 追加。设计口径（用户确认）：**高德 Key 就是开关**——不配置 = 现有灰底卡片；配置了才拉真图。
+
+### 6.1 结构
+
+```
+设置页「静态地图 Key（高德）」→ ConfigStore.map_amap_key（Preferences，不入库、不硬编码）
+EntryAbility.onCreate → StaticMapProvider.init(context.cacheDir)
+位置气泡 onAppear → StaticMapProvider.imagePath(lat,lng,556,300)
+  ├─ 缓存命中（haps/entry/cache/map_<lat>_<lng>_<w>x<h>.png）→ 直接用
+  ├─ 无 Key → '' → 灰底 + 定位点（原行为）
+  └─ 有 Key → GET https://restapi.amap.com/v3/staticmap?location=lng,lat&zoom=15&size=556*300&scale=2&markers=mid,,A:lng,lat&key=…
+        ├─ 文件魔数非图片（PNG/JPEG/GIF/WebP）→ 不落盘、返回 ''（回退灰底）
+        └─ 图片 → 落盘 → Image(file://…) 覆盖灰底 + 右下「© 高德地图」角标
+```
+
+### 6.2 关键实现点
+
+| 点 | 说明 |
+|---|---|
+| 图片校验 | 只用 `Content-Type` 不可靠：高德错误响应（`INVALID_USER_KEY`）为 59 字节 JSON 且可能无该头 → 改为**文件魔数**判定 |
+| 失败静默 | 任何失败都返回 `''`，绝不抛异常打断消息流；日志记 warn（字节数 + type） |
+| 缓存 | 按「坐标(5 位小数) + 尺寸」命名，命中即用（离线也能看上次的图）；Key 失效时旧图仍显示属预期 |
+| Key 读取 | `StaticMapProvider.ready()` 首次读 Preferences 后内存缓存；设置页保存后 `invalidateKey()` 立即生效 |
+| 合规 | 静态图由高德官方服务出图（自带水印），气泡另加「© 高德地图」角标 |
+| 尺寸 | 卡片 278×150 vp，请求 `size=556*300&scale=2`（均在 1024 上限内） |
+
+### 6.3 三态实测
+
+- [x] 未配置 Key → 不发起任何请求，灰底 + 定位点（截图）
+- [x] 配置无效 Key（数字串）→ `staticmap non-image body: 59 bytes type=application/json` → 不回退崩溃、仍灰底（截图 + 日志）
+- [x] 有效图片路径（临时换成一张同源 PNG 瓦片验证管线）→ `staticmap cached: 793 bytes` → 气泡显示图片 + 「© 高德地图」角标（截图）
+- [ ] **真高德 Key 出图**：需用户提供 Web 服务 Key（在设置页填入即生效，无需重新构建）
+
+### 6.4 遗留
+
+- Key 存客户端属确定性方案缺陷（可被提取），官方姿态是服务端代理转发；本项目无后端，先按用户选择实现在设置页填写。
+- 组图/行政区样式、缩放级别（当前固定 zoom=15）、无图时的「重试」入口未做。
+- 「附近地点 / 场地（venue）」仍无发送入口（与 §4 同一饼）。

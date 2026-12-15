@@ -24,6 +24,7 @@ const KEY_PROXY_TYPE: string = 'proxy_type';
 const KEY_PROXY_ENABLE: string = 'proxy_enable';
 /** 通知预览开关（M6-8） */
 const KEY_NOTIFY_PREVIEW: string = 'notify_preview';
+const KEY_MAP_AMAP_KEY: string = 'map_amap_key';
 
 /** Telegram API 凭证（my.telegram.org/apps 申请） */
 export interface ApiCredentials {
@@ -144,6 +145,23 @@ export class ConfigStore {
   static async putNotifyPreview(enable: boolean): Promise<void> {
     const store: preferences.Preferences = await ConfigStore.requireStore();
     await store.put(KEY_NOTIFY_PREVIEW, enable);
+    await store.flush();
+  }
+
+  // ---------------- 静态地图 Key（F06 增强） ----------------
+
+  /**
+   * 高德静态地图 Web 服务 Key（为空 = 未启用静态地图，位置气泡回退灰底卡片）。
+   * 不入库、不硬编码：由用户在设置页填写，存应用 Preferences。
+   */
+  static async getMapKey(): Promise<string> {
+    const store: preferences.Preferences = await ConfigStore.requireStore();
+    return (await store.get(KEY_MAP_AMAP_KEY, '')) as string;
+  }
+
+  static async putMapKey(key: string): Promise<void> {
+    const store: preferences.Preferences = await ConfigStore.requireStore();
+    await store.put(KEY_MAP_AMAP_KEY, key.trim());
     await store.flush();
   }
 }
