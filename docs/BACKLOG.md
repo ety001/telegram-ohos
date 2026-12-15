@@ -19,7 +19,7 @@
 |---|---|---|---|
 | F01 | 通话 | `[ ]` | 顶栏按钮仅 `toastNotImplemented('通话')`；需接 TDLib/系统通话能力 |
 | F02 | 视频通话 | `[ ]` | 同上（`toastNotImplemented('视频通话')`） |
-| F03 | 顶栏「更多」会话菜单 | `[~]` | 计划见 `docs/todo/F03-chat-topbar-menu.md`（复用 F04 动作集 + 静音时长子菜单） |
+| F03 | 顶栏「更多」会话菜单 | `[x]` | 完成：md/lg 顶栏与 sm 聊天页均有「⋯」；动作集复用 F04（查看资料/清空历史/删除/退出）+ 静音时长（对话框，ArkUI Menu 不能嵌套）；见 `docs/todo/F03-chat-topbar-menu.md` |
 | F04 | 会话列表长按/右键菜单 | `[x]` | 已真机验收（4.8 退出群/频道因账号无群待验），见 `docs/todo/F04-chat-list-menu.md` |
 
 ## 二、消息类型缺口

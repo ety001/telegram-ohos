@@ -30,6 +30,8 @@ import { MessageContent } from '../core/MessageContent';
 import { TdUpdateRouter } from '../core/TdUpdateRouter';
 import { BreakpointTool, Breakpoint, BreakpointObserver } from '../core/BreakpointTool';
 import { ChatRowMenuHandlers, chatRowMenuBuilder } from '../components/ChatRowMenu';
+import { ChatTopMenuHandlers, chatTopMenuBuilder, MuteDurationDialog, buildChatTopMenuHandlers } from '../components/ChatTopMenu';
+import { showClearHistoryConfirm, showDeleteChatConfirm, showLeaveConfirm } from '../components/ChatMenuConfirm';
 import { ChatUi, ChatRowModel, ChatMetrics } from './ChatUi';
 import { ChatListDataSource } from './ChatListDataSource';
 import { ChatPanel } from '../components/ChatPanel';
@@ -795,6 +797,19 @@ struct Index {
     .bindContextMenu(chatRowMenuBuilder(item, this.rowMenuHandlers()), ResponseType.RightClick)
   }
 
+  /** F03 顶栏菜单展开态（isShow 模式需要自己维护，ArkUI 回调不支持双向绑定） */
+  /** 静音时长选择（官方为二级子菜单；ArkUI Menu 不支持嵌套，退化为对话框） */
+  private muteDialog: CustomDialogController = new CustomDialogController({
+    builder: MuteDurationDialog({
+      onPick: (seconds: number): void => {
+        ChatListStore.getInstance().setMuteFor(this.selectedChatId, seconds);
+      }
+    }),
+    autoCancel: true,
+    alignment: DialogAlignment.Center,
+    customStyle: true
+  });
+
   /** 会话菜单宿主回调（F04：确认框与资料页跳转需要页面上下文） */
   private rowMenuHandlers(): ChatRowMenuHandlers {
     const handlers: ChatRowMenuHandlers = new ChatRowMenuHandlers();
@@ -815,77 +830,32 @@ struct Index {
     return handlers;
   }
 
-  /** 清空历史二次确认（保留会话本身） */
-  private confirmClearHistory(item: ChatRowModel): void {
-    this.getUIContext().showAlertDialog({
-      title: '清空历史',
-      message: `确定清空与「${item.title}」的全部聊天记录？会话将保留。`,
-      autoCancel: true,
-      primaryButton: {
-        value: '取消',
-        action: (): void => {
-        }
-      },
-      secondaryButton: {
-        value: '清空',
-        fontColor: ChatUi.BUBBLE_ERROR,
-        action: (): void => {
-          ChatListStore.getInstance().clearHistory(item.chatId);
-        }
-      }
+  /** 当前会话的行模型（F03：顶栏菜单与列表行共用同一份状态/文案来源） */
+  private currentChatRow(): ChatRowModel {
+    const chat: Record<string, Object> | undefined = ChatListStore.getInstance().getChat(this.selectedChatId);
+    return chat === undefined ? new ChatRowModel() : ChatUi.buildRow(chat);
+  }
+
+  /** 顶栏菜单宿主回调（Index / ChatPage 共用 buildChatTopMenuHandlers） */
+  private topMenuHandlers(): ChatTopMenuHandlers {
+    return buildChatTopMenuHandlers(this.getUIContext(), (): void => {
+      this.muteDialog.open();
     });
+  }
+
+  /** 清空历史二次确认（保留会话本身；文案与动作见 ChatMenuConfirm） */
+  private confirmClearHistory(item: ChatRowModel): void {
+    showClearHistoryConfirm(this.getUIContext(), item);
   }
 
   /** 退出群/频道二次确认 */
   private confirmLeaveChat(item: ChatRowModel): void {
-    const what: string = item.chatKind === 'channel' ? '频道' : '群组';
-    this.getUIContext().showAlertDialog({
-      title: `退出${what}`,
-      message: `确定退出「${item.title}」？退出后将不再接收该${what}的消息。`,
-      autoCancel: true,
-      primaryButton: {
-        value: '取消',
-        action: (): void => {
-        }
-      },
-      secondaryButton: {
-        value: '退出',
-        fontColor: ChatUi.BUBBLE_ERROR,
-        action: (): void => {
-          // 官方 DeleteAndLeaveHandler：普通群（basicGroup）为「清空并退出」→ 先清历史再退群；
-          // 超级群/频道只退出（历史留在服务器）
-          if (item.chatKind === 'basicGroup') {
-            ChatListStore.getInstance().clearHistory(item.chatId);
-          }
-          ChatListStore.getInstance().leaveChat(item.chatId);
-        }
-      }
-    });
+    showLeaveConfirm(this.getUIContext(), item);
   }
 
-  /** 删除会话二次确认（AlertDialog）：deleteChat 不可逆且群聊对所有成员生效 */
+  /** 删除会话二次确认（私聊删除对话 / 普通群清空并退出） */
   private confirmDeleteChat(item: ChatRowModel): void {
-    this.getUIContext().showAlertDialog({
-      title: '删除会话',
-      // 官方 lng_box_delete（单聊）/ lng_box_delete_group（群/频道）分文案：
-      // 仅群/频道才提示「对所有成员生效」
-      message: item.chatKind !== 'private'
-        ? `确定删除「${item.title}」？该会话的全部消息将被删除，群聊将对所有成员生效。`
-        : `确定删除与「${item.title}」的全部聊天记录？`,
-      autoCancel: true,
-      primaryButton: {
-        value: '取消',
-        action: (): void => {
-        }
-      },
-      secondaryButton: {
-        value: '删除',
-        fontColor: ChatUi.BUBBLE_ERROR,
-        action: (): void => {
-          ChatListStore.getInstance().deleteChat(item.chatId);
-        }
-      }
-    });
+    showDeleteChatConfirm(this.getUIContext(), item);
   }
 
   /** 顶栏未实现功能提示（通话/视频/会话菜单占位，避免点了没反应） */
@@ -958,9 +928,10 @@ struct Index {
             .height(36)
             .justifyContent(FlexAlign.Center)
             .alignItems(HorizontalAlign.Center)
-            .onClick((): void => {
-              this.toastNotImplemented('会话菜单');
-            })
+            // F03：顶栏「⋯」会话菜单（与列表长按菜单同一动作集，顺序按官方 History section）；
+            // isShow 版 bindMenu 需自行触发，静音时长菜单挂在同一按钮的第二个锚点上
+            .bindMenu(chatTopMenuBuilder(this.currentChatRow(), this.topMenuHandlers()),
+              { placement: Placement.BottomRight })
           }
           .margin({ right: -6 })
         }
