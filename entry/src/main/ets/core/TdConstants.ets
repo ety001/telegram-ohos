@@ -425,6 +425,8 @@ export class TdField {
   static readonly WEB_PAGE: string = 'web_page';
   /** 1.8.63 网页预览字段名是 link_preview（linkPreview 对象），web_page 为旧名 */
   static readonly LINK_PREVIEW: string = 'link_preview';
+  /** 相册分组 id（F08；message.media_album_id，int64 → 字符串） */
+  static readonly MEDIA_ALBUM_ID: string = 'media_album_id';
   static readonly AUTHOR: string = 'author';
   static readonly SITE_NAME: string = 'site_name';
   static readonly DISPLAY_URL: string = 'display_url';

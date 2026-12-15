@@ -26,6 +26,7 @@ import { RichSegment, RichText } from '../core/RichText';
 import { ChatUi } from '../pages/ChatUi';
 import { MessageBubble, MessageBubbleModel, BubbleSendState } from './MessageBubble';
 import { PollModel } from '../core/PollModel';
+import { AlbumItem } from '../core/AlbumModel';
 import { MessageContent, MediaKind, PhotoInfo, VideoInfo, DocumentInfo, VoiceInfo, AudioInfo, AnimationInfo, StickerInfo, ReplyRef } from '../core/MessageContent';
 import { FileDownloadStore, DownloadPriority } from '../core/FileDownloadStore';
 import { NotificationService } from '../core/NotificationService';
@@ -335,7 +336,10 @@ export struct ChatPanel {
   }
 
   build() {
-    Column() {
+    // 外层 Stack：覆盖层自绘（bindContentCover 在本组件链上不生效——F08 实测弹不出，
+    // 单图/视频/转发同样受影响；改为同一 Stack 内的条件全屏覆盖，行为可预期）
+    Stack({ alignContent: Alignment.TopStart }) {
+      Column() {
       // 会话内搜索条（M6-5）：顶栏 🔍 开关；Enter/按钮触发；结果面板随展示
       if (this.showSearch) {
         this.searchBar()
@@ -597,16 +601,6 @@ export struct ChatPanel {
     .layoutWeight(1)
     .backgroundColor(ChatUi.CHAT_BG)
     // 全屏媒体覆盖层：图片 pinch 预览 / AVPlayer 播放（三断点同一份，随组件三形态复用）
-    .bindContentCover(this.overlayKind !== OverlayKind.NONE, this.mediaOverlayBuilder(), {
-      modalTransition: ModalTransition.DEFAULT,
-      // 全屏覆盖层适配安全区（API 20+，工程 targetApi 26 可用）：内容约束在安全区内，
-      // 避免顶栏/控制条被状态栏与导航条遮挡
-      enableSafeArea: true,
-      onWillDismiss: (action: DismissContentCoverAction): void => {
-        this.closeOverlay();
-        action.dismiss();
-      }
-    })
     // 底部弹层（举报原因 / 译文共用；ArkUI 单组件只允许一个 bindSheet）
     .bindSheet($$this.sheetVisible, this.sheetContent(), {
       preferType: SheetType.CENTER,
@@ -618,6 +612,18 @@ export struct ChatPanel {
         this.sheetMode = '';
       }
     })
+      // 全屏媒体覆盖层（图片查看器 / 视频播放 / 转发选择器）
+      if (this.overlayKind !== OverlayKind.NONE) {
+        Column() {
+          this.mediaOverlayBuilder()
+        }
+        .width('100%')
+        .height('100%')
+        .backgroundColor(ChatUi.CHAT_BG)
+      }
+    }
+    .width('100%')
+    .height('100%')
   }
 
   /** 弹层分发（mode 决定内容） */
@@ -1019,6 +1025,24 @@ export struct ChatPanel {
         continue;
       }
       const b: MessageBubbleModel = entry.bubble;
+      // F08：相册条目逐个纳入（albumItems 已按相册顺序拍平）
+      if (b.albumItems.length > 1) {
+        for (const albumItem of b.albumItems) {
+          if (albumItem.kind !== 'photo' || albumItem.fileId === 0) {
+            continue;
+          }
+          const itemPhoto: ViewerPhoto = new ViewerPhoto();
+          itemPhoto.messageId = albumItem.messageId;
+          itemPhoto.fileId = albumItem.fileId;
+          itemPhoto.miniData = albumItem.mini.startsWith('data:')
+            ? albumItem.mini.slice('data:image/jpeg;base64,'.length) : albumItem.mini;
+          if (albumItem.messageId === messageId) {
+            start = photos.length;
+          }
+          photos.push(itemPhoto);
+        }
+        continue;
+      }
       if (b.mediaKind !== MediaKind.PHOTO) {
         continue;
       }
@@ -2299,15 +2323,32 @@ export struct ChatPanel {
       const photoPicker = new picker.PhotoViewPicker();
       const photoSelectOptions = new picker.PhotoSelectOptions();
       photoSelectOptions.MIMEType = picker.PhotoViewMIMETypes.IMAGE_TYPE;
-      photoSelectOptions.maxSelectNumber = 1;
+      photoSelectOptions.maxSelectNumber = 10;
       const selectResult: picker.PhotoSelectResult = await photoPicker.select(photoSelectOptions);
       // PhotoSelectResult.photoUris is string[]
       const uris: Array<string> = selectResult?.photoUris ?? [];
       if (uris.length > 0 && this.chatId !== 0) {
         // 转换 file:// URI 为绝对路径（TDLib inputFileLocal 需要真实路径）
-        const filePath: string = this.uriToPath(uris[0]);
-        hilog.info(0x0012, 'ChatPanel', 'selectPhoto: uri=%{private}s path=%{private}s', uris[0], filePath);
-        MessageStore.getInstance().sendPhoto(this.chatId, filePath);
+        const paths: Array<string> = [];
+        for (const uri of uris) {
+          const path: string = this.uriToPath(uri);
+          if (path.length > 0) {
+            paths.push(path);
+          }
+        }
+        if (paths.length === 0) {
+          return;
+        }
+        if (paths.length === 1) {
+          hilog.info(0x0012, 'ChatPanel', 'selectPhoto: single=%{private}s', paths[0]);
+          MessageStore.getInstance().sendPhoto(this.chatId, paths[0]);
+          return;
+        }
+        // F08：多选即相册（sendMessageAlbum → 同 media_album_id 多条消息）
+        hilog.info(0x0012, 'ChatPanel', 'selectPhoto: album count=%{public}d', paths.length);
+        MessageStore.getInstance().sendPhotoAlbum(this.chatId, paths).catch((err: Error): void => {
+          this.showToast(`相册发送失败：${err.message}`);
+        });
       }
     } catch (err) {
       hilog.error(0x0012, 'ChatPanel', 'selectPhoto failed: %{public}s', JSON.stringify(err));
@@ -2408,8 +2449,56 @@ export struct ChatPanel {
       bubble.groupedWithPrev = !selfStable && !prevStable && sameGroupable(prev, bubble) && prevSameDay;
       bubble.groupedWithNext = !selfStable && !nextStable && sameGroupable(bubble, next) && nextSameDay;
     }
+    // F08：相册聚合——同 albumId 的连续成员归入首条（官方为一组一个气泡 + 一条时间）
+    const albumFirstIndex: Map<string, number> = new Map<string, number>();
+    const albumHidden: Set<number> = new Set<number>();
+    for (let k: number = 0; k < bubbles.length; k++) {
+      const member: MessageBubbleModel = bubbles[k];
+      if (member.albumId.length === 0) {
+        continue;
+      }
+      const firstIndex: number | undefined = albumFirstIndex.get(member.albumId);
+      if (firstIndex === undefined) {
+        albumFirstIndex.set(member.albumId, k);
+      } else {
+        albumHidden.add(k);
+      }
+    }
+    const albumIds: Array<string> = Array.from(albumFirstIndex.keys());
+    for (const albumId of albumIds) {
+      const firstIndexObj: number | undefined = albumFirstIndex.get(albumId);
+      if (firstIndexObj === undefined) {
+        continue;
+      }
+      const firstIndex: number = firstIndexObj;
+      const first: MessageBubbleModel = bubbles[firstIndex];
+      const items: Array<AlbumItem> = [];
+      for (let k: number = firstIndex; k < bubbles.length; k++) {
+        const member: MessageBubbleModel = bubbles[k];
+        if (member.albumId !== albumId) {
+          continue;
+        }
+        if (member.photoFileId !== 0 || member.videoFileId !== 0) {
+          items.push(AlbumItem.of(member));
+        }
+      }
+      if (items.length > 1) {
+        first.albumItems = items;
+        // 相册内其它成员不显示（首条代表整组；时间/菜单挂首条）
+        const store: FileDownloadStore = FileDownloadStore.getInstance();
+        for (let idx: number = 0; idx < items.length; idx++) {
+          const fileId: number = items[idx].fileId;
+          if (fileId !== 0 && !store.isReady(fileId) && !store.isFailed(fileId)) {
+            store.downloadFile(fileId, DownloadPriority.THUMBNAIL, 0, 0);
+          }
+        }
+      }
+    }
     for (let i: number = 0; i < bubbles.length; i++) {
       const bubble: MessageBubbleModel = bubbles[i];
+      if (albumHidden.has(i)) {
+        continue;
+      }
       if (bubble.dayKey !== lastDayKey) {
         const header: ChatEntryModel = new ChatEntryModel();
         header.isHeader = true;
@@ -2494,6 +2583,8 @@ export struct ChatPanel {
     this.attachMedia(bubble, message);
     // F05：投票投影（mediaKind 恒 NONE；poll 非空时气泡走 pollBubble 分支）
     bubble.poll = MessageContent.pollOf(message);
+    // F08：相册分组 id（同 id 的连续消息在 rebuild 阶段合并为一个拼图气泡）
+    bubble.albumId = MessageContent.albumIdOf(message);
     // F07：网页链接预览（content.web_page）
     bubble.webPage = MessageContent.webPageOf(message);
     // F06：位置/联系人投影

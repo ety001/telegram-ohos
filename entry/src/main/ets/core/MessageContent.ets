@@ -759,6 +759,12 @@ export class MessageContent {
     }
   }
 
+  /** message.media_album_id → 字符串（'0'/'' = 不属于相册） */
+  static albumIdOf(message: Record<string, Object>): string {
+    const id: string = MessageContent.readIdText(message, TdField.MEDIA_ALBUM_ID);
+    return id === '0' ? '' : id;
+  }
+
   /** int64 标识字段原文（tdjson 对超大值输出字符串，小值为 number；统一转字符串保留精度） */
   private static readIdText(source: Record<string, Object>, field: string): string {
     const value: Object | undefined = source[field];

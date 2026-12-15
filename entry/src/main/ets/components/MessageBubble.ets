@@ -29,6 +29,7 @@ import { PollModel } from '../core/PollModel';
 import { LocationModel, ContactModel } from '../core/PlaceModel';
 import { StaticMapProvider } from '../core/StaticMapProvider';
 import { WebPageModel } from '../core/WebPageModel';
+import { AlbumItem, AlbumCell, albumCells } from '../core/AlbumModel';
 import { ChatUi } from '../pages/ChatUi';
 import { MediaKind } from '../core/MessageContent';
 import { RichSegment } from '../core/RichText';
@@ -46,6 +47,9 @@ const WEB_CARD_WIDTH: number = 280;
 const WEB_CARD_BIG_HEIGHT: number = 140;
 /** 小图模式缩略图边长（官方 pw = max(_pixw, lineHeight) 约 80） */
 const WEB_CARD_THUMB: number = 80;
+/** 相册拼图容器（官方按内容比例，这里固定 300×300 上限内） */
+const ALBUM_WIDTH: number = 300;
+const ALBUM_HEIGHT: number = 300;
 
 
 /** 媒体气泡展示尺寸（vp） */
@@ -117,6 +121,10 @@ export class MessageBubbleModel {
   placeholder: string = '';
   /** 投票模型（F05；null = 非投票消息） */
   poll: PollModel | null = null;
+  /** 相册分组 id（F08；'' = 非相册消息） */
+  albumId: string = '';
+  /** 相册成员（>=2 时本条渲染为相册气泡；由 ChatPanel 聚合回填） */
+  albumItems: Array<AlbumItem> = [];
   /** 网页链接预览（F07；null = 无预览卡片） */
   webPage: WebPageModel | null = null;
   /** 位置/场地模型（F06；null = 非位置消息） */
@@ -248,7 +256,8 @@ export class MessageBubbleModel {
       `_${this.edited}_${this.forwardFrom}_${this.voiceUnheard}_${this.stickerFileId}_${this.animFileId}` +
       `_${this.groupedWithPrev}_${this.groupedWithNext}_${this.senderName}_${this.senderColor}` +
       `_${this.reactionEmojis.length}_${this.myChosenEmoji}_${this.reactionCounts.join('/')}` +
-      `_${this.selectionMode}_${this.selected}_${this.pollKey()}_${this.placeKey()}_${this.webPageKey()}`;
+      `_${this.selectionMode}_${this.selected}_${this.pollKey()}_${this.placeKey()}_${this.webPageKey()}` +
+      `_${this.albumItems.length}_${this.albumItems.length > 0 ? this.albumItems[0].messageId : 0}`;
   }
 }
 
@@ -352,6 +361,7 @@ export struct MessageBubble {
   // 贴纸/动图下载态（M6-7）+ 私聊会话头像就绪（UI 打磨，组尾头像即时刷新）
   @State chatAvatarReady: boolean = false;
   /** 网页预览图本地路径（F07；缩略图或大图下载完成后填入） */
+  @State albumTick: number = 0;
   @State webImageReady: boolean = false;
   /** 预览图 data URI / file 路径（下载完成后由 store 提供） */
   @State webImageUri: string = '';
@@ -375,6 +385,15 @@ export struct MessageBubble {
   private docRequested: boolean = false;
 
   private readonly fileObserver: (fileId: number) => void = (fileId: number): void => {
+    // 相册（F08）：任一成员文件状态变化即重绘拼图
+    if (this.model.albumItems.length > 0 && fileId !== 0) {
+      for (const item of this.model.albumItems) {
+        if (item.fileId === fileId || item.videoFileId === fileId) {
+          this.albumTick += 1;
+          break;
+        }
+      }
+    }
     if (fileId === this.model.photoFileId && fileId !== 0) {
       this.refreshPhotoState();
     } else if (fileId === this.model.videoThumbFileId && fileId !== 0) {
@@ -543,8 +562,10 @@ export struct MessageBubble {
         if (this.model.replyToMessageId !== 0) {
           this.replyQuoteBar()
         }
-        // 位置/联系人（F06）：独立卡片内容
-        if (this.model.location !== null) {
+        // 相册（F08）：>=2 张时渲染拼图；单张仍走原图片/视频气泡
+        if (this.model.albumItems.length > 1) {
+          this.albumBubble()
+        } else if (this.model.location !== null) {
           this.locationBubble()
         } else if (this.model.contact !== null) {
           this.contactBubble()
@@ -1940,6 +1961,122 @@ export struct MessageBubble {
     })
   }
 
+  // ---------------- 相册拼图（F08） ----------------
+
+  @Builder
+  albumBubble() {
+    Column() {
+      // 拼图区（官方 grouped_layout：2 左右 / 3 左大右两小 / 4 两行两列 / 5+ 三列）
+      Stack() {
+        ForEach(albumCells(this.model.albumItems.length), (cell: AlbumCell): void => {
+          this.albumCellView(cell)
+        }, (cell: AlbumCell) => `cell_${cell.index}`)
+      }
+      .width(ALBUM_WIDTH)
+      .height(ALBUM_HEIGHT)
+      .borderRadius(6)
+      .clip(true)
+
+      // 时间/状态行（官方相册整体一条时间，始终显示）
+      this.bubbleTimeRow()
+    }
+    .width(ALBUM_WIDTH + 22)
+    .padding({ left: 11, right: 11, top: 8, bottom: 8 })
+    .borderRadius(this.groupedRadius())
+    .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
+    .border(this.bubbleBorder())
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  /** 单格：图片/视频封面 + 视频播放角标 + 「+N」覆盖（超出显示上限时） */
+  @Builder
+  albumCellView(cell: AlbumCell) {
+    Stack() {
+      if (cell.index < this.model.albumItems.length) {
+        if (this.albumItemUri(cell.index).length > 0) {
+          Image(this.albumItemUri(cell.index))
+            .width('100%')
+            .height('100%')
+            .objectFit(ImageFit.Cover)
+            .interpolation(ImageInterpolation.High)
+        } else {
+          Column()
+            .width('100%')
+            .height('100%')
+            .backgroundColor(ChatUi.POLL_BAR)
+        }
+        // 视频项：居中播放角标
+        if ((this.model.albumItems[cell.index] as AlbumItem).kind === 'video') {
+          Column() {
+            Stack() {
+              Circle()
+                .width(34)
+                .height(34)
+                .fill('#99000000')
+              PlayIcon({ iconSize: 16, iconColor: '#FFFFFF' })
+            }
+          }
+          .width('100%')
+          .height('100%')
+          .justifyContent(FlexAlign.Center)
+        }
+        // 5+ 时最后一格显示「+N」
+        if (cell.index === 8 && this.model.albumItems.length > 9) {
+          Column() {
+            Text(`+${this.model.albumItems.length - 9}`)
+              .fontSize(20)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(Color.White)
+          }
+          .width('100%')
+          .height('100%')
+          .justifyContent(FlexAlign.Center)
+          .backgroundColor('#99000000')
+        }
+      }
+    }
+    .position({ x: `${cell.x * 100}%`, y: `${cell.y * 100}%` })
+    .width(`${cell.w * 100}%`)
+    .height(`${cell.h * 100}%`)
+    .padding(1)
+    .onClick((): void => {
+      this.onAlbumItemTap(cell.index);
+    })
+  }
+
+  /** 相册第 index 项：图片进查看器、视频拉起播放器 */
+  private onAlbumItemTap(index: number): void {
+    if (index >= this.model.albumItems.length) {
+      return;
+    }
+    const item: AlbumItem = this.model.albumItems[index];
+    if (item.kind === 'video') {
+      const store: FileDownloadStore = FileDownloadStore.getInstance();
+      if (store.isReady(item.videoFileId)) {
+        this.onVideoOpen(store.getLocalPath(item.videoFileId), '');
+      } else if (item.videoFileId !== 0) {
+        store.downloadFile(item.videoFileId, DownloadPriority.USER_ACTION, 0, 0);
+        this.getUIContext().getPromptAction().showToast({ message: '视频下载中…', duration: 1500 });
+      }
+      return;
+    }
+    this.onPhotoOpen(item.messageId);
+  }
+
+  /** 相册第 index 项当前可渲染的 URI（下载完成才有；否则空串走灰底占位） */
+  private albumItemUri(index: number): string {
+    if (index >= this.model.albumItems.length) {
+      return '';
+    }
+    const fileId: number = this.model.albumItems[index].fileId;
+    hilog.info(0x0012, 'MsgBubble', 'album uri: idx=%{public}d file=%{public}d ready=%{public}s',
+      index, fileId, `${FileDownloadStore.getInstance().isReady(fileId)}`);
+    if (fileId === 0 || !FileDownloadStore.getInstance().isReady(fileId)) {
+      return '';
+    }
+    return FileDownloadStore.getInstance().getReadyUri(fileId);
+  }
+
   // ---------------- 网页预览卡片（F07） ----------------
 
   @Builder
@@ -2218,6 +2355,9 @@ export struct MessageBubble {
       Text(this.model.timeText)
         .fontSize(12)
         .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+      if (this.model.isOutgoing) {
+        this.stateMark()
+      }
     }
     .width('100%')
     .justifyContent(FlexAlign.End)
