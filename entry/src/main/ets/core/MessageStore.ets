@@ -1489,6 +1489,71 @@ export class MessageStore {
 
   /** @extra 请求 → 原始结果对象（正常 resolve 响应本身；error reject(message)；超时 reject('操作超时')） */
   /**
+   * 发送相册（F08）：sendMessageAlbum + inputMessagePhoto[]（一次请求生成同 media_album_id 的多条消息）。
+   * 响应为 { @type: 'messages', total_count, messages: [...] }，逐条插入缓存。
+   */
+  sendPhotoAlbum(chatId: number, paths: Array<string>): Promise<void> {
+    if (chatId === 0 || paths.length < 2) {
+      return Promise.reject(new Error('相册至少需要两张图片'));
+    }
+    this.actionSeq += 1;
+    const extra: string = `sendAlbum_${this.actionSeq}`;
+    const contents: Array<Record<string, Object>> = [];
+    for (const path of paths) {
+      const file: Record<string, Object> = { ['@type']: 'inputFileLocal', 'path': path };
+      // 写入侧类名是 inputMessagePhoto（messagePhoto 是读取侧，混用会报 Unknown class）
+      const content: Record<string, Object> = {
+        ['@type']: 'inputMessagePhoto',
+        'photo': file,
+        'thumbnail': { ['@type']: 'inputThumbnail' } as Record<string, Object>
+      };
+      contents.push(content);
+    }
+    const request: Record<string, Object> = {
+      ['@type']: 'sendMessageAlbum',
+      'chat_id': chatId,
+      'input_message_contents': contents
+    };
+    request[TdField.EXTRA] = extra;
+    hilog.info(LOG_DOMAIN, TAG, 'sendPhotoAlbum: chat=%{public}d count=%{public}d', chatId, paths.length);
+    return new Promise<void>((resolve: () => void, reject: (reason: Error) => void): void => {
+      TdUpdateRouter.getInstance().waitForExtra(extra, SEND_TIMEOUT_MS)
+        .then((update: Record<string, Object>): void => {
+          const typeObj: Object | undefined = update[TdField.TYPE];
+          const type: string = typeof typeObj === 'string' ? typeObj as string : '';
+          if (type === ErrorType.INVALID) {
+            const msgObj: Object | undefined = update[TdField.MESSAGE];
+            const msgText: string = typeof msgObj === 'string' ? msgObj : '相册发送失败';
+            hilog.warn(LOG_DOMAIN, TAG, 'sendPhotoAlbum rejected: %{public}s', msgText);
+            reject(new Error(msgText));
+            return;
+          }
+          const rawMessages: Object | undefined = update['messages'];
+          const cache: ChatMessageCache = this.ensureCache(chatId);
+          if (Array.isArray(rawMessages)) {
+            for (const raw of rawMessages as Array<Object>) {
+              const message: Record<string, Object> | null = this.asRecord(raw);
+              if (message !== null) {
+                this.insertMessage(cache, message);
+              }
+            }
+            this.notifyChanged(chatId);
+          }
+          resolve();
+        })
+        .catch((): void => {
+          reject(new Error('发送超时'));
+        });
+      try {
+        TdClient.getInstance().send(request);
+      } catch (err) {
+        TdUpdateRouter.getInstance().rejectExtra(extra, 'sendMessageAlbum send failed');
+        reject(new Error('发送失败'));
+      }
+    });
+  }
+
+  /**
    * 发送位置（F06）：sendMessage + inputMessageLocation{location{latitude,longitude},live_period}。
    * 静态位置 live_period=0；实时位置需配 expires_in/updateLiveLocation，本期只发静态点。
    */
