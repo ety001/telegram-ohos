@@ -96,7 +96,8 @@ export function chatRowMenuBuilder(item: ChatRowModel, handlers: ChatRowMenuHand
       .onClick((): void => {
         handlers.onClearHistory(item);
       })
-    if (item.chatKind !== 'private') {
+    // 官方 addLeaveChat()：仅 supergroup/channel 且已加入 → 超级群「退出群组」/ 广播「退出频道」
+    if (item.chatKind === 'group' || item.chatKind === 'channel') {
       MenuItem({
         content: item.chatKind === 'channel' ? '退出频道' : '退出群组',
         symbolStartIcon: rowMenuIcon($r('sys.symbol.arrow_right_to_line'), ChatUi.BUBBLE_ERROR)
@@ -106,14 +107,21 @@ export function chatRowMenuBuilder(item: ChatRowModel, handlers: ChatRowMenuHand
           handlers.onLeave(item);
         })
     }
-    MenuItem({
-      content: '删除会话',
-      symbolStartIcon: rowMenuIcon($r('sys.symbol.trash'), ChatUi.BUBBLE_ERROR)
-    })
-      .contentFontColor(ChatUi.BUBBLE_ERROR)
-      .onClick((): void => {
-        handlers.onDelete(item);
+    // 官方 addDeleteChat()：peer 非 channel 才出现——用户「删除会话」/ 普通群「清空并退出」
+    if (item.chatKind === 'private' || item.chatKind === 'basicGroup') {
+      MenuItem({
+        content: item.chatKind === 'private' ? '删除会话' : '清空并退出',
+        symbolStartIcon: rowMenuIcon($r('sys.symbol.trash'), ChatUi.BUBBLE_ERROR)
       })
+        .contentFontColor(ChatUi.BUBBLE_ERROR)
+        .onClick((): void => {
+          if (item.chatKind === 'private') {
+            handlers.onDelete(item);
+          } else {
+            handlers.onLeave(item);
+          }
+        })
+    }
   }
   // 应用为固定深色视觉，Menu 默认底色跟随系统会跳浅色——显式对齐列表底色
   .backgroundColor(ChatUi.LIST_BG)

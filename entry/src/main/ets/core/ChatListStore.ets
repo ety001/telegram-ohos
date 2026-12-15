@@ -430,7 +430,10 @@ export class ChatListStore {
   }
 
   /**
-   * 会话类型：'private' | 'group' | 'channel'（chat.type 判别；群/频道用于「退出」项与确认文案）
+   * 会话类型：'private' | 'basicGroup' | 'group'（超级群）| 'channel'（广播频道）
+   * 官方 window_peer_menu.cpp 的菜单分叉依据：
+   *   addDeleteChat() 仅 peer 非 channel 时出现（用户=「删除会话」/ 普通群=「清空并退出」）；
+   *   addLeaveChat() 仅 channel 且已加入（超级群=「退出群组」/ 广播=「退出频道」）。
    */
   chatKind(chatId: number): string {
     const chat: Record<string, Object> | undefined = this.chatById.get(chatId);
@@ -445,11 +448,12 @@ export class ChatListStore {
     const tagObj: Object | undefined = type[TdField.TYPE];
     const tag: string = typeof tagObj === 'string' ? tagObj : '';
     if (tag === TdType.CHAT_TYPE_SUPERGROUP) {
+      // megagroup（超级群）与广播频道在官方同属 ChannelData；以 is_channel 区分
       const isChannel: boolean = type['is_channel'] === true;
       return isChannel ? 'channel' : 'group';
     }
     if (tag === TdType.CHAT_TYPE_BASIC_GROUP) {
-      return 'group';
+      return 'basicGroup';
     }
     return 'private';
   }

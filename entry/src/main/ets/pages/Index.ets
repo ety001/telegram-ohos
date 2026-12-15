@@ -852,6 +852,11 @@ struct Index {
         value: '退出',
         fontColor: ChatUi.BUBBLE_ERROR,
         action: (): void => {
+          // 官方 DeleteAndLeaveHandler：普通群（basicGroup）为「清空并退出」→ 先清历史再退群；
+          // 超级群/频道只退出（历史留在服务器）
+          if (item.chatKind === 'basicGroup') {
+            ChatListStore.getInstance().clearHistory(item.chatId);
+          }
           ChatListStore.getInstance().leaveChat(item.chatId);
         }
       }
@@ -862,7 +867,11 @@ struct Index {
   private confirmDeleteChat(item: ChatRowModel): void {
     this.getUIContext().showAlertDialog({
       title: '删除会话',
-      message: `确定删除「${item.title}」？该会话的全部消息将被删除，群聊将对所有成员生效。`,
+      // 官方 lng_box_delete（单聊）/ lng_box_delete_group（群/频道）分文案：
+      // 仅群/频道才提示「对所有成员生效」
+      message: item.chatKind !== 'private'
+        ? `确定删除「${item.title}」？该会话的全部消息将被删除，群聊将对所有成员生效。`
+        : `确定删除与「${item.title}」的全部聊天记录？`,
       autoCancel: true,
       primaryButton: {
         value: '取消',

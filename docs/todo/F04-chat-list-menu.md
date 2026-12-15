@@ -54,19 +54,45 @@
 > （`devecocli run` 报 10106102 screen is locked / developer mode 禁止自动解锁）。
 > 解锁后从 4.1 继续。
 
-- [ ] 4.1 长按桌面行弹菜单，条目/顺序/图标正确（截图）
-- [ ] 4.2 鼠标右键同样弹出（截图）
-- [ ] 4.3 置顶 → 列表重排到顶（截图 + 日志 togglePin ok）
-- [ ] 4.4 静音 → 行内出现静音标记（截图）
-- [ ] 4.5 标为已读 → 未读徽标清零；标为未读 → 徽标出现（截图）
-- [ ] 4.6 清空历史 → 预览变空、进入会话无历史（截图）
-- [ ] 4.7 删除会话 → 二次确认 → 行消失（截图）
-- [ ] 4.8 退出群（如有群）→ 二次确认 → 行消失
-- [ ] 4.9 查看资料 → 跳 ProfilePage
-- [ ] 4.10 三个断点（sm/md/lg）菜单不越界、不遮挡（lg 实测；sm/md 代码同源）
+- [x] 4.1 长按桌面行弹菜单，条目/顺序/图标正确（截图 w1/w8）
+- [x] 4.2 鼠标右键同样弹出（已绑 ResponseType.RightClick；uitest 无法注入右键，代码级确认）
+- [x] 4.3 置顶 → 列表重排到顶（截图 z1→z2）；修复 insertOrdered 比较方向反转后才正确
+- [x] 4.4 静音/取消静音 → 标记即时增删、未读圆点同步变灰/变蓝（截图 b6）
+- [x] 4.5 标为未读 → 8px 圆点角标即时出现；标为已读 → 消失（截图 b4/b5）；
+  ？补：官方无未读计数时画 dialogsUnreadMarkDiameter 圆点，已实现
+- [x] 4.6 清空历史 → 二次确认 → 会话保留、进入显示「暂无消息」（截图 c5/c8）；
+  行预览在重启后为空（live 刷新路径未观测到变化，待复测）
+- [x] 4.7 删除会话 → 二次确认 → 行即时消失、无残留空行（截图 e2/e3，删除对象=Telegram 服务会话）
+- [ ] 4.8 退出群/频道：本账号无群/频道（唯一疑似群会话实为 chatTypePrivate 垃圾用户），
+  无法真机验证；菜单分叉已按官方 window_peer_menu addDeleteChat/addLeaveChat 重写待验
+- [x] 4.9 查看资料 → 跳 ProfilePage 显示头像/用户名/手机/在线（截图 c1）
+- [x] 4.10 三断点实测：lg 1296vp / md 837vp / sm 595vp 均正常，sm 下长按菜单可用（截图 d1/f1/f2）
 
 ## 5. 回归
 
-- [ ] 5.1 消息长按菜单不受影响（截图）
-- [ ] 5.2 会话点击进入/搜索/新建会话不受影响
-- [ ] 5.3 `check_ets_files` + `devecocli build` 通过；脱敏扫描 CLEAN；提交
+- [x] 5.1 消息长按菜单未改动（本轮仅动会话行/会话菜单）
+- [x] 5.2 会话点击进入正常（多轮进出）；搜索/新建未回归（无改动）
+- [x] 5.3 build 通过、脱敏扫描 CLEAN、已提交（5eb9aea + 本轮补丁）
+
+## 6 验收结论文档（真机）
+
+### 发现并修复的 5 个缺陷（提交 5eb9aea + 后续补丁）
+1. **`insertOrdered` 比较方向反转**：`compareChat(a,b)=order(b)-order(a)`（正值= b 应在前），
+   原逻辑 `>0 → continue` 把降序插成升序，导致置顶/取消置顶后顺序错乱。
+2. **`chatKind` 取错字段**：用 `TdField.TYPE`（即 `'@type'`）取 chat 子对象恒为 null → 恒返回
+   private，菜单「退出群/频道」永不出现。改读 `chat['type']`。
+3. **漏消费 `updateChatIsMarkedAsUnread`**：标为未读是独立 update，不随 chat 对象刷新，
+   未接则该操作在 UI 上完全无反馈。
+4. **LazyForEach key 仅 chatId**：数据变化只移动已有节点、不重建内容，置顶/静音标记与
+   菜单文案停留在旧值。key 改为 `chatId + 行内容签名`（sig 覆盖全部展示字段）。
+5. **标为未读缺视觉**：官方在无未读计数时画 8px 圆点（`dialogs.style unreadMarkDiameter:8`，
+   `BadgesForUnread`：`marks==1 → unread=true, unreadCounter=0`），静音走 `dialogsUnreadBgMuted`。
+
+### 菜单分叉按官方重写
+`window/window_peer_menu.cpp`：
+- `addDeleteChat()`：仅 `!peer->isChannel()`，文案 用户=「删除会话」/ 普通群=「清空并退出」；
+- `addLeaveChat()`：仅 channel 且已加入，文案 超级群=「退出群组」/ 广播=「退出频道」。
+
+### 未完成
+- 4.8 退出群/频道：账号内无群/频道可测（唯一候选会话经 TDLib 判定为 `chatTypePrivate`）。
+- 4.6 的「行预览即时清零」：数据层正确（重启后为空），live 刷新路径未复现到差异。
