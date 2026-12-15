@@ -233,6 +233,8 @@ export class TdType {
   // 会话类型与用户状态（M6-4；chat.type / updateUserStatus.status 判别）
   static readonly CHAT_TYPE_PRIVATE: string = 'chatTypePrivate';
   static readonly USER_STATUS_ONLINE: string = 'userStatusOnline';
+  // 1.8.63 schema：user.type = userTypeRegular/userTypeDeleted/userTypeBot/userTypeUnknown
+  static readonly USER_TYPE_BOT: string = 'userTypeBot';
   static readonly USER_STATUS_OFFLINE: string = 'userStatusOffline';
   // 消息发送者（UI 打磨：message.sender_id:messageSenderUser{user_id}，群聊昵称/分组键）
   static readonly MESSAGE_SENDER_USER: string = 'messageSenderUser';
