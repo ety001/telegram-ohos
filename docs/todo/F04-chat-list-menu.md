@@ -18,37 +18,41 @@
 
 ## 1. 数据/接入层（ChatListStore）
 
-- [ ] 1.1 新增常量：`TOGGLE_CHAT_IS_MARKED_AS_UNREAD` / `DELETE_CHAT_HISTORY` / `LEAVE_CHAT`
-- [ ] 1.2 `setMarkedAsUnread(chatId, unread)`：toggleChatIsMarkedAsUnread，结果由 updateChatIsMarkedAsUnread 驱动
-- [ ] 1.3 `markAsRead(chatId)`：viewMessages(chat_id, message_ids 空即全部?, force_read=true)
+- [x] 1.1 新增常量：`TOGGLE_CHAT_IS_MARKED_AS_UNREAD` / `DELETE_CHAT_HISTORY` / `LEAVE_CHAT`
+- [x] 1.2 `setMarkedAsUnread(chatId, unread)`：toggleChatIsMarkedAsUnread，结果由 updateChatIsMarkedAsUnread 驱动
+- [x] 1.3 `markAsRead(chatId)`：viewMessages(chat_id, message_ids 空即全部?, force_read=true)
       → 1.8.63 需具体 message_ids：优先取 chat.last_message.id；无则跳过
-- [ ] 1.4 `clearHistory(chatId)`：deleteChatHistory(remove_from_chat_list=false, revoke=false)
-- [ ] 1.5 `leaveChat(chatId)`：leaveChat(chat_id)
-- [ ] 1.6 需要的新字段读取：`isMarkedAsUnread`（chat.is_marked_as_unread）、
+- [x] 1.4 `clearHistory(chatId)`：deleteChatHistory(remove_from_chat_list=false, revoke=false)
+- [x] 1.5 `leaveChat(chatId)`：leaveChat(chat_id)
+- [x] 1.6 需要的新字段读取：`isMarkedAsUnread`（chat.is_marked_as_unread）、
       `canBeDeletedOnlyForSelf/canBeDeletedForAllUsers`（删除确认文案判定）、
       群/频道判定（chat.type 前缀 supergroup/channel/basicGroup）
 
 ## 2. UI（会话列表行）
 
-- [ ] 2.1 ChatList 行绑定 `.bindContextMenu(menu, ResponseType.LongPress)` +
+- [x] 2.1 ChatList 行绑定 `.bindContextMenu(menu, ResponseType.LongPress)` +
       `.bindContextMenu(menu, ResponseType.RightClick)`（PC 鼠标右键）
-- [ ] 2.2 菜单项（顺序同 §0）+ HM Symbol 图标：
+- [x] 2.2 菜单项（顺序同 §0）+ HM Symbol 图标：
       置顶/取消置顶（pin/pin_slash）、查看资料（person_crop_circle）、
       静音/取消静音（bell_slash/bell）、标为已读/未读（checkmark_circle/envelope_badge）、
       清空历史（trash? 官方 menuIconClear）、删除会话（trash 红）、
       退出群/频道（rectangle_portrait_and_arrow_right 红）
-- [ ] 2.3 条件显隐：置顶仅主列表；查看资料仅私聊/群/频道均显示；
+- [x] 2.3 条件显隐：置顶仅主列表；查看资料仅私聊/群/频道均显示；
       退出仅 supergroup/channel；标为已读仅 unread_count>0 或 isMarkedAsUnread
-- [ ] 2.4 危险项确认：删除会话/退出群二次确认（showActionMenu 或 AlertDialog）
-- [ ] 2.5 菜单视觉沿用消息菜单：LIST_BG 底、radius 12、图标 18、删除红
+- [x] 2.4 危险项确认：删除会话/退出群二次确认（showActionMenu 或 AlertDialog）
+- [x] 2.5 菜单视觉沿用消息菜单：LIST_BG 底、radius 12、图标 18、删除红
 
 ## 3. 落地位置
 
-- [ ] 3.1 菜单 builder 放 `ChatListDataSource` 所在行组件（`Index.ets`/`ChatPage.ets` 双入口共用）→
+- [x] 3.1 菜单 builder 放 `ChatListDataSource` 所在行组件（`Index.ets`/`ChatPage.ets` 双入口共用）→
       抽到新组件 `components/ChatRowMenu.ets`，两处引用（避免三断点重复）
-- [ ] 3.2 动作回调由宿主注入（Index/ChatPage 各自持有选中会话，回调里调 ChatListStore）
+- [x] 3.2 动作回调由宿主注入（Index/ChatPage 各自持有选中会话，回调里调 ChatListStore）
 
 ## 4. 验收（逐条打勾，全部真机）
+
+> 状态：代码完成 + `devecocli build` 通过；**真机验收被阻塞——设备锁屏且需密码**
+> （`devecocli run` 报 10106102 screen is locked / developer mode 禁止自动解锁）。
+> 解锁后从 4.1 继续。
 
 - [ ] 4.1 长按桌面行弹菜单，条目/顺序/图标正确（截图）
 - [ ] 4.2 鼠标右键同样弹出（截图）
