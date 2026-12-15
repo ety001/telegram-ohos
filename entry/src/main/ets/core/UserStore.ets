@@ -127,6 +127,12 @@ export class UserStore {
   }
 
   isOnline(userId: number): boolean {
+    // 官方 OnlineTextActive：!isServiceUser && !isBot && lastseen.isOnline
+    // 服务号 = 官方 id % 1000 == 0（777000 Telegram 服务通知、333000 等）；
+    // bot 恒在线（TDLib 返回 userStatusOnline），二者都不画在线绿点。
+    if (this.isBot(userId) || userId % 1000 === 0) {
+      return false;
+    }
     const user: Record<string, Object> | undefined = this.users.get(userId);
     let status: Record<string, Object> | null | undefined = undefined;
     if (user !== undefined) {
@@ -144,6 +150,20 @@ export class UserStore {
     }
     const expires: number = this.readNumber(status, TdField.EXPIRES);
     return expires === 0 || expires > Math.floor(Date.now() / 1000);
+  }
+
+  /** 是否 bot（TDLib user.type = userTypeBot） */
+  isBot(userId: number): boolean {
+    const user: Record<string, Object> | undefined = this.users.get(userId);
+    if (user === undefined) {
+      return false;
+    }
+    const typeObj: Record<string, Object> | null = this.asRecord(user['type']);
+    if (typeObj === null) {
+      return false;
+    }
+    const typeTag: Object | undefined = typeObj[TdField.TYPE];
+    return typeof typeTag === 'string' && typeTag === TdType.USER_TYPE_BOT;
   }
 
   /**
