@@ -409,6 +409,109 @@ export class ChatListStore {
     this.sendChatAction(request, 'setMuted', chatId);
   }
 
+  /** 是否「标为未读」中（chat.is_marked_as_unread） */
+  isMarkedAsUnread(chatId: number): boolean {
+    const chat: Record<string, Object> | undefined = this.chatById.get(chatId);
+    if (chat === undefined) {
+      return false;
+    }
+    return chat[TdField.IS_MARKED_AS_UNREAD] === true;
+  }
+
+  /**
+   * 会话类型：'private' | 'group' | 'channel'（chat.type 判别；群/频道用于「退出」项与确认文案）
+   */
+  chatKind(chatId: number): string {
+    const chat: Record<string, Object> | undefined = this.chatById.get(chatId);
+    if (chat === undefined) {
+      return 'private';
+    }
+    const type: Record<string, Object> | null = this.readRecord(chat, TdField.TYPE);
+    if (type === null) {
+      return 'private';
+    }
+    const tagObj: Object | undefined = type[TdField.TYPE];
+    const tag: string = typeof tagObj === 'string' ? tagObj : '';
+    if (tag === TdType.CHAT_TYPE_SUPERGROUP) {
+      const isChannel: boolean = type['is_channel'] === true;
+      return isChannel ? 'channel' : 'group';
+    }
+    if (tag === TdType.CHAT_TYPE_BASIC_GROUP) {
+      return 'group';
+    }
+    return 'private';
+  }
+
+  /** 未读数（chat.unread_count） */
+  unreadCount(chatId: number): number {
+    const chat: Record<string, Object> | undefined = this.chatById.get(chatId);
+    if (chat === undefined) {
+      return 0;
+    }
+    const countObj: Object | undefined = chat[TdField.UNREAD_COUNT];
+    return typeof countObj === 'number' ? countObj as number : 0;
+  }
+
+  /**
+   * 标为已读/未读（F04）。已读走 viewMessages(force_read=true) 带 last_message.id；
+   * 未读走 toggleChatIsMarkedAsUnread。结果由 updateChatReadInbox / updateChatIsMarkedAsUnread 驱动。
+   */
+  setMarkedAsUnread(chatId: number, unread: boolean): void {
+    if (chatId === 0) {
+      return;
+    }
+    if (unread) {
+      const request: Record<string, Object> = {
+        ['@type']: TdReq.TOGGLE_CHAT_IS_MARKED_AS_UNREAD,
+        'chat_id': chatId,
+        'is_marked_as_unread': true
+      };
+      this.sendChatAction(request, 'markUnread', chatId);
+      return;
+    }
+    const chat: Record<string, Object> | undefined = this.chatById.get(chatId);
+    const lastMessage: Record<string, Object> | null =
+      chat === undefined ? null : this.readRecord(chat, TdField.LAST_MESSAGE);
+    const lastMessageIdObj: Object | undefined = lastMessage === null ? undefined : lastMessage['id'];
+    const lastMessageId: number = typeof lastMessageIdObj === 'number' ? lastMessageIdObj as number : 0;
+    if (lastMessageId === 0) {
+      return;
+    }
+    const request: Record<string, Object> = {
+      ['@type']: TdReq.VIEW_MESSAGES,
+      'chat_id': chatId,
+      'message_ids': [lastMessageId],
+      'force_read': true
+    };
+    this.sendChatAction(request, 'markRead', chatId);
+  }
+
+  /** 清空历史（deleteChatHistory：保留会话，remove_from_chat_list=false / 只删自己 revoke=false） */
+  clearHistory(chatId: number): void {
+    if (chatId === 0) {
+      return;
+    }
+    const request: Record<string, Object> = {
+      ['@type']: TdReq.DELETE_CHAT_HISTORY,
+      'chat_id': chatId,
+      'remove_from_chat_list': false,
+      'revoke': false
+    };
+    this.sendChatAction(request, 'clearHistory', chatId);
+  }
+
+  /** 退出群/频道（leaveChat） */
+  leaveChat(chatId: number): void {
+    if (chatId === 0) {
+      return;
+    }
+    const request: Record<string, Object> = {
+      ['@type']: TdReq.LEAVE_CHAT,
+      'chat_id': chatId
+    };
+    this.sendChatAction(request, 'leaveChat', chatId);
+  }
+
   /**
    * 删除会话（deleteChat）。私聊/群聊均会删除该会话全部消息，群聊还对所有成员生效
    * （能否删由 chat.can_be_deleted_for_all_users 决定，被拒仅告警）；

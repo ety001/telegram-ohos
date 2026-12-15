@@ -29,6 +29,7 @@ import { StickerStore } from '../core/StickerStore';
 import { MessageContent } from '../core/MessageContent';
 import { TdUpdateRouter } from '../core/TdUpdateRouter';
 import { BreakpointTool, Breakpoint, BreakpointObserver } from '../core/BreakpointTool';
+import { ChatRowMenuHandlers, chatRowMenuBuilder } from '../components/ChatRowMenu';
 import { ChatUi, ChatRowModel, ChatMetrics } from './ChatUi';
 import { ChatListDataSource } from './ChatListDataSource';
 import { ChatPanel } from '../components/ChatPanel';
@@ -781,33 +782,71 @@ struct Index {
       }
     })
     // 会话操作菜单（M5）：长按（触屏/触控板）与右键（PC 鼠标）双入口，同一份菜单
-    .bindContextMenu(this.chatRowMenu(item), ResponseType.LongPress)
-    .bindContextMenu(this.chatRowMenu(item), ResponseType.RightClick)
+    .bindContextMenu(chatRowMenuBuilder(item, this.rowMenuHandlers()), ResponseType.LongPress)
+    .bindContextMenu(chatRowMenuBuilder(item, this.rowMenuHandlers()), ResponseType.RightClick)
   }
 
-  /** 会话操作菜单：置顶 / 静音 / 删除（动作走 ChatListStore，结果由更新流驱动刷新） */
-  @Builder
-  chatRowMenu(item: ChatRowModel) {
-    Menu() {
-      MenuItem({ content: item.pinned ? '取消置顶' : '置顶' })
-        .contentFontColor(ChatUi.TEXT_PRIMARY)
-        .onClick((): void => {
-          ChatListStore.getInstance().togglePinned(item.chatId);
-        })
-      MenuItem({ content: item.muted ? '取消静音' : '静音' })
-        .contentFontColor(ChatUi.TEXT_PRIMARY)
-        .onClick((): void => {
-          ChatListStore.getInstance().setMuted(item.chatId, !item.muted);
-        })
-      MenuItem({ content: '删除会话' })
-        .contentFontColor(ChatUi.BUBBLE_ERROR)
-        .onClick((): void => {
-          this.confirmDeleteChat(item);
-        })
-    }
-    // 应用为固定深色视觉，Menu 默认底色跟随系统会跳浅色——显式对齐列表底色
-    .backgroundColor(ChatUi.LIST_BG)
-    .radius(12)
+  /** 会话菜单宿主回调（F04：确认框与资料页跳转需要页面上下文） */
+  private rowMenuHandlers(): ChatRowMenuHandlers {
+    const handlers: ChatRowMenuHandlers = new ChatRowMenuHandlers();
+    handlers.onDelete = (item: ChatRowModel): void => {
+      this.confirmDeleteChat(item);
+    };
+    handlers.onClearHistory = (item: ChatRowModel): void => {
+      this.confirmClearHistory(item);
+    };
+    handlers.onLeave = (item: ChatRowModel): void => {
+      this.confirmLeaveChat(item);
+    };
+    handlers.onOpenProfile = (item: ChatRowModel): void => {
+      router.pushUrl({ url: 'pages/ProfilePage', params: { 'chatId': item.chatId } as Record<string, Object> })
+        .catch((): void => {
+        });
+    };
+    return handlers;
+  }
+
+  /** 清空历史二次确认（保留会话本身） */
+  private confirmClearHistory(item: ChatRowModel): void {
+    this.getUIContext().showAlertDialog({
+      title: '清空历史',
+      message: `确定清空与「${item.title}」的全部聊天记录？会话将保留。`,
+      autoCancel: true,
+      primaryButton: {
+        value: '取消',
+        action: (): void => {
+        }
+      },
+      secondaryButton: {
+        value: '清空',
+        fontColor: ChatUi.BUBBLE_ERROR,
+        action: (): void => {
+          ChatListStore.getInstance().clearHistory(item.chatId);
+        }
+      }
+    });
+  }
+
+  /** 退出群/频道二次确认 */
+  private confirmLeaveChat(item: ChatRowModel): void {
+    const what: string = item.chatKind === 'channel' ? '频道' : '群组';
+    this.getUIContext().showAlertDialog({
+      title: `退出${what}`,
+      message: `确定退出「${item.title}」？退出后将不再接收该${what}的消息。`,
+      autoCancel: true,
+      primaryButton: {
+        value: '取消',
+        action: (): void => {
+        }
+      },
+      secondaryButton: {
+        value: '退出',
+        fontColor: ChatUi.BUBBLE_ERROR,
+        action: (): void => {
+          ChatListStore.getInstance().leaveChat(item.chatId);
+        }
+      }
+    });
   }
 
   /** 删除会话二次确认（AlertDialog）：deleteChat 不可逆且群聊对所有成员生效 */

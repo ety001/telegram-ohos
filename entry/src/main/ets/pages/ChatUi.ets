@@ -29,6 +29,13 @@ export class ChatRowModel {
   avatarMini: string = '';
   /** 私聊在线（绿点） */
   online: boolean = false;
+  // ---------------- 会话菜单（F04） ----------------
+  /** 标为未读中（chat.is_marked_as_unread） */
+  markedAsUnread: boolean = false;
+  /** 未读数（菜单「标为已读」显隐） */
+  unreadCount: number = 0;
+  /** 会话类型：private / group / channel（「退出群/频道」显隐与确认文案） */
+  chatKind: string = 'private';
 }
 
 export class ChatUi {
@@ -149,6 +156,9 @@ export class ChatUi {
     }
     row.pinned = ChatListStore.getInstance().isPinned(row.chatId);
     row.muted = ChatListStore.getInstance().isMuted(row.chatId);
+    row.markedAsUnread = ChatListStore.getInstance().isMarkedAsUnread(row.chatId);
+    row.unreadCount = ChatListStore.getInstance().unreadCount(row.chatId);
+    row.chatKind = ChatListStore.getInstance().chatKind(row.chatId);
     // 草稿（M6-1）：本地草稿优先（红前缀），其次云端草稿（灰前缀）；均无走 last_message 预览
     row.draftLocal = DraftStore.getInstance().draftOf(row.chatId);
     if (row.draftLocal.length === 0) {

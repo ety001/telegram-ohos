@@ -33,6 +33,10 @@ export class TdReq {
   static readonly SEND_DOCUMENT: string = 'sendDocument';
   // 1.8.63 schema：getChatHistory(chat_id, from_message_id, offset, limit, only_local) 返回 messages
   static readonly GET_CHAT_HISTORY: string = 'getChatHistory';
+  // 会话菜单（F04）：未读标记 / 清空历史 / 退出群
+  static readonly TOGGLE_CHAT_IS_MARKED_AS_UNREAD: string = 'toggleChatIsMarkedAsUnread';
+  static readonly DELETE_CHAT_HISTORY: string = 'deleteChatHistory';
+  static readonly LEAVE_CHAT: string = 'leaveChat';
   static readonly VIEW_MESSAGES: string = 'viewMessages';
   static readonly OPEN_CHAT: string = 'openChat';
   static readonly CLOSE_CHAT: string = 'closeChat';
@@ -232,6 +236,9 @@ export class TdType {
   static readonly MESSAGE_ORIGIN_CHAT: string = 'messageOriginChat';
   // 会话类型与用户状态（M6-4；chat.type / updateUserStatus.status 判别）
   static readonly CHAT_TYPE_PRIVATE: string = 'chatTypePrivate';
+  static readonly CHAT_TYPE_BASIC_GROUP: string = 'chatTypeBasicGroup';
+  static readonly CHAT_TYPE_SUPERGROUP: string = 'chatTypeSupergroup';
+  static readonly CHAT_TYPE_SECRET: string = 'chatTypeSecret';
   static readonly USER_STATUS_ONLINE: string = 'userStatusOnline';
   // 1.8.63 schema：user.type = userTypeRegular/userTypeDeleted/userTypeBot/userTypeUnknown
   static readonly USER_TYPE_BOT: string = 'userTypeBot';
@@ -317,6 +324,7 @@ export class TdField {
   static readonly ORDER: string = 'order';
   static readonly IS_PINNED: string = 'is_pinned';
   static readonly UNREAD_COUNT: string = 'unread_count';
+  static readonly IS_MARKED_AS_UNREAD: string = 'is_marked_as_unread';
   static readonly CHAT_IDS: string = 'chat_ids';
   static readonly LAST_MESSAGE: string = 'last_message';
   static readonly DATE: string = 'date';
