@@ -1146,6 +1146,81 @@ export class MessageStore {
     TdClient.getInstance().send(request2);
   }
 
+  /**
+   * 发送投票（F05）：sendMessage + inputMessagePoll（1.8.63 无独立 sendPoll）。
+   * 入参：问题、选项文本（2..10 项）、是否匿名、是否多选。
+   * 与文本发送一致：乐观占位 → @extra 等待返回的 message → 替换占位；失败/超时标红。
+   */
+  sendPoll(chatId: number, question: string, options: Array<string>,
+    anonymous: boolean, multiple: boolean): Promise<void> {
+    if (chatId === 0 || question.length === 0 || options.length < 2) {
+      return Promise.reject(new Error('投票参数不完整'));
+    }
+    this.actionSeq += 1;
+    const extra: string = `sendPoll_${this.actionSeq}`;
+    const pollOptions: Array<Record<string, Object>> = [];
+    for (const text of options) {
+      const formatted: Record<string, Object> = { ['@type']: TdInputMessage.FORMATTED_TEXT, 'text': text };
+      const option: Record<string, Object> = {
+        ['@type']: TdMessageContent.INPUT_POLL_OPTION,
+        'text': formatted
+      };
+      pollOptions.push(option);
+    }
+    // 1.8.63：多选标记在 inputMessagePoll 自身（poll/inputMessagePoll 均有 allows_multiple_answers）；
+    // type 只给 inputPollTypeRegular（inputPollType* 与读取侧 pollType* 是不同类名）
+    const typeObj: Record<string, Object> = {
+      ['@type']: TdType.INPUT_POLL_TYPE_REGULAR
+    };
+    const questionFormatted: Record<string, Object> = { ['@type']: TdInputMessage.FORMATTED_TEXT, 'text': question };
+    const content: Record<string, Object> = {
+      ['@type']: TdMessageContent.INPUT_POLL,
+      'question': questionFormatted,
+      'options': pollOptions,
+      'is_anonymous': anonymous,
+      'allows_multiple_answers': multiple,
+      'type': typeObj
+    };
+    const request: Record<string, Object> = {
+      ['@type']: TdReq.SEND_MESSAGE,
+      'chat_id': chatId,
+      'input_message_content': content
+    };
+    request[TdField.EXTRA] = extra;
+    hilog.info(LOG_DOMAIN, TAG, 'sendPoll: chat=%{public}d options=%{public}d anon=%{public}s multi=%{public}s',
+      chatId, options.length, anonymous ? 'y' : 'n', multiple ? 'y' : 'n');
+    return new Promise<void>((resolve: () => void, reject: (reason: Error) => void): void => {
+      TdUpdateRouter.getInstance().waitForExtra(extra, SEND_TIMEOUT_MS)
+        .then((update: Record<string, Object>): void => {
+          const typeObj2: Object | undefined = update[TdField.TYPE];
+          const type: string = typeof typeObj2 === 'string' ? typeObj2 as string : '';
+          if (type === ErrorType.INVALID) {
+            const msgObj: Object | undefined = update[TdField.MESSAGE];
+            const msgText: string = typeof msgObj === 'string' ? msgObj : '创建投票失败';
+            hilog.warn(LOG_DOMAIN, TAG, 'sendPoll rejected: %{public}s', msgText);
+            reject(new Error(msgText));
+            return;
+          }
+          const message: Record<string, Object> | null = this.asRecord(update);
+          const cache: ChatMessageCache = this.ensureCache(chatId);
+          if (message !== null) {
+            this.insertMessage(cache, message);
+            this.notifyChanged(chatId);
+          }
+          resolve();
+        })
+        .catch((): void => {
+          reject(new Error('发送超时'));
+        });
+      try {
+        TdClient.getInstance().send(request);
+      } catch (err) {
+        TdUpdateRouter.getInstance().rejectExtra(extra, 'sendPoll send failed');
+        reject(new Error('发送失败'));
+      }
+    });
+  }
+
   // ---------------- 消息操作（M6-2） ----------------
 
   /**
@@ -1413,6 +1488,28 @@ export class MessageStore {
   }
 
   /** @extra 请求 → 原始结果对象（正常 resolve 响应本身；error reject(message)；超时 reject('操作超时')） */
+  /**
+   * 投票提交（F05）：setPollAnswer(poll_id, option_ids)；option_ids 空数组 = 收回投票。
+   * 结果不入本地缓存——TDLib 推 updateMessageContent，气泡按 pollKey 重建。
+   */
+  votePoll(chatId: number, messageId: number, pollId: string, optionIds: Array<number>): Promise<void> {
+    if (messageId === 0) {
+      return Promise.resolve();
+    }
+    return this.requestRecord(TdReq.SET_POLL_ANSWER, (extra: string): Record<string, Object> => {
+      const request: Record<string, Object> = {
+        ['@type']: TdReq.SET_POLL_ANSWER,
+        'chat_id': chatId,
+        'message_id': messageId,
+        'poll_id': pollId,
+        'option_ids': optionIds,
+        '@extra': extra
+      };
+      return request;
+    }, `votePoll chat=${chatId} msg=${messageId} poll=${pollId} n=${optionIds.length}`).then((): void => {
+    });
+  }
+
   private requestRecord(reqType: string, build: (extra: string) => Record<string, Object>,
     logLabel: string): Promise<Record<string, Object>> {
     if (!this.started) {
