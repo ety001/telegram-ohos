@@ -591,7 +591,8 @@ struct Index {
             ListItem() {
               this.chatRow(item)
             }
-          }, (item: ChatRowModel) => `${item.chatId}`)
+            // key 含内容签名：内容变化的行重建（否则仅按 chatId 移动节点，标记/菜单不刷新）
+          }, (item: ChatRowModel) => `${item.chatId}_${item.sig}`)
         }
         .width('100%')
         .layoutWeight(1)
@@ -748,6 +749,14 @@ struct Index {
               .textAlign(TextAlign.Center)
               .padding({ left: ChatMetrics.BADGE_PAD_H, right: ChatMetrics.BADGE_PAD_H })
               // 静音会话未读角标置灰（官方 dialogsUnreadBgMuted #3e546a）
+              .backgroundColor(item.muted ? ChatUi.BADGE_MUTED_BG : ChatUi.BADGE_BG)
+              .margin({ left: 8 })
+          } else if (item.markedAsUnread) {
+            // 标为未读且无未读计数：官方画 8px 圆点而非数字角标（dialogs_layout PaintBadges）
+            Row()
+              .width(ChatMetrics.BADGE_DOT)
+              .height(ChatMetrics.BADGE_DOT)
+              .borderRadius(ChatMetrics.BADGE_DOT / 2)
               .backgroundColor(item.muted ? ChatUi.BADGE_MUTED_BG : ChatUi.BADGE_BG)
               .margin({ left: 8 })
           }

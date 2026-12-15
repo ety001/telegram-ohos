@@ -83,6 +83,16 @@ export class ChatListStore {
     this.handleChatPosition(update);
   };
 
+  private readonly onMarkedAsUnread: TdRouteHandler = (update: Record<string, Object>): void => {
+    const chatId: number = this.readChatId(update);
+    const chat: Record<string, Object> | undefined = this.chatById.get(chatId);
+    if (chatId === 0 || chat === undefined) {
+      return;
+    }
+    chat[TdField.IS_MARKED_AS_UNREAD] = update[TdField.IS_MARKED_AS_UNREAD] === true;
+    this.notifyChanged();
+  };
+
   private readonly onChatLastMessage: TdRouteHandler = (update: Record<string, Object>): void => {
     this.handleChatLastMessage(update);
   };
@@ -268,6 +278,7 @@ export class ChatListStore {
     router.register(TdUpdate.CHAT_RESULT, this.onChatResult);
     router.register(TdUpdate.CHATS, this.onChatsResult);
     router.register(TdUpdate.CHAT_POSITION, this.onChatPosition);
+    router.register(TdUpdate.CHAT_IS_MARKED_AS_UNREAD, this.onMarkedAsUnread);
     router.register(TdUpdate.CHAT_LAST_MESSAGE, this.onChatLastMessage);
     router.register(TdUpdate.CHAT_READ_INBOX, this.onChatReadInbox);
     router.register(TdUpdate.CHAT_TITLE, this.onChatTitle);
@@ -426,7 +437,8 @@ export class ChatListStore {
     if (chat === undefined) {
       return 'private';
     }
-    const type: Record<string, Object> | null = this.readRecord(chat, TdField.TYPE);
+    // 注意：TdField.TYPE 是 '@type' 判别串；chat 的子对象字段名是 'type'（同 line 131 用法）
+    const type: Record<string, Object> | null = this.asRecord(chat['type']);
     if (type === null) {
       return 'private';
     }
@@ -857,7 +869,9 @@ export class ChatListStore {
       return; // order==0：不在主列表（移出/归档）
     }
     for (let i: number = 0; i < this.orderedIds.length; i++) {
-      if (this.compareChat(this.orderedIds[i], chatId) > 0) {
+      // compareChat(a, b) = order(b) - order(a)（正值表示 b 应排在 a 前）。
+      // 降序列表：已有项 order >= 新项（compare <= 0）→ 继续后移；否则插到该位置。
+      if (this.compareChat(this.orderedIds[i], chatId) <= 0) {
         continue;
       }
       this.orderedIds.splice(i, 0, chatId);
