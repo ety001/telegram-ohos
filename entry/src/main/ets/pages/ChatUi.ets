@@ -36,6 +36,12 @@ export class ChatRowModel {
   unreadCount: number = 0;
   /** 会话类型：private / group / channel（「退出群/频道」显隐与确认文案） */
   chatKind: string = 'private';
+  /**
+   * 展示内容签名（F04 修复）：LazyForEach 的 key = chatId+sig。
+   * 仅用 chatId 作 key 时，数据变化只触发节点「移动」而不重建内容，
+   * 导致置顶标记/静音标记/菜单文案在切换后不刷新。签名变化 → key 变化 → 该行重建。
+   */
+  sig: string = '';
 }
 
 export class ChatUi {
@@ -132,6 +138,15 @@ export class ChatUi {
   }
 
   /** TDLib chat 对象 → 会话行视图模型（原对象不变更，纯投影） */
+  /** 行内容签名：仅纳入会渲染/影响菜单的字段，用于 LazyForEach key */
+  private static rowSignature(row: ChatRowModel): string {
+    const flags: string =
+      `${row.pinned ? 1 : 0}${row.muted ? 1 : 0}${row.online ? 1 : 0}${row.markedAsUnread ? 1 : 0}`;
+    return `${row.title}|${row.preview}|${row.timeText}|${row.unreadText}|${flags}` +
+      `|${row.unreadCount}|${row.chatKind}|${row.draftLocal.length}|${row.draftCloud.length}` +
+      `|${row.avatarFileId}|${row.avatarMini.length}`;
+  }
+
   static buildRow(chat: Record<string, Object>): ChatRowModel {
     const row: ChatRowModel = new ChatRowModel();
     const idObj: Object | undefined = chat[TdField.ID];
@@ -168,6 +183,7 @@ export class ChatUi {
     row.avatarFileId = ChatListStore.getInstance().getAvatarFileId(row.chatId);
     row.avatarMini = ChatListStore.getInstance().getAvatarMini(row.chatId);
     row.online = ChatListStore.getInstance().isOnline(row.chatId);
+    row.sig = ChatUi.rowSignature(row);
     return row;
   }
 
@@ -248,6 +264,8 @@ export class ChatMetrics {
   static readonly BADGE_MIN_WIDTH: number = 19;
   static readonly BADGE_RADIUS: number = 9.5;
   static readonly BADGE_PAD_H: number = 5;
+  /** 标为未读圆点：dialogs.style unreadMarkDiameter 8px（BadgesForUnread: marks==1 且无计数 → 只画点） */
+  static readonly BADGE_DOT: number = 8;
   static readonly BADGE_FONT: number = 12;
   // ---------------- 列表列 ----------------
   /** 列表列宽比例（dialogsWithChatWidthRatio 默认值，实测三点拟合 0.3125） */
