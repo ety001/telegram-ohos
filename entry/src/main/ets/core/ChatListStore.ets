@@ -395,6 +395,31 @@ export class ChatListStore {
    * use_default_mute_for 必须显式置 false，否则 TDLib 用默认值覆盖 mute_for。
    * 结果由 updateChatNotificationSettings 驱动（已有 handler 整体替换）。
    */
+  /** 静音指定时长（F03）：seconds=0 取消静音，2147483647=永久 */
+  setMuteFor(chatId: number, seconds: number): void {
+    const chat: Record<string, Object> | undefined = this.chatById.get(chatId);
+    if (chatId === 0 || chat === undefined) {
+      return;
+    }
+    const existing: Record<string, Object> | null = this.readRecord(chat, TdField.NOTIFICATION_SETTINGS);
+    const settings: Record<string, Object> = {};
+    if (existing !== null) {
+      const keys: Array<string> = Object.keys(existing);
+      for (const key of keys) {
+        settings[key] = existing[key];
+      }
+    }
+    hilog.info(LOG_DOMAIN, TAG, 'setMuteFor: chat=%{public}d sec=%{public}d', chatId, seconds);
+    settings[TdField.USE_DEFAULT_MUTE_FOR] = false;
+    settings[TdField.MUTE_FOR] = seconds;
+    const request: Record<string, Object> = {
+      ['@type']: TdReq.SET_CHAT_NOTIFICATION_SETTINGS,
+      'chat_id': chatId,
+      'notification_settings': settings
+    };
+    this.sendChatAction(request, 'setMuteFor', chatId);
+  }
+
   setMuted(chatId: number, muted: boolean): void {
     const chat: Record<string, Object> | undefined = this.chatById.get(chatId);
     if (chatId === 0 || chat === undefined) {
@@ -556,7 +581,10 @@ export class ChatListStore {
       .then((update: Record<string, Object>): void => {
         const typeObj: Object | undefined = update[TdField.TYPE];
         if (typeObj === ErrorType.INVALID) {
-          hilog.warn(LOG_DOMAIN, TAG, 'chat action rejected: action=%{public}s chat=%{public}d', action, chatId);
+          const msgObj: Object | undefined = update[TdField.MESSAGE];
+          const errMsg: string = typeof msgObj === 'string' ? msgObj as string : '';
+          hilog.warn(LOG_DOMAIN, TAG, 'chat action rejected: action=%{public}s chat=%{public}d err=%{public}s',
+            action, chatId, errMsg);
         }
       })
       .catch((reason: string): void => {

@@ -17,7 +17,11 @@ import { TdUpdateRouter } from '../core/TdUpdateRouter';
 import { TdReq, TdField, TdType } from '../core/TdConstants';
 import { ChatPanel } from '../components/ChatPanel';
 import { ChatUi } from './ChatUi';
-import { BackIcon, SymbolIcon } from '../components/Icons';
+import { BackIcon, MoreIcon, SymbolIcon } from '../components/Icons';
+import {
+  ChatTopMenuHandlers, MuteDurationDialog, buildChatTopMenuHandlers, chatTopMenuBuilder
+} from '../components/ChatTopMenu';
+import { ChatRowModel } from './ChatUi';
 
 @Entry
 @Component
@@ -34,6 +38,17 @@ struct ChatPage {
   @State pinnedId: number = 0;
   @State pinnedPreview: string = '';
   @State jumpRequest: number = 0;
+  /** 静音时长选择（F03：顶栏「⋯」→ 静音；官方是二级子菜单，ArkUI Menu 不能嵌套） */
+  private muteDialog: CustomDialogController = new CustomDialogController({
+    builder: MuteDurationDialog({
+      onPick: (seconds: number): void => {
+        ChatListStore.getInstance().setMuteFor(this.chatId, seconds);
+      }
+    }),
+    autoCancel: true,
+    alignment: DialogAlignment.Center,
+    customStyle: true
+  });
   private readonly userObserver: () => void = (): void => {
     this.refreshStatus();
   };
@@ -147,6 +162,19 @@ struct ChatPage {
     return found;
   }
 
+  /** 当前会话行模型（顶栏菜单与列表行同源：ChatListStore → ChatUi.buildRow） */
+  private currentChatRow(): ChatRowModel {
+    const chat: Record<string, Object> | undefined = ChatListStore.getInstance().getChat(this.chatId);
+    return chat === undefined ? new ChatRowModel() : ChatUi.buildRow(chat);
+  }
+
+  /** 顶栏菜单回调（Index / ChatPage 共用 buildChatTopMenuHandlers） */
+  private topMenuHandlers(): ChatTopMenuHandlers {
+    return buildChatTopMenuHandlers(this.getUIContext(), (): void => {
+      this.muteDialog.open();
+    });
+  }
+
   build() {
     Column() {
       // 顶部栏：返回 + 会话名 + 搜索入口（M6-5）
@@ -183,6 +211,16 @@ struct ChatPage {
           .onClick((): void => {
             this.showSearch = !this.showSearch;
           })
+        // F03：会话菜单（与 md/lg 内嵌面板同一份 builder/handlers）
+        Column() {
+          MoreIcon({ iconSize: 18, iconColor: ChatUi.TEXT_PRIMARY })
+        }
+        .width(32)
+        .height(32)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .bindMenu(chatTopMenuBuilder(this.currentChatRow(), this.topMenuHandlers()),
+          { placement: Placement.BottomRight })
       }
       .width('100%')
       .height(54)

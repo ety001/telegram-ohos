@@ -147,6 +147,7 @@ export class TdUpdate {
   static readonly MESSAGE_INTERACTION_INFO: string = 'updateMessageInteractionInfo';
   static readonly CHAT_READ_OUTBOX: string = 'updateChatReadOutbox';
   // getChatHistory 的结果对象（@type=messages，含完整 message 数组；与 update 走同一分发入口）
+  static readonly MESSAGE: string = 'message';
   static readonly MESSAGES: string = 'messages';
   // 云端草稿变更（M6-1；1.8.63 schema：{ chat_id, draft_message:draftMessage, positions }——
   // 客户端无写草稿 API（saveDraft 已移除），仅其他端同步来的草稿经此更新；本地草稿走 DraftStore）
