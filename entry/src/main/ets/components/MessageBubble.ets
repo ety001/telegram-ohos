@@ -24,6 +24,8 @@ import { fileIo } from '@kit.CoreFileKit';
 import { SymbolGlyphModifier } from '@kit.ArkUI';
 import { util } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { PollView } from './PollView';
+import { PollModel } from '../core/PollModel';
 import { ChatUi } from '../pages/ChatUi';
 import { MediaKind } from '../core/MessageContent';
 import { RichSegment } from '../core/RichText';
@@ -105,6 +107,8 @@ export class MessageBubbleModel {
   caption: string = '';
   /** voice/animation/sticker/audio/未知类型占位文案 */
   placeholder: string = '';
+  /** 投票模型（F05；null = 非投票消息） */
+  poll: PollModel | null = null;
 
   // ---------------- 语音/音频（M6-6） ----------------
   /** 所属会话（openMessageContent 上报用；buildBubble 填充） */
@@ -186,6 +190,19 @@ export class MessageBubbleModel {
   selectionMode: boolean = false;
   selected: boolean = false;
 
+  /** 投票指纹（问题/票数/已选/结束态任一变化即重建） */
+  pollKey(): string {
+    if (this.poll === null) {
+      return 'none';
+    }
+    const poll: PollModel = this.poll;
+    let voted: string = '';
+    for (let i = 0; i < poll.options.length; i++) {
+      voted += poll.options[i].chosen ? '1' : '0';
+    }
+    return `${poll.pollId}_${poll.totalVoters}_${poll.isClosed}_${voted}_${poll.options.length}`;
+  }
+
   /** ForEach 键后缀：状态/已读/内容指纹任一变化即换键，强制重建气泡（编辑与发送状态机可见刷新） */
   keySuffix(): string {
     // 文本全量入键（M3 复审 MEDIUM 修复：同长度编辑如改错别字时 length 不变会漏刷新）；
@@ -197,7 +214,7 @@ export class MessageBubbleModel {
       `_${this.edited}_${this.forwardFrom}_${this.voiceUnheard}_${this.stickerFileId}_${this.animFileId}` +
       `_${this.groupedWithPrev}_${this.groupedWithNext}_${this.senderName}_${this.senderColor}` +
       `_${this.reactionEmojis.length}_${this.myChosenEmoji}_${this.reactionCounts.join('/')}` +
-      `_${this.selectionMode}_${this.selected}`;
+      `_${this.selectionMode}_${this.selected}_${this.pollKey()}`;
   }
 }
 
@@ -266,6 +283,10 @@ export struct MessageBubble {
   };
   /** 多选切换回调（M7-D3） */
   onToggleSelect: (messageId: number) => void = (messageId: number): void => {
+  };
+  /** 投票提交回调（F05：宿主走 setPollAnswer；optionIds 空数组 = 收回） */
+  onPollVote: (messageId: number, poll: PollModel, optionIds: Array<number>) => void =
+    (messageId: number, poll: PollModel, optionIds: Array<number>): void => {
   };
   /** reaction 增加/移除回调（M7-D1：宿主走 MessageStore.setReaction/removeReaction） */
   onReactionAdd: (messageId: number, emoji: string) => void =
@@ -468,7 +489,10 @@ export struct MessageBubble {
         if (this.model.replyToMessageId !== 0) {
           this.replyQuoteBar()
         }
-        if (this.model.mediaKind === MediaKind.PHOTO || this.model.mediaKind === MediaKind.VIDEO) {
+        // 投票（F05）：独立气泡内容，媒体分支不参与
+        if (this.model.poll !== null) {
+          this.pollBubble()
+        } else if (this.model.mediaKind === MediaKind.PHOTO || this.model.mediaKind === MediaKind.VIDEO) {
           this.mediaBubble()
           if (this.model.reactionEmojis.length > 0) {
             this.mediaReactionsRow()
@@ -1855,6 +1879,42 @@ export struct MessageBubble {
       }
       this.handleDocumentClick();
     })
+  }
+
+  // ---------------- 投票气泡（F05） ----------------
+
+  @Builder
+  pollBubble() {
+    Column() {
+      if (this.model.poll !== null) {
+        PollView({
+          poll: this.model.poll as PollModel,
+          isOutgoing: this.model.isOutgoing,
+          onVote: (optionIds: Array<number>): void => {
+            this.onPollVote(this.model.messageId, this.model.poll as PollModel, optionIds);
+          }
+        })
+      }
+      // 时间/状态行（与文本气泡一致：组尾显示）
+      if (!this.model.groupedWithNext || this.model.sendState === BubbleSendState.FAILED) {
+        Row({ space: 4 }) {
+          Text(this.model.timeText)
+            .fontSize(12)
+            .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+        }
+        .width('100%')
+        .justifyContent(FlexAlign.End)
+        .padding({ top: 2 })
+      }
+    }
+    // 投票气泡定宽 330vp（官方 msgMaxWidth 430 上限内；ArkTS 无文本实测宽度，
+    // 若用百分比会塌成 0 或溢出窗口，故取接近官方观感的固定宽）
+    .width(330)
+    .padding({ left: 11, right: 11, top: 8, bottom: 8 })
+    .borderRadius(this.groupedRadius())
+    .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
+    .border(this.bubbleBorder())
+    .alignItems(HorizontalAlign.Start)
   }
 
   // ---------------- 文本 / 占位气泡（原路径） ----------------

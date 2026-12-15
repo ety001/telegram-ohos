@@ -50,6 +50,7 @@ export class TdReq {
   static readonly TOGGLE_CHAT_IS_PINNED: string = 'toggleChatIsPinned';
   // 1.8.63 schema：setChatNotificationSettings(chat_id:int53, notification_settings:chatNotificationSettings)
   static readonly SET_CHAT_NOTIFICATION_SETTINGS: string = 'setChatNotificationSettings';
+  static readonly SET_POLL_ANSWER: string = 'setPollAnswer'; // F05：poll_id + option_ids（空数组=收回）
   // 1.8.63 schema：deleteChat(chat_id:int53)——群聊将同时删除所有成员的会话（can_be_deleted_for_all_users 判定）
   static readonly DELETE_CHAT: string = 'deleteChat';
   // 消息操作（M6-2）
@@ -198,6 +199,9 @@ export class TdMessageContent {
   static readonly CONTACT: string = 'messageContact';
   static readonly POLL: string = 'messagePoll';
   static readonly CALL: string = 'messageCall';
+  // F05：发送投票（sendMessage 的 input_message_content 子类型）
+  static readonly INPUT_POLL: string = 'inputMessagePoll';
+  static readonly INPUT_POLL_OPTION: string = 'inputPollOption';
 }
 
 /** MessageSendingState 子类型（message.sending_state['@type']；字段缺省/null = 已发送） */
@@ -262,6 +266,12 @@ export class TdType {
   static readonly RESULT_STICKER_SET: string = 'stickerSet';
   static readonly RESULT_STICKERS: string = 'stickers';
   // @mention 补全（M7-A3；chatMembersFilterMention 专用可提及成员查询）
+  // 投票（F05；1.8.63 poll.type 判别 + 发送侧 inputMessagePoll）
+  static readonly POLL_TYPE_REGULAR: string = 'pollTypeRegular';
+  static readonly POLL_TYPE_QUIZ: string = 'pollTypeQuiz';
+  // 发送侧 poll 类型（inputMessagePoll.type；与读取侧 pollType* 是不同类名）
+  static readonly INPUT_POLL_TYPE_REGULAR: string = 'inputPollTypeRegular';
+  static readonly INPUT_POLL_TYPE_QUIZ: string = 'inputPollTypeQuiz';
   static readonly CHAT_MEMBERS_FILTER_MENTION: string = 'chatMembersFilterMention';
   static readonly RESULT_CHAT_MEMBERS: string = 'chatMembers';
   // 共享媒体区（M7-B2；SearchMessagesFilter 子类型 + foundChatMessages 游标）
@@ -403,6 +413,25 @@ export class TdField {
   static readonly FORCE_READ: string = 'force_read';
   static readonly SOURCE: string = 'source';
   static readonly INPUT_MESSAGE_CONTENT: string = 'input_message_content';
+  // 投票字段（F05；1.8.63 poll / pollOption / inputMessagePoll / inputPollOption）
+  static readonly POLL_ID: string = 'poll_id';
+  /** poll.type（PollType 对象字段；注意不是 '@type'——那是对象类名） */
+  static readonly POLL_TYPE_FIELD: string = 'type';
+  static readonly QUESTION: string = 'question';
+  static readonly OPTIONS: string = 'options';
+  static readonly OPTION_IDS: string = 'option_ids';
+  static readonly VOTER_COUNT: string = 'voter_count';
+  static readonly TOTAL_VOTER_COUNT: string = 'total_voter_count';
+  static readonly IS_BEING_CHOSEN: string = 'is_being_chosen';
+  static readonly IS_CLOSED: string = 'is_closed';
+  static readonly IS_ANONYMOUS: string = 'is_anonymous';
+  static readonly ALLOWS_MULTIPLE_ANSWERS: string = 'allows_multiple_answers';
+  static readonly ALLOWS_REVOTING: string = 'allows_revoting';
+  static readonly CORRECT_OPTION_ID: string = 'correct_option_id';
+  static readonly EXPLANATION: string = 'explanation';
+  static readonly OPEN_PERIOD: string = 'open_period';
+  static readonly CLOSE_DATE: string = 'close_date';
+
   static readonly REVOKE: string = 'revoke';
   static readonly FROM_CACHE: string = 'from_cache';
   static readonly LAST_READ_OUTBOX_MESSAGE_ID: string = 'last_read_outbox_message_id';

@@ -17,6 +17,7 @@
  * 会话列表行（ChatUi）与本地通知正文（NotificationService）共用一份。
  */
 import { TdField, TdMessageContent, TdType } from './TdConstants';
+import { PollModel, PollOptionModel, finalizePoll } from './PollModel';
 import { ChatListStore } from './ChatListStore';
 
 /** photoSize 投影（保留原 file 对象引用：FileDownloadStore.trackFile 需要完整 local 状态做种子） */
@@ -398,6 +399,14 @@ export class MessageContent {
       // 多行文本压成单行预览
       return MessageContent.readString(formatted, TdField.TEXT).replace(/\s+/g, ' ').trim();
     }
+    if (type === TdMessageContent.POLL) {
+      // F05：投票预览显示问题文本（官方同为 question）；问题为空才回退占位
+      const poll: PollModel | null = MessageContent.pollOf(message);
+      if (poll !== null && poll.question.length > 0) {
+        return poll.question.replace(/\s+/g, ' ').trim();
+      }
+      return '[投票]';
+    }
     return MessageContent.contentPlaceholderOf(type);
   }
 
@@ -425,6 +434,7 @@ export class MessageContent {
         return '[联系人]';
       case TdMessageContent.POLL:
         return '[投票]';
+      // 注：有 question 时由 previewOf 直接返回问题文本（见 pollQuestionOf）
       case TdMessageContent.CALL:
         return '[通话]';
       default:
@@ -562,6 +572,96 @@ export class MessageContent {
   private static readString(source: Record<string, Object>, field: string): string {
     const value: Object | undefined = source[field];
     return typeof value === 'string' ? value : '';
+  }
+
+  // ---------------- 投票（F05） ----------------
+
+  /**
+   * messagePoll 内容 → PollModel；非投票内容返回 null。
+   * 字段口径：1.8.63 poll{id, question, options, total_voter_count, is_anonymous,
+   * type{pollTypeRegular|pollTypeQuiz, correct_option_id}, is_closed, allows_multiple_answers?}
+   * 注：1.8.63 schema 的多选标记在 poll.type.allows_multiple_answers（pollTypeRegular 内），
+   * 这里两处都读，取到即用。
+   */
+  static pollOf(message: Record<string, Object>): PollModel | null {
+    const content: Record<string, Object> | null = MessageContent.asRecord(message[TdField.CONTENT]);
+    if (content === null) {
+      return null;
+    }
+    const poll: Record<string, Object> | null = MessageContent.asRecord(content['poll']);
+    if (poll === null) {
+      return null;
+    }
+    const model: PollModel = new PollModel();
+    model.pollId = MessageContent.readIdText(poll, TdField.ID);
+    model.question = MessageContent.formattedTextOf(poll[TdField.QUESTION]);
+    model.totalVoters = MessageContent.readNumber(poll, TdField.TOTAL_VOTER_COUNT);
+    model.isClosed = MessageContent.readBool(poll, TdField.IS_CLOSED);
+    const anonymous: Object | undefined = poll[TdField.IS_ANONYMOUS];
+    model.isAnonymous = typeof anonymous === 'boolean' ? anonymous as boolean : true;
+    model.allowsMultiple = MessageContent.readBool(poll, TdField.ALLOWS_MULTIPLE_ANSWERS);
+    model.allowsRevoting = MessageContent.readBool(poll, TdField.ALLOWS_REVOTING);
+    model.explanation = MessageContent.formattedTextOf(poll[TdField.EXPLANATION]);
+
+    // 注意：poll 的类型对象在字段 'type' 下（poll[TdField.TYPE] 是 '@type' = 'poll'，不是它）
+    const type: Record<string, Object> | null = MessageContent.asRecord(poll[TdField.POLL_TYPE_FIELD]);
+    if (type !== null) {
+      model.isQuiz = MessageContent.readString(type, TdField.TYPE) === TdType.POLL_TYPE_QUIZ;
+      if (!model.allowsMultiple) {
+        model.allowsMultiple = MessageContent.readBool(type, TdField.ALLOWS_MULTIPLE_ANSWERS);
+      }
+      const rawCorrect: Object | undefined = type[TdField.CORRECT_OPTION_ID];
+      model.correctIndex = (typeof rawCorrect === 'number' && (rawCorrect as number) >= 0)
+        ? (rawCorrect as number) : -1;
+    }
+
+    const rawOptions: Object | undefined = poll[TdField.OPTIONS];
+    if (Array.isArray(rawOptions)) {
+      const options: Array<PollOptionModel> = [];
+      for (const rawOption of rawOptions as Array<Object>) {
+        const option: Record<string, Object> | null = MessageContent.asRecord(rawOption);
+        if (option === null) {
+          continue;
+        }
+        const item: PollOptionModel = new PollOptionModel();
+        item.text = MessageContent.formattedTextOf(option[TdField.TEXT]);
+        item.voterCount = MessageContent.readNumber(option, TdField.VOTER_COUNT);
+        item.chosen = MessageContent.readBool(option, TdField.IS_CHOSEN);
+        item.beingChosen = MessageContent.readBool(option, TdField.IS_BEING_CHOSEN);
+        options.push(item);
+      }
+      model.options = options;
+    }
+    return finalizePoll(model);
+  }
+
+  /** int64 标识字段原文（tdjson 对超大值输出字符串，小值为 number；统一转字符串保留精度） */
+  private static readIdText(source: Record<string, Object>, field: string): string {
+    const value: Object | undefined = source[field];
+    if (typeof value === 'string') {
+      return value as string;
+    }
+    if (typeof value === 'number') {
+      return `${value as number}`;
+    }
+    return '';
+  }
+
+  /** 文本字段两态：formattedText 对象（1.8.63 poll.question/option.text/explanation）或纯字符串 */
+  private static formattedTextOf(value: Object | undefined): string {
+    if (typeof value === 'string') {
+      return value as string;
+    }
+    const formatted: Record<string, Object> | null = MessageContent.asRecord(value);
+    if (formatted === null) {
+      return '';
+    }
+    return MessageContent.readString(formatted, TdField.TEXT);
+  }
+
+  private static readBool(source: Record<string, Object>, field: string): boolean {
+    const value: Object | undefined = source[field];
+    return typeof value === 'boolean' ? value as boolean : false;
   }
 
   private static asRecord(value: Object | undefined): Record<string, Object> | null {

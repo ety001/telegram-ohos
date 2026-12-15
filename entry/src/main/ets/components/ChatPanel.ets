@@ -25,6 +25,7 @@ import { TdField, TdMessageContent, TdSendingState, TdType, TdReq , TdUpdate} fr
 import { RichSegment, RichText } from '../core/RichText';
 import { ChatUi } from '../pages/ChatUi';
 import { MessageBubble, MessageBubbleModel, BubbleSendState } from './MessageBubble';
+import { PollModel } from '../core/PollModel';
 import { MessageContent, MediaKind, PhotoInfo, VideoInfo, DocumentInfo, VoiceInfo, AudioInfo, AnimationInfo, StickerInfo, ReplyRef } from '../core/MessageContent';
 import { FileDownloadStore, DownloadPriority } from '../core/FileDownloadStore';
 import { NotificationService } from '../core/NotificationService';
@@ -81,6 +82,7 @@ class SearchHit {
 /** 底部弹层模式（单 bindSheet 共用） */
 const REPORT_SHEET_MODE: string = 'report';
 const TRANSLATE_SHEET_MODE: string = 'translate';
+const POLL_SHEET_MODE: string = 'createPoll'; // F05：创建投票表单（与举报/译文共用 bindSheet）
 
 /** 举报原因项（reportOption：id 为 bytes，JSON 下即 base64 串） */
 class ReportOptionItem {
@@ -154,6 +156,12 @@ export struct ChatPanel {
   /** 会话不可举报（TDLib "Chat can't be reported" 后置位，隐藏菜单项） */
   @State reportBlocked: boolean = false;
   private reportPendingOptionId: string = '';
+  // 创建投票（F05）：问题 + 选项 + 匿名/多选开关；提交走 sendMessage(inputMessagePoll)
+  @State pollQuestion: string = '';
+  @State pollOptionInputs: Array<string> = ['', ''];
+  @State pollAnonymous: boolean = true;
+  @State pollMultiple: boolean = false;
+  @State pollSending: boolean = false;
   // 翻译（translateText）：结果底部弹层（原消息仍在屏上，面板只放译文）
   @State translateResult: string = '';
   @State translateSourceLabel: string = '';
@@ -399,6 +407,9 @@ export struct ChatPanel {
                   },
                   onTranslateAction: (messageId: number): void => {
                     this.translateMessage(messageId);
+                  },
+                  onPollVote: (messageId: number, poll: PollModel, optionIds: Array<number>): void => {
+                    this.votePoll(messageId, poll, optionIds);
                   }
                 })
               }
@@ -607,6 +618,8 @@ export struct ChatPanel {
       this.reportSheet()
     } else if (this.sheetMode === TRANSLATE_SHEET_MODE) {
       this.translateSheet()
+    } else if (this.sheetMode === POLL_SHEET_MODE) {
+      this.createPollSheet()
     }
   }
 
@@ -1257,6 +1270,147 @@ export struct ChatPanel {
     .backgroundColor(ChatUi.INPUT_BG)
   }
 
+  // ---------------- 创建投票（F05） ----------------
+
+  private openCreatePoll(): void {
+    this.pollQuestion = '';
+    this.pollOptionInputs = ['', ''];
+    this.pollAnonymous = true;
+    this.pollMultiple = false;
+    this.pollSending = false;
+    this.sheetMode = POLL_SHEET_MODE;
+    this.sheetVisible = true;
+  }
+
+  private pollOptionsValid(): boolean {
+    let filled: number = 0;
+    for (const option of this.pollOptionInputs) {
+      if (option.trim().length > 0) {
+        filled++;
+      }
+    }
+    return this.pollQuestion.trim().length > 0 && filled >= 2;
+  }
+
+  private submitPoll(): void {
+    if (this.pollSending || !this.pollOptionsValid() || this.chatId === 0) {
+      return;
+    }
+    const options: Array<string> = [];
+    for (const option of this.pollOptionInputs) {
+      const text: string = option.trim();
+      if (text.length > 0) {
+        options.push(text);
+      }
+    }
+    this.pollSending = true;
+    const promise: Promise<void> = MessageStore.getInstance().sendPoll(
+      this.chatId, this.pollQuestion.trim(), options, this.pollAnonymous, this.pollMultiple);
+    promise.then((): void => {
+      this.pollSending = false;
+      this.sheetVisible = false;
+      this.sheetMode = '';
+    }).catch((err: Error): void => {
+      this.pollSending = false;
+      this.showToast(`创建投票失败：${err.message}`);
+    });
+  }
+
+  /** 创建投票表单（问题 + 选项增删 + 匿名/多选） */
+  @Builder
+  createPollSheet() {
+    Column({ space: 10 }) {
+      Text('创建投票')
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(ChatUi.TEXT_PRIMARY)
+        .margin({ top: 8 })
+      TextInput({ text: this.pollQuestion, placeholder: '提问' })
+        .height(44)
+        .backgroundColor(ChatUi.SEARCH_BG)
+        .fontColor(ChatUi.TEXT_PRIMARY)
+        .fontSize(15)
+        .placeholderColor(ChatUi.TEXT_SECONDARY)
+        .borderRadius(10)
+        .onChange((value: string): void => {
+          this.pollQuestion = value;
+        })
+      ForEach(this.pollOptionInputs, (option: string, index: number): void => {
+        Row({ space: 8 }) {
+          TextInput({ text: option, placeholder: `选项 ${index + 1}` })
+            .layoutWeight(1)
+            .height(40)
+            .backgroundColor(ChatUi.SEARCH_BG)
+            .fontColor(ChatUi.TEXT_PRIMARY)
+            .fontSize(15)
+            .placeholderColor(ChatUi.TEXT_SECONDARY)
+            .borderRadius(10)
+            .onChange((value: string): void => {
+              const next: Array<string> = this.pollOptionInputs.slice();
+              next[index] = value;
+              this.pollOptionInputs = next;
+            })
+          if (this.pollOptionInputs.length > 2) {
+            Text('✕')
+              .fontSize(15)
+              .fontColor(ChatUi.TEXT_SECONDARY)
+              .width(28)
+              .textAlign(TextAlign.Center)
+              .onClick((): void => {
+                const next: Array<string> = this.pollOptionInputs.slice();
+                next.splice(index, 1);
+                this.pollOptionInputs = next;
+              })
+          }
+        }
+        .width('100%')
+      }, (option: string, index: number) => `poll_option_${index}`)
+      if (this.pollOptionInputs.length < 10) {
+        Text('+ 添加选项')
+          .fontSize(14)
+          .fontColor(ChatUi.ACCENT)
+          .onClick((): void => {
+            const next: Array<string> = this.pollOptionInputs.slice();
+            next.push('');
+            this.pollOptionInputs = next;
+          })
+      }
+      Row({ space: 16 }) {
+        Row({ space: 6 }) {
+          Toggle({ type: ToggleType.Checkbox, isOn: this.pollAnonymous })
+            .onChange((isOn: boolean): void => {
+              this.pollAnonymous = isOn;
+            })
+          Text('匿名')
+            .fontSize(14)
+            .fontColor(ChatUi.TEXT_PRIMARY)
+        }
+        Row({ space: 6 }) {
+          Toggle({ type: ToggleType.Checkbox, isOn: this.pollMultiple })
+            .onChange((isOn: boolean): void => {
+              this.pollMultiple = isOn;
+            })
+          Text('多选')
+            .fontSize(14)
+            .fontColor(ChatUi.TEXT_PRIMARY)
+        }
+        Blank()
+        Text(this.pollSending ? '创建中…' : '创建')
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.pollOptionsValid() && !this.pollSending ? ChatUi.ACCENT : ChatUi.TEXT_SECONDARY)
+          .onClick((): void => {
+            this.submitPoll();
+          })
+      }
+      .width('100%')
+      .margin({ bottom: 10 })
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20 })
+    .alignItems(HorizontalAlign.Start)
+  }
+
   /** 附件菜单（M6-1）：图片 / 文件 */
   @Builder
   attachMenu() {
@@ -1270,6 +1424,11 @@ export struct ChatPanel {
         .contentFontColor(ChatUi.TEXT_PRIMARY)
         .onClick((): void => {
           this.selectDocument();
+        })
+      MenuItem({ content: '投票' })
+        .contentFontColor(ChatUi.TEXT_PRIMARY)
+        .onClick((): void => {
+          this.openCreatePoll();
         })
     }
     .backgroundColor(ChatUi.LIST_BG)
@@ -1719,6 +1878,25 @@ export struct ChatPanel {
     return title.length > 0 ? title : '成员';
   }
 
+  /**
+   * 投票提交（F05）：setPollAnswer(poll_id, option_ids)；option_ids 空 = 收回投票。
+   * 结果不在此乐观更新——TDLib 会推 updateMessageContent，气泡经 pollKey 重建。
+   */
+  private votePoll(messageId: number, poll: PollModel, optionIds: Array<number>): void {
+    hilog.info(0x0012, 'ChatPanel', 'votePoll tap: pollId=%{public}s msg=%{public}d ids=%{public}s',
+      poll.pollId, messageId, optionIds.join(','));
+    if (poll.pollId.length === 0) {
+      return;
+    }
+    const promise: Promise<void> = MessageStore.getInstance().votePoll(
+      this.chatId, messageId, poll.pollId, optionIds);
+    promise.then((): void => {
+
+    }).catch((err: Error): void => {
+      this.showToast(`投票失败：${err.message}`);
+    });
+  }
+
   private findBubbleModel(messageId: number): MessageBubbleModel | null {
     for (const entry of this.entries) {
       if (entry.bubble !== null && entry.bubble.messageId === messageId) {
@@ -2164,6 +2342,8 @@ export struct ChatPanel {
     const content: Record<string, Object> | null = ChatPanel.asRecord(message[TdField.CONTENT]);
     bubble.segments = ChatPanel.extractSegments(content, TdField.TEXT);
     this.attachMedia(bubble, message);
+    // F05：投票投影（mediaKind 恒 NONE；poll 非空时气泡走 pollBubble 分支）
+    bubble.poll = MessageContent.pollOf(message);
     this.attachReplyInfo(bubble, message);
     // M6-3：已编辑标记（edit_date）与转发来源标签（forward_info.origin）
     bubble.edited = ChatPanel.readNumber(message, TdField.EDIT_DATE) > 0;
