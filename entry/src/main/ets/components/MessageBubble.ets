@@ -28,6 +28,7 @@ import { PollView } from './PollView';
 import { PollModel } from '../core/PollModel';
 import { LocationModel, ContactModel } from '../core/PlaceModel';
 import { StaticMapProvider } from '../core/StaticMapProvider';
+import { WebPageModel } from '../core/WebPageModel';
 import { ChatUi } from '../pages/ChatUi';
 import { MediaKind } from '../core/MessageContent';
 import { RichSegment } from '../core/RichText';
@@ -40,6 +41,11 @@ import { PlayIcon, PauseIcon } from './Icons';
 /** 气泡尾巴是否绘制：ArkUI Path 裁剪问题未解决前停用（见 tailOverlay TODO）。
  *  尾巴不画时不能把尾侧底角归零，否则自己发的消息右下角是直角、像被切掉。 */
 const TAIL_RENDERED: boolean = false;
+/** 网页预览卡片尺寸（官方受 msgMaxWidth 430 约束，这里取 280 的紧凑卡片宽） */
+const WEB_CARD_WIDTH: number = 280;
+const WEB_CARD_BIG_HEIGHT: number = 140;
+/** 小图模式缩略图边长（官方 pw = max(_pixw, lineHeight) 约 80） */
+const WEB_CARD_THUMB: number = 80;
 
 
 /** 媒体气泡展示尺寸（vp） */
@@ -111,6 +117,8 @@ export class MessageBubbleModel {
   placeholder: string = '';
   /** 投票模型（F05；null = 非投票消息） */
   poll: PollModel | null = null;
+  /** 网页链接预览（F07；null = 无预览卡片） */
+  webPage: WebPageModel | null = null;
   /** 位置/场地模型（F06；null = 非位置消息） */
   location: LocationModel | null = null;
   /** 联系人模型（F06；null = 非联系人消息） */
@@ -196,6 +204,15 @@ export class MessageBubbleModel {
   selectionMode: boolean = false;
   selected: boolean = false;
 
+  /** 网页预览指纹（标题/描述/缩略图 file id 任一变化即重建） */
+  webPageKey(): string {
+    if (this.webPage === null) {
+      return 'noweb';
+    }
+    const page: WebPageModel = this.webPage;
+    return `${page.url.length}_${page.title.length}_${page.description.length}_${page.thumbFileId}_${page.bigFileId}`;
+  }
+
   /** 位置/联系人指纹（坐标/场地名/实时位置剩时/联系人名任一变化即重建） */
   placeKey(): string {
     if (this.location !== null) {
@@ -231,7 +248,7 @@ export class MessageBubbleModel {
       `_${this.edited}_${this.forwardFrom}_${this.voiceUnheard}_${this.stickerFileId}_${this.animFileId}` +
       `_${this.groupedWithPrev}_${this.groupedWithNext}_${this.senderName}_${this.senderColor}` +
       `_${this.reactionEmojis.length}_${this.myChosenEmoji}_${this.reactionCounts.join('/')}` +
-      `_${this.selectionMode}_${this.selected}_${this.pollKey()}_${this.placeKey()}`;
+      `_${this.selectionMode}_${this.selected}_${this.pollKey()}_${this.placeKey()}_${this.webPageKey()}`;
   }
 }
 
@@ -334,6 +351,10 @@ export struct MessageBubble {
   private listenReported: boolean = false;
   // 贴纸/动图下载态（M6-7）+ 私聊会话头像就绪（UI 打磨，组尾头像即时刷新）
   @State chatAvatarReady: boolean = false;
+  /** 网页预览图本地路径（F07；缩略图或大图下载完成后填入） */
+  @State webImageReady: boolean = false;
+  /** 预览图 data URI / file 路径（下载完成后由 store 提供） */
+  @State webImageUri: string = '';
   /** 静态地图本地路径（F06：配置了高德 Key 才有；空 = 走灰底卡片） */
   @State mapPath: string = '';
   /** 悬停高亮（M7-C1：PC 鼠标 Enter/Leave，官方 message hover 语义） */
@@ -372,6 +393,11 @@ export struct MessageBubble {
       this.onAnimFileChanged();
     } else if (fileId === this.model.animThumbFileId && fileId !== 0) {
       this.animThumbReady = FileDownloadStore.getInstance().isReady(fileId);
+    } else if (this.model.webPage !== null && fileId !== 0 &&
+      (fileId === (this.model.webPage as WebPageModel).thumbFileId ||
+        fileId === (this.model.webPage as WebPageModel).bigFileId)) {
+      this.webImageReady = FileDownloadStore.getInstance().isReady(fileId);
+      this.webImageUri = this.webImageReady ? FileDownloadStore.getInstance().getReadyUri(fileId) : '';
     } else if (fileId === this.model.chatAvatarFileId && fileId !== 0) {
       // PR21 审计 P1-1：组尾会话头像下载完成即时刷新（@State 桥接触发重建）
       this.chatAvatarReady = FileDownloadStore.getInstance().isReady(fileId);
@@ -409,6 +435,15 @@ export struct MessageBubble {
     this.stickerThumbReady = this.model.stickerThumbFileId !== 0 && dlStore.isReady(this.model.stickerThumbFileId);
     this.animReady = this.model.animFileId !== 0 && dlStore.isReady(this.model.animFileId);
     this.animThumbReady = this.model.animThumbFileId !== 0 && dlStore.isReady(this.model.animThumbFileId);
+    if (this.model.webPage !== null) {
+      const page: WebPageModel = this.model.webPage as WebPageModel;
+      const target: number = page.largeLayout() ? page.bigFileId : page.thumbFileId;
+      if (target !== 0 && !dlStore.isReady(target) && !dlStore.isFailed(target)) {
+        dlStore.downloadFile(target, DownloadPriority.THUMBNAIL, 0, 0);
+      }
+      this.webImageReady = target !== 0 && dlStore.isReady(target);
+      this.webImageUri = this.webImageReady ? dlStore.getReadyUri(target) : '';
+    }
     // 自动预载：图片选中档 + 视频封面 + 语音（未听优先；语音文件小，全量预载）
     if (this.model.photoFileId !== 0 && !store.isReady(this.model.photoFileId) &&
       !store.isFailed(this.model.photoFileId)) {
@@ -1905,6 +1940,103 @@ export struct MessageBubble {
     })
   }
 
+  // ---------------- 网页预览卡片（F07） ----------------
+
+  @Builder
+  webPageCard() {
+    if (this.model.webPage !== null) {
+      Column() {
+        if ((this.model.webPage as WebPageModel).largeLayout()) {
+          // 大图模式：满宽图在上，文字在下（官方 show_large_media）
+          if (this.webImageReady) {
+            Image(this.webImageUri)
+              .width(WEB_CARD_WIDTH)
+              .height(WEB_CARD_BIG_HEIGHT)
+              .objectFit(ImageFit.Cover)
+              .borderRadius({ topLeft: 4, topRight: 4 })
+              .interpolation(ImageInterpolation.High)
+          }
+          this.webPageTextBlock()
+        } else {
+          // 小图模式：文字块在左、缩略图在右（官方 inner.left()+paintw-pw，webPagePhotoDelta 8）
+          Row({ space: 8 }) {
+            Column() {
+              this.webPageTextBlock()
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Start)
+            if ((this.model.webPage as WebPageModel).thumbFileId !== 0) {
+              if (this.webImageReady) {
+                Image(this.webImageUri)
+                  .width(WEB_CARD_THUMB)
+                  .height(WEB_CARD_THUMB)
+                  .objectFit(ImageFit.Cover)
+                  .borderRadius(4)
+                  .interpolation(ImageInterpolation.High)
+              } else {
+                Column()
+                  .width(WEB_CARD_THUMB)
+                  .height(WEB_CARD_THUMB)
+                  .borderRadius(4)
+                  .backgroundColor(ChatUi.POLL_BAR)
+              }
+            }
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Top)
+        }
+      }
+      // 固定卡片宽度：ArkTS 里百分比宽在未定宽气泡内会膨胀到窗口宽（F05/F06 同坑）
+      .width(WEB_CARD_WIDTH)
+      .padding({ top: 5 })
+      .onClick((): void => {
+        const url: string = (this.model.webPage as WebPageModel).url;
+        if (url.length > 0) {
+          this.openExternalLink(url);
+        }
+      })
+    }
+  }
+
+  /** 预览文字块：站点名（13 灰）+ 标题（14 semibold，2 行）+ 描述（13，3 行） */
+  @Builder
+  webPageTextBlock() {
+    Column() {
+      if ((this.model.webPage as WebPageModel).hostText().length > 0) {
+        // 官方站点名统一大写（Ui::Text::Upper）
+        Text((this.model.webPage as WebPageModel).hostText().toUpperCase())
+          .fontSize(13)
+          .fontColor(this.model.isOutgoing ? ChatUi.LINK_OUT : ChatUi.LINK_IN)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+      }
+      if ((this.model.webPage as WebPageModel).title.length > 0) {
+        Text((this.model.webPage as WebPageModel).title)
+          .fontSize(14)
+          .lineHeight(18)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(ChatUi.TEXT_PRIMARY)
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+          .padding({ top: 1 })
+      }
+      if ((this.model.webPage as WebPageModel).description.length > 0) {
+        Text((this.model.webPage as WebPageModel).description)
+          .fontSize(13)
+          .lineHeight(17)
+          .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+          .maxLines(3)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+          .padding({ top: 2 })
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
   // ---------------- 位置 / 联系人气泡（F06） ----------------
 
   /**
@@ -2175,6 +2307,10 @@ export struct MessageBubble {
             Text(this.model.placeholder.length > 0 ? this.model.placeholder : '[暂不支持的消息类型]')
               .fontSize(14)
               .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+          }
+          // 网页链接预览卡片（F07）：正文下方，正文为空时也单独显示
+          if (this.model.webPage !== null) {
+            this.webPageCard()
           }
         }
         if (!this.model.groupedWithNext || this.model.sendState === BubbleSendState.FAILED) {
