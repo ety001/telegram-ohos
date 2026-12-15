@@ -12,6 +12,7 @@ import { router } from '@kit.ArkUI';
 import { ChatUi } from './ChatUi';
 import { AuthService } from '../core/AuthService';
 import { ConfigStore } from '../core/ConfigStore';
+import { StaticMapProvider } from '../core/StaticMapProvider';
 import { TdClient } from '../tdlib/TdClient';
 import { TdReq, TdField, ErrorType } from '../core/TdConstants';
 import { BackIcon } from '../components/Icons';
@@ -24,11 +25,19 @@ const APP_VERSION: string = '0.3.0';
 struct SettingsPage {
   @State notifyPreview: boolean = true;
   @State tdlibVersion: string = '';
+  /** 高德静态地图 Key（F06：为空 = 位置气泡用灰底卡片） */
+  @State mapKey: string = '';
 
   aboutToAppear(): void {
     ConfigStore.getNotifyPreview()
       .then((enable: boolean): void => {
         this.notifyPreview = enable;
+      })
+      .catch((): void => {
+      });
+    ConfigStore.getMapKey()
+      .then((key: string): void => {
+        this.mapKey = key;
       })
       .catch((): void => {
       });
@@ -80,6 +89,49 @@ struct SettingsPage {
           .width('100%')
           .padding({ left: 16, right: 16, top: 12, bottom: 12 })
           .alignItems(VerticalAlign.Center)
+        }
+
+        // 静态地图 Key（F06 增强）：Key 即开关——空 = 灰底卡片，填了才拉高德静态图
+        ListItem() {
+          Column({ space: 6 }) {
+            Text('静态地图 Key（高德）')
+              .fontSize(15)
+              .fontColor(ChatUi.TEXT_PRIMARY)
+            Text('留空则位置消息显示灰底卡片；填写后按坐标显示静态地图')
+              .fontSize(12)
+              .fontColor(ChatUi.TEXT_SECONDARY)
+            TextInput({ text: this.mapKey, placeholder: '高德 Web 服务 Key' })
+              .height(40)
+              .fontSize(13)
+              .backgroundColor(ChatUi.SEARCH_BG)
+              .fontColor(ChatUi.TEXT_PRIMARY)
+              .placeholderColor(ChatUi.TEXT_SECONDARY)
+              .borderRadius(8)
+              .onChange((value: string): void => {
+                this.mapKey = value;
+              })
+            Row() {
+              Blank()
+              Text('保存')
+                .fontSize(14)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(ChatUi.ACCENT)
+                .onClick((): void => {
+                  ConfigStore.putMapKey(this.mapKey).then((): void => {
+                    StaticMapProvider.invalidateKey();
+                    this.getUIContext().getPromptAction().showToast({
+                      message: this.mapKey.trim().length > 0 ? '已保存，重新进入聊天生效' : '已清空，位置改用灰底卡片',
+                      duration: 2000
+                    });
+                  }).catch((): void => {
+                  });
+                })
+            }
+            .width('100%')
+          }
+          .alignItems(HorizontalAlign.Start)
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 12, bottom: 12 })
         }
 
         // 代理设置入口

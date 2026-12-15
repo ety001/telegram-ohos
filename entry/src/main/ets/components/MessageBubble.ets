@@ -27,6 +27,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { PollView } from './PollView';
 import { PollModel } from '../core/PollModel';
 import { LocationModel, ContactModel } from '../core/PlaceModel';
+import { StaticMapProvider } from '../core/StaticMapProvider';
 import { ChatUi } from '../pages/ChatUi';
 import { MediaKind } from '../core/MessageContent';
 import { RichSegment } from '../core/RichText';
@@ -333,6 +334,8 @@ export struct MessageBubble {
   private listenReported: boolean = false;
   // 贴纸/动图下载态（M6-7）+ 私聊会话头像就绪（UI 打磨，组尾头像即时刷新）
   @State chatAvatarReady: boolean = false;
+  /** 静态地图本地路径（F06：配置了高德 Key 才有；空 = 走灰底卡片） */
+  @State mapPath: string = '';
   /** 悬停高亮（M7-C1：PC 鼠标 Enter/Leave，官方 message hover 语义） */
   @State hovered: boolean = false;
   @State stickerReady: boolean = false;
@@ -1915,32 +1918,57 @@ export struct MessageBubble {
       if (this.model.location !== null) {
         Column() {
           Stack() {
-            // 底图占位（地图瓦片位）
+            // 底图占位（灰底；有静态图时被下方 Image 覆盖）
             Column()
               .width('100%')
               .height('100%')
               .backgroundColor(ChatUi.POLL_BAR)
-            // 中心定位点（无地图瓦片时用「位置点」示意，形状为官方 pin 的极简替代）
-            Column() {
-              Stack() {
-                Circle()
-                  .width(18)
-                  .height(18)
-                  .fill('#E4574C')
-                Circle()
-                  .width(6)
-                  .height(6)
-                  .fill(Color.White)
+            if (this.mapPath.length > 0) {
+              Image(`file://${this.mapPath}`)
+                .width('100%')
+                .height('100%')
+                .objectFit(ImageFit.Cover)
+                .interpolation(ImageInterpolation.High)
+            } else {
+              // 无静态图（未配置 Key / 拉取失败）：中心定位点示意
+              Column() {
+                Stack() {
+                  Circle()
+                    .width(18)
+                    .height(18)
+                    .fill('#E4574C')
+                  Circle()
+                    .width(6)
+                    .height(6)
+                    .fill(Color.White)
+                }
               }
+              .width('100%')
+              .height('100%')
+              .justifyContent(FlexAlign.Center)
             }
-            .width('100%')
-            .height('100%')
-            .justifyContent(FlexAlign.Center)
+            // 版权角标（仅静态图时；高德底图合规要求）
+            if (this.mapPath.length > 0) {
+              Row() {
+                Text('© 高德地图')
+                  .fontSize(10)
+                  .fontColor('#B9C6D3')
+                  .padding({ left: 4, right: 4, top: 1, bottom: 1 })
+                  .backgroundColor('#99000000')
+              }
+              .width('100%')
+              .height('100%')
+              .alignItems(VerticalAlign.Bottom)
+              .justifyContent(FlexAlign.End)
+            }
           }
           .width('100%')
           .height(150)
           .borderRadius(6)
           .clip(true)
+          .onAppear((): void => {
+            this.loadStaticMap();
+          })
 
           // 场地名 / 坐标 + 地址（官方 venue 标题 webPageTitle 14、描述 webPageDescription 13）
           Text((this.model.location as LocationModel).titleText())
@@ -2062,6 +2090,25 @@ export struct MessageBubble {
     .width('100%')
     .justifyContent(FlexAlign.End)
     .padding({ top: 3 })
+  }
+
+  /** 拉静态地图（仅配置了高德 Key 时；失败保持空串 → 灰底卡片） */
+  private loadStaticMap(): void {
+    const location: LocationModel | null = this.model.location;
+    if (location === null || this.mapPath.length > 0) {
+      return;
+    }
+    // 卡片 278×150 vp；高德 size 按像素计，取 2× 固定值（配合 scale=2 出清晰图，均在 1024 上限内）
+    const widthPx: number = 556;
+    const heightPx: number = 300;
+    StaticMapProvider.imagePath(location.latitude, location.longitude, widthPx, heightPx)
+      .then((path: string): void => {
+        if (path.length > 0) {
+          this.mapPath = path;
+        }
+      })
+      .catch((): void => {
+      });
   }
 
   /** 复制文本到剪贴板（位置坐标 / 联系人号码）；无对等交互可做时的最小可用动作 */
