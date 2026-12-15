@@ -31,6 +31,10 @@
     {
       "name": "permission_microphone",
       "value": "用于录制并发送语音消息"
+    },
+    {
+      "name": "permission_location",
+      "value": "用于发送当前位置给聊天对象"
     }
   ]
 }

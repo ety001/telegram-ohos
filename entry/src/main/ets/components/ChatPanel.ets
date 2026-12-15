@@ -39,6 +39,9 @@ import { i18n } from '@kit.LocalizationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { KeyCode } from '@kit.InputKit';
 import { promptAction } from '@kit.ArkUI';
+import { abilityAccessCtrl, Permissions, common as abilityCommon } from '@kit.AbilityKit';
+import { geoLocationManager } from '@kit.LocationKit';
+import { BusinessError } from '@kit.BasicServicesKit';
 import { common } from '@kit.AbilityKit';
 import { VideoPlayCover } from './MediaOverlays';
 import { MediaViewer, ViewerPhoto } from './MediaViewer';
@@ -82,7 +85,8 @@ class SearchHit {
 /** 底部弹层模式（单 bindSheet 共用） */
 const REPORT_SHEET_MODE: string = 'report';
 const TRANSLATE_SHEET_MODE: string = 'translate';
-const POLL_SHEET_MODE: string = 'createPoll'; // F05：创建投票表单（与举报/译文共用 bindSheet）
+const POLL_SHEET_MODE: string = 'createPoll';
+const CONTACT_SHEET_MODE: string = 'sendContact'; // F05：创建投票表单（与举报/译文共用 bindSheet）
 
 /** 举报原因项（reportOption：id 为 bytes，JSON 下即 base64 串） */
 class ReportOptionItem {
@@ -156,6 +160,11 @@ export struct ChatPanel {
   /** 会话不可举报（TDLib "Chat can't be reported" 后置位，隐藏菜单项） */
   @State reportBlocked: boolean = false;
   private reportPendingOptionId: string = '';
+  // 发送联系人（F06）：姓名 + 号码 → sendMessage(inputMessageContact)
+  @State contactFirstName: string = '';
+  @State contactLastName: string = '';
+  @State contactPhone: string = '';
+  @State contactSending: boolean = false;
   // 创建投票（F05）：问题 + 选项 + 匿名/多选开关；提交走 sendMessage(inputMessagePoll)
   @State pollQuestion: string = '';
   @State pollOptionInputs: Array<string> = ['', ''];
@@ -620,6 +629,8 @@ export struct ChatPanel {
       this.translateSheet()
     } else if (this.sheetMode === POLL_SHEET_MODE) {
       this.createPollSheet()
+    } else if (this.sheetMode === CONTACT_SHEET_MODE) {
+      this.sendContactSheet()
     }
   }
 
@@ -1270,6 +1281,135 @@ export struct ChatPanel {
     .backgroundColor(ChatUi.INPUT_BG)
   }
 
+  // ---------------- 位置 / 联系人（F06） ----------------
+
+  /**
+   * 发送当前位置：申请定位权限（首次弹窗）→ getCurrentLocation(一次) → sendLocation。
+   * 权限被拒/定位失败一律 toast 提示，不静默失败。
+   */
+  private async sendCurrentLocation(): Promise<void> {
+    if (this.chatId === 0) {
+      return;
+    }
+    const context: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    try {
+      const atManager: abilityAccessCtrl.AtManager = abilityAccessCtrl.createAtManager();
+      const result = await atManager.requestPermissionsFromUser(context,
+        ['ohos.permission.APPROXIMATELY_LOCATION', 'ohos.permission.LOCATION'] as Array<Permissions>);
+      let granted: boolean = false;
+      for (let i: number = 0; i < result.authResults.length; i++) {
+        if (result.authResults[i] === 0) {
+          granted = true;
+          break;
+        }
+      }
+      if (!granted) {
+        this.showToast('需要定位权限才能发送位置');
+        return;
+      }
+      const request: geoLocationManager.CurrentLocationRequest = {
+        priority: geoLocationManager.LocationRequestPriority.FIRST_FIX,
+        scenario: geoLocationManager.LocationRequestScenario.UNSET,
+        maxAccuracy: 0,
+        timeoutMs: 8000
+      };
+      const location: geoLocationManager.Location = await geoLocationManager.getCurrentLocation(request);
+      hilog.info(0x0012, 'ChatPanel', 'sendCurrentLocation ok: acc=%{public}d', Math.round(location.accuracy));
+      const promise: Promise<void> = MessageStore.getInstance().sendLocation(
+        this.chatId, location.latitude, location.longitude);
+      promise.then((): void => {
+      }).catch((err: Error): void => {
+        this.showToast(`发送位置失败：${err.message}`);
+      });
+    } catch (err) {
+      const be: BusinessError = err as BusinessError;
+      hilog.warn(0x0012, 'ChatPanel', 'sendCurrentLocation failed: %{public}d', be.code);
+      this.showToast('定位失败，请检查系统定位开关');
+    }
+  }
+
+  private openSendContact(): void {
+    this.contactFirstName = '';
+    this.contactLastName = '';
+    this.contactPhone = '';
+    this.contactSending = false;
+    this.sheetMode = CONTACT_SHEET_MODE;
+    this.sheetVisible = true;
+  }
+
+  private submitContact(): void {
+    if (this.contactSending || this.contactPhone.trim().length === 0 || this.chatId === 0) {
+      return;
+    }
+    this.contactSending = true;
+    const promise: Promise<void> = MessageStore.getInstance().sendContact(
+      this.chatId, this.contactPhone.trim(), this.contactFirstName.trim(), this.contactLastName.trim());
+    promise.then((): void => {
+      this.contactSending = false;
+      this.sheetVisible = false;
+      this.sheetMode = '';
+    }).catch((err: Error): void => {
+      this.contactSending = false;
+      this.showToast(`发送联系人失败：${err.message}`);
+    });
+  }
+
+  /** 发送联系人表单（名/姓/电话） */
+  @Builder
+  sendContactSheet() {
+    Column({ space: 10 }) {
+      Text('分享联系人')
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(ChatUi.TEXT_PRIMARY)
+        .margin({ top: 8 })
+      TextInput({ text: this.contactFirstName, placeholder: '名字' })
+        .height(44)
+        .backgroundColor(ChatUi.SEARCH_BG)
+        .fontColor(ChatUi.TEXT_PRIMARY)
+        .placeholderColor(ChatUi.TEXT_SECONDARY)
+        .borderRadius(10)
+        .onChange((value: string): void => {
+          this.contactFirstName = value;
+        })
+      TextInput({ text: this.contactLastName, placeholder: '姓氏' })
+        .height(44)
+        .backgroundColor(ChatUi.SEARCH_BG)
+        .fontColor(ChatUi.TEXT_PRIMARY)
+        .placeholderColor(ChatUi.TEXT_SECONDARY)
+        .borderRadius(10)
+        .onChange((value: string): void => {
+          this.contactLastName = value;
+        })
+      TextInput({ text: this.contactPhone, placeholder: '电话号码' })
+        .height(44)
+        .type(InputType.PhoneNumber)
+        .backgroundColor(ChatUi.SEARCH_BG)
+        .fontColor(ChatUi.TEXT_PRIMARY)
+        .placeholderColor(ChatUi.TEXT_SECONDARY)
+        .borderRadius(10)
+        .onChange((value: string): void => {
+          this.contactPhone = value;
+        })
+      Row() {
+        Blank()
+        Text(this.contactSending ? '发送中…' : '发送')
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.contactPhone.trim().length > 0 && !this.contactSending
+            ? ChatUi.ACCENT : ChatUi.TEXT_SECONDARY)
+          .onClick((): void => {
+            this.submitContact();
+          })
+      }
+      .width('100%')
+      .margin({ bottom: 10 })
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20 })
+    .alignItems(HorizontalAlign.Start)
+  }
+
   // ---------------- 创建投票（F05） ----------------
 
   private openCreatePoll(): void {
@@ -1429,6 +1569,16 @@ export struct ChatPanel {
         .contentFontColor(ChatUi.TEXT_PRIMARY)
         .onClick((): void => {
           this.openCreatePoll();
+        })
+      MenuItem({ content: '位置' })
+        .contentFontColor(ChatUi.TEXT_PRIMARY)
+        .onClick((): void => {
+          this.sendCurrentLocation();
+        })
+      MenuItem({ content: '联系人' })
+        .contentFontColor(ChatUi.TEXT_PRIMARY)
+        .onClick((): void => {
+          this.openSendContact();
         })
     }
     .backgroundColor(ChatUi.LIST_BG)
@@ -2344,6 +2494,9 @@ export struct ChatPanel {
     this.attachMedia(bubble, message);
     // F05：投票投影（mediaKind 恒 NONE；poll 非空时气泡走 pollBubble 分支）
     bubble.poll = MessageContent.pollOf(message);
+    // F06：位置/联系人投影
+    bubble.location = MessageContent.locationOf(message);
+    bubble.contact = MessageContent.contactOf(message);
     this.attachReplyInfo(bubble, message);
     // M6-3：已编辑标记（edit_date）与转发来源标签（forward_info.origin）
     bubble.edited = ChatPanel.readNumber(message, TdField.EDIT_DATE) > 0;

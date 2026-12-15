@@ -1489,6 +1489,88 @@ export class MessageStore {
 
   /** @extra 请求 → 原始结果对象（正常 resolve 响应本身；error reject(message)；超时 reject('操作超时')） */
   /**
+   * 发送位置（F06）：sendMessage + inputMessageLocation{location{latitude,longitude},live_period}。
+   * 静态位置 live_period=0；实时位置需配 expires_in/updateLiveLocation，本期只发静态点。
+   */
+  sendLocation(chatId: number, latitude: number, longitude: number): Promise<void> {
+    if (chatId === 0) {
+      return Promise.reject(new Error('会话无效'));
+    }
+    const location: Record<string, Object> = {
+      'latitude': latitude,
+      'longitude': longitude,
+      'horizontal_accuracy': 0
+    };
+    const content: Record<string, Object> = {
+      ['@type']: TdMessageContent.INPUT_LOCATION,
+      'location': location,
+      'live_period': 0
+    };
+    return this.sendRawContent(chatId, content, 'sendLocation');
+  }
+
+  /** 发送联系人（F06）：sendMessage + inputMessageContact{contact{phone_number,first_name,last_name}} */
+  sendContact(chatId: number, phone: string, firstName: string, lastName: string): Promise<void> {
+    if (chatId === 0 || phone.length === 0) {
+      return Promise.reject(new Error('联系人参数不完整'));
+    }
+    const contact: Record<string, Object> = {
+      'phone_number': phone,
+      'first_name': firstName,
+      'last_name': lastName,
+      'vcard': ''
+    };
+    const content: Record<string, Object> = {
+      ['@type']: TdMessageContent.INPUT_CONTACT,
+      'contact': contact
+    };
+    return this.sendRawContent(chatId, content, 'sendContact');
+  }
+
+  /** 通用 sendMessage 包装（位置/联系人复用）：@extra 等回 message 后插入缓存并通知 */
+  private sendRawContent(chatId: number, content: Record<string, Object>, logLabel: string): Promise<void> {
+    this.actionSeq += 1;
+    const extra: string = `${logLabel}_${this.actionSeq}`;
+    const request: Record<string, Object> = {
+      ['@type']: TdReq.SEND_MESSAGE,
+      'chat_id': chatId,
+      'input_message_content': content
+    };
+    request[TdField.EXTRA] = extra;
+    hilog.info(LOG_DOMAIN, TAG, '%{public}s: chat=%{public}d', logLabel, chatId);
+    return new Promise<void>((resolve: () => void, reject: (reason: Error) => void): void => {
+      TdUpdateRouter.getInstance().waitForExtra(extra, SEND_TIMEOUT_MS)
+        .then((update: Record<string, Object>): void => {
+          const typeObj: Object | undefined = update[TdField.TYPE];
+          const type: string = typeof typeObj === 'string' ? typeObj as string : '';
+          if (type === ErrorType.INVALID) {
+            const msgObj: Object | undefined = update[TdField.MESSAGE];
+            const msgText: string = typeof msgObj === 'string' ? msgObj : '发送失败';
+            hilog.warn(LOG_DOMAIN, TAG, '%{public}s rejected: %{public}s', logLabel, msgText);
+            reject(new Error(msgText));
+            return;
+          }
+          const message: Record<string, Object> | null = this.asRecord(update);
+          if (message !== null) {
+            const cache: ChatMessageCache = this.ensureCache(chatId);
+            this.insertMessage(cache, message);
+            this.notifyChanged(chatId);
+          }
+          resolve();
+        })
+        .catch((): void => {
+          reject(new Error('发送超时'));
+        });
+      try {
+        TdClient.getInstance().send(request);
+      } catch (err) {
+        TdUpdateRouter.getInstance().rejectExtra(extra, `${logLabel} send failed`);
+        reject(new Error('发送失败'));
+      }
+    });
+  }
+
+  /**
    * 投票提交（F05）：setPollAnswer(poll_id, option_ids)；option_ids 空数组 = 收回投票。
    * 结果不入本地缓存——TDLib 推 updateMessageContent，气泡按 pollKey 重建。
    */

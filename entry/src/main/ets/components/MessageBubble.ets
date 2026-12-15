@@ -26,6 +26,7 @@ import { util } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { PollView } from './PollView';
 import { PollModel } from '../core/PollModel';
+import { LocationModel, ContactModel } from '../core/PlaceModel';
 import { ChatUi } from '../pages/ChatUi';
 import { MediaKind } from '../core/MessageContent';
 import { RichSegment } from '../core/RichText';
@@ -109,6 +110,10 @@ export class MessageBubbleModel {
   placeholder: string = '';
   /** 投票模型（F05；null = 非投票消息） */
   poll: PollModel | null = null;
+  /** 位置/场地模型（F06；null = 非位置消息） */
+  location: LocationModel | null = null;
+  /** 联系人模型（F06；null = 非联系人消息） */
+  contact: ContactModel | null = null;
 
   // ---------------- 语音/音频（M6-6） ----------------
   /** 所属会话（openMessageContent 上报用；buildBubble 填充） */
@@ -190,6 +195,17 @@ export class MessageBubbleModel {
   selectionMode: boolean = false;
   selected: boolean = false;
 
+  /** 位置/联系人指纹（坐标/场地名/实时位置剩时/联系人名任一变化即重建） */
+  placeKey(): string {
+    if (this.location !== null) {
+      return `loc_${this.location.latitude}_${this.location.longitude}_${this.location.venueTitle}_${this.location.expiresIn}`;
+    }
+    if (this.contact !== null) {
+      return `ct_${this.contact.userId}_${this.contact.phoneNumber}_${this.contact.firstName}`;
+    }
+    return 'noplace';
+  }
+
   /** 投票指纹（问题/票数/已选/结束态任一变化即重建） */
   pollKey(): string {
     if (this.poll === null) {
@@ -214,7 +230,7 @@ export class MessageBubbleModel {
       `_${this.edited}_${this.forwardFrom}_${this.voiceUnheard}_${this.stickerFileId}_${this.animFileId}` +
       `_${this.groupedWithPrev}_${this.groupedWithNext}_${this.senderName}_${this.senderColor}` +
       `_${this.reactionEmojis.length}_${this.myChosenEmoji}_${this.reactionCounts.join('/')}` +
-      `_${this.selectionMode}_${this.selected}_${this.pollKey()}`;
+      `_${this.selectionMode}_${this.selected}_${this.pollKey()}_${this.placeKey()}`;
   }
 }
 
@@ -489,8 +505,13 @@ export struct MessageBubble {
         if (this.model.replyToMessageId !== 0) {
           this.replyQuoteBar()
         }
-        // 投票（F05）：独立气泡内容，媒体分支不参与
-        if (this.model.poll !== null) {
+        // 位置/联系人（F06）：独立卡片内容
+        if (this.model.location !== null) {
+          this.locationBubble()
+        } else if (this.model.contact !== null) {
+          this.contactBubble()
+        } else if (this.model.poll !== null) {
+          // 投票（F05）：独立气泡内容，媒体分支不参与
           this.pollBubble()
         } else if (this.model.mediaKind === MediaKind.PHOTO || this.model.mediaKind === MediaKind.VIDEO) {
           this.mediaBubble()
@@ -1879,6 +1900,181 @@ export struct MessageBubble {
       }
       this.handleDocumentClick();
     })
+  }
+
+  // ---------------- 位置 / 联系人气泡（F06） ----------------
+
+  /**
+   * 位置卡片：官方为地图瓦片 + 图钉；无地图 SDK 时按官方「加载中」态渲染
+   * ——灰底方块（minPhotoSize 级别）+ 中心图钉 + 下方场地名/地址（或坐标）。
+   * 点击：复制坐标到剪贴板（无地图可跳转）。
+   */
+  @Builder
+  locationBubble() {
+    Column() {
+      if (this.model.location !== null) {
+        Column() {
+          Stack() {
+            // 底图占位（地图瓦片位）
+            Column()
+              .width('100%')
+              .height('100%')
+              .backgroundColor(ChatUi.POLL_BAR)
+            // 中心定位点（无地图瓦片时用「位置点」示意，形状为官方 pin 的极简替代）
+            Column() {
+              Stack() {
+                Circle()
+                  .width(18)
+                  .height(18)
+                  .fill('#E4574C')
+                Circle()
+                  .width(6)
+                  .height(6)
+                  .fill(Color.White)
+              }
+            }
+            .width('100%')
+            .height('100%')
+            .justifyContent(FlexAlign.Center)
+          }
+          .width('100%')
+          .height(150)
+          .borderRadius(6)
+          .clip(true)
+
+          // 场地名 / 坐标 + 地址（官方 venue 标题 webPageTitle 14、描述 webPageDescription 13）
+          Text((this.model.location as LocationModel).titleText())
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(ChatUi.TEXT_PRIMARY)
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .width('100%')
+            .padding({ top: 5 })
+          if ((this.model.location as LocationModel).subtitleText().length > 0) {
+            Text((this.model.location as LocationModel).subtitleText())
+              .fontSize(13)
+              .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+              .maxLines(3)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .width('100%')
+              .padding({ top: 2 })
+          }
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+        .onClick((): void => {
+          this.copyPlaceText((this.model.location as LocationModel).coordinatesText());
+        })
+      }
+      if (!this.model.groupedWithNext) {
+        this.bubbleTimeRow()
+      }
+    }
+    .width(300)
+    .padding({ left: 11, right: 11, top: 8, bottom: 8 })
+    .borderRadius(this.groupedRadius())
+    .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
+    .border(this.bubbleBorder())
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  /**
+   * 联系人卡片：官方 history_view_contact.cpp —— 头像 42 + 名字/电话两行 +
+   * 底部按钮行（36 高、上下 1px 描边、semibold 大写链接）。
+   * 点击头像/名字区：复制号码（无「发消息」跳转所需私聊 id，见 F06 文档偏差）。
+   */
+  @Builder
+  contactBubble() {
+    Column() {
+      if (this.model.contact !== null) {
+        Row({ space: 10 }) {
+          Text((this.model.contact as ContactModel).initial())
+            .width(42)
+            .height(42)
+            .borderRadius(21)
+            .backgroundColor(ChatUi.ACCENT)
+            .textAlign(TextAlign.Center)
+            .fontSize(18)
+            .fontColor(Color.White)
+          Column({ space: 2 }) {
+            Text((this.model.contact as ContactModel).displayName())
+              .fontSize(15)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(ChatUi.TEXT_PRIMARY)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+            Text((this.model.contact as ContactModel).phoneNumber)
+              .fontSize(13)
+              .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+              .maxLines(1)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+        .onClick((): void => {
+          this.copyPlaceText((this.model.contact as ContactModel).phoneNumber);
+        })
+        // 底部按钮行（官方 historyPageButtonHeight 36 / 上下 1px 描边）
+        Row() {
+          Text('复制号码')
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.ACCENT)
+            .layoutWeight(1)
+            .textAlign(TextAlign.Center)
+            .onClick((): void => {
+              this.copyPlaceText((this.model.contact as ContactModel).phoneNumber);
+            })
+        }
+        .width('100%')
+        .height(36)
+        .margin({ top: 8 })
+        .border({ width: { top: 1, bottom: 1 }, color: ChatUi.DIVIDER })
+      }
+      if (!this.model.groupedWithNext) {
+        this.bubbleTimeRow()
+      }
+    }
+    .width(280)
+    .padding({ left: 11, right: 11, top: 8, bottom: 8 })
+    .borderRadius(this.groupedRadius())
+    .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
+    .border(this.bubbleBorder())
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  /** 气泡内时间行（位置/联系人共用，语义同文本气泡组尾） */
+  @Builder
+  bubbleTimeRow() {
+    Row({ space: 4 }) {
+      if (this.model.edited) {
+        Text('已编辑')
+          .fontSize(12)
+          .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+      }
+      Text(this.model.timeText)
+        .fontSize(12)
+        .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+    }
+    .width('100%')
+    .justifyContent(FlexAlign.End)
+    .padding({ top: 3 })
+  }
+
+  /** 复制文本到剪贴板（位置坐标 / 联系人号码）；无对等交互可做时的最小可用动作 */
+  private copyPlaceText(text: string): void {
+    if (text.length === 0) {
+      return;
+    }
+    const data: pasteboard.PasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, text);
+    pasteboard.getSystemPasteboard().setData(data).then((): void => {
+      this.getUIContext().getPromptAction().showToast({ message: '已复制', duration: 1500 });
+    }).catch((err: Error): void => {
+      hilog.warn(0x0012, 'MessageBubble', 'copyPlaceText failed: %{public}s', err.message);
+    });
   }
 
   // ---------------- 投票气泡（F05） ----------------
