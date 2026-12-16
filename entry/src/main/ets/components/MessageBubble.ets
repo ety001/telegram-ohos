@@ -2034,7 +2034,7 @@ export struct MessageBubble {
             .padding({ left: 6, right: 6, top: 2, bottom: 2 })
             .borderRadius(7)
             .backgroundColor('#54000000')
-            .position({ x: 10, y: NOTE_SIZE - 28 })
+            .position({ x: 16, y: NOTE_SIZE - 38 })
         }
       }
       .width(NOTE_SIZE)
