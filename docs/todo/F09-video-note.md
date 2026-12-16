@@ -2,7 +2,8 @@
 
 > 关联：`docs/BACKLOG.md` F09。官方 Telegram Desktop 把 video note 渲染为**圆形气泡**
 > （视频按圆裁剪、点击内联播放、播放时外圈环形进度、录制时圆环动画）。
-> 现状：**完成渲染 + 发送 + 点击播放，真机端到端验收通过（真实 TDLib 发送 → 消息渲染 → 全屏播放器）**（2026-12-16）。
+> 现状：**渲染 + 播放 + 彩色封面端到端验收通过；发送侧在 TDLib 1.8.63 上被服务端
+> `IMAGE_PROCESS_FAILED` 拒绝（未定位，见 §6）**（2026-12-16）。
 
 ## 0 schema（TDLib 1.8.63）
 
@@ -64,6 +65,9 @@ inputMessageVideoNote {
 - [x] 3.4 播放行为：点击圆形气泡打开全屏播放器（overlay 标题「圆形视频」+ 关闭按钮 + 进度条），
      截图 `vn5.png`。播放区显示黑色是因所测视频首帧本身接近全黑（把下载下来的封面缩略图拉出来看，
      64×64 像素值 `(2,2,2)`，确属素材问题，非渲染缺陷）。
+- [x] 3.5 **彩色封面渲染**（ffmpeg 修好后用 `testsrc2` 彩条 240×240 复验）：
+     圆裁剪正确、彩条填满圆、播放钮居中、`0:02` 胶囊在圆内左下、圆下时间/状态正常。
+     截图 `e1c.png` / `g1c.png`。
 
 ## 3.5 验证素材说明（环境坑）
 
@@ -74,6 +78,41 @@ inputMessageVideoNote {
 - 本次验证改用两份现成素材：Homebrew 测试 fixture `test.mp4`（1.8KB）+ 沙盒里此前下载的真实 mp4。
 - 调试入口（临时菜单项 / 进会话自动发送 / rawfile 落地）**已在验证后全部删除**，只保留
   `MessageStore.sendVideoNote(chatId, path, thumbPath, duration, length)` 作为 API（供后续录制流程复用）。
+
+## 6 未解决：发送被服务端拒绝 `IMAGE_PROCESS_FAILED`
+
+ffmpeg 修好后（见 §7）用标准 H.264 方形短视频发圆形视频，消息停在"发送中"（时钟图标），
+最终 `updateMessageSendFailed`，`message.sending_state.error.message` = **`IMAGE_PROCESS_FAILED`**。
+
+已试组合（全部失败，现象一致）：
+
+| 素材 | 音轨 | 自带封面 | 结果 |
+|---|---|---|---|
+| 240×240 / 2s / 49KB（libx264 baseline） | 无 | 无 | 卡在发送中 → 失败 |
+| 240×240 / 2s / 48KB | AAC 32k | 64×64 png（声明 40×40） | 失败 |
+| 同上 | AAC 32k | 40×40 png（声明 40×40，尺寸一致） | 失败 |
+| 240×240 / 3s / 71KB | 无 | 无 | 失败 |
+
+对照：Homebrew 测试 fixture（1.8KB，`testsrc` 级素材）与沙盒内既有的真实 mp4 曾成功显示 ✓，
+说明调用链（`inputMessageVideoNote{video_note,thumbnail,duration,length}`）是正确的，
+问题出在**服务端对这批 mp4 的处理**（封面抽帧失败）。
+
+与 F08 相册那次 `sending_state=failed` 同族，均属"上传成功、服务端转码/抽帧失败"，待专项排查。
+可能方向：TDLib 1.8.63 对 video note 的本地预处理（是否要求客户端补齐 thumbnail / 转封装）、
+或该 DC 对 h264 profile 的挑剔。**渲染与播放不受此影响**。
+
+## 7 环境修复记录（ffmpeg）
+
+`harmonybrew` 的 ffmpeg 9.1 起不来的两层原因：
+
+1. `libavcodec` 硬依赖 `libx265.so.217`（x265 4.3 ABI），而 Cellar 只升级到了 4.4（`so.224`）；
+   → 从 bottle 服务器取回 4.3 的库（`.../bottles/x265-4.3.arm64_ohos.bottle.tar.gz`），
+     解出 `lib/libx265.so.217` 放进 `Cellar/x265/4.3/lib/`，并在 `$HOMEBREW_PREFIX/lib` 建同名软链。
+2. 系统里**没有 `libc++_shared.so`**，x265/vmaf/vpx 等 C++ 库全部加载失败；
+   → 用 brew 自己 toolchain 里的那份（`Cellar/llvm/<ver>/lib/aarch64-linux-ohos/libc++_shared.so`）
+     拷到 `$HOMEBREW_PREFIX/lib`。**不要用 OHOS SDK 的那份**（libc++ ABI 不同，会让 brew 的 llvm 工具链整体崩掉）。
+
+差异：`brew upgrade llvm` 会改变 libc++ 版本，届时最干净的做法是 `brew reinstall -s ffmpeg` 对着 x265 4.4 源码重编。
 
 ## 4 已知偏差与后续
 
