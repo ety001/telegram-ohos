@@ -30,7 +30,7 @@
 | F06 | 位置 / 联系人消息 | `[x]` | 完成：位置卡片 + 联系人气泡 + 附件发送位置（真实定位）/联系人表单 + 列表预览；静态地图按「高德 Key 即开关」接入（未配置走灰底），见 `docs/todo/F06-*.md` §6 |
 | F07 | 网页链接预览（web_page 卡片） | `[x]` | 完成：1.8.63 字段实为 `link_preview`；大图卡/小图卡/纯文字卡 + 缩略图下载 + 点击打开，见 `docs/todo/F07-web-page-preview.md` |
 | F08 | 相册聚合（media_album_id） | `[x]` | 完成：2/3/4 图拼图 + 5+ 三列网格、单条时间、点击进查看器、多选发送相册；顺带修复 bindContentCover 弹层失效，见 `docs/todo/F08-media-album.md` |
-| F09 | 圆形视频（video_note） | `[x]` | 完成：圆裁剪封面 + 播放钮 + 时长胶囊 + 点击全屏播放（官方为圆内联播放）；录制入口未做；真实数据未验证，见 `docs/todo/F09-video-note.md` |
+| F09 | 圆形视频（video_note） | `[x]` | 完成：圆裁剪封面 + 播放钮 + 时长胶囊（圆内左下）+ 点击全屏播放（官方为圆内联播放）；真实数据端到端已验证。遗留：录制入口未做；发送侧服务端 `IMAGE_PROCESS_FAILED` 未定位，见 `docs/todo/F09-video-note.md` §6/§8 |
 | F10 | 自定义表情（custom emoji） | `[ ]` | 不渲染；连带「表情包信息」菜单项不可做（Linux 该项仅由 CustomEmoji 实体驱动） |
 | F11 | 动画贴纸（tgs/webm 播放） | `[ ]` | 现静态缩略 + 「动效」角标；tgs 需 lottie 依赖、webm 需 VP9 验证 |
 | F12 | 内联键盘 / reply_markup | `[ ]` | 不渲染机器人按钮 |

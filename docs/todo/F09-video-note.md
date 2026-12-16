@@ -69,15 +69,12 @@ inputMessageVideoNote {
      圆裁剪正确、彩条填满圆、播放钮居中、`0:02` 胶囊在圆内左下、圆下时间/状态正常。
      截图 `e1c.png` / `g1c.png`。
 
-## 3.5 验证素材说明（环境坑）
+## 5.1 验证素材与调试入口
 
-- `harmonybrew` 装的 ffmpeg 9.1 当前**不可用**：`libavcodec` 硬依赖 `libx265.so.217`（x265 4.3 ABI），
-  而 Cellar 里只剩 4.4（`libx265.so.224`），`symbol x265_api_get_217 not found`。
-  4.3 的 `libx265.a` 是内嵌归档且汇编对象非 PIC，无法就地重建 `.so`。
-  → 需要 `brew install x265@4.3`（或与 ffmpeg 9.1 匹配的 x265）才能自造测试视频。
-- 本次验证改用两份现成素材：Homebrew 测试 fixture `test.mp4`（1.8KB）+ 沙盒里此前下载的真实 mp4。
-- 调试入口（临时菜单项 / 进会话自动发送 / rawfile 落地）**已在验证后全部删除**，只保留
-  `MessageStore.sendVideoNote(chatId, path, thumbPath, duration, length)` 作为 API（供后续录制流程复用）。
+- 验证素材：Homebrew 测试 fixture `test.mp4`（1.8KB）、沙盒内既有真实 mp4、以及 ffmpeg 自造彩条视频
+  （`testsrc2` 240×240；ffmpeg 环境坑与修法见 §7）。
+- 调试入口（临时菜单项 / 进会话自动发送 / rawfile 落地 / 失败原因打印）**已在验证后全部删除**，
+  只保留 `MessageStore.sendVideoNote(chatId, path, thumbPath, duration, length)` 作为 API（供后续录制流程复用）。
 
 ## 6 未解决：发送被服务端拒绝 `IMAGE_PROCESS_FAILED`
 
@@ -97,7 +94,12 @@ ffmpeg 修好后（见 §7）用标准 H.264 方形短视频发圆形视频，�
 说明调用链（`inputMessageVideoNote{video_note,thumbnail,duration,length}`）是正确的，
 问题出在**服务端对这批 mp4 的处理**（封面抽帧失败）。
 
-与 F08 相册那次 `sending_state=failed` 同族，均属"上传成功、服务端转码/抽帧失败"，待专项排查。
+与 F08 相册那次 `sending_state=failed`（见 `F08-media-album.md` §5 末条）同族，均属"上传成功、
+服务端转码/抽帧失败"，待专项排查；两处已互相交叉引用。
+
+**附带发现（待修）**：失败态的媒体消息在聊天区被渲染成文本兜底「暂不支持的浏览消息」，
+而 F08 相册失败态走的是"媒体气泡 + 红感叹号"。失败态应统一走媒体气泡的错误标记，
+不应退化成"不支持的消息类型"文本。
 可能方向：TDLib 1.8.63 对 video note 的本地预处理（是否要求客户端补齐 thumbnail / 转封装）、
 或该 DC 对 h264 profile 的挑剔。**渲染与播放不受此影响**。
 
@@ -127,3 +129,20 @@ ffmpeg 修好后（见 §7）用标准 H.264 方形短视频发圆形视频，�
 
 - 全屏播放器：`ChatPanel.openVideoPlayer`（overlay 已由 F08 改为根 Stack 内条件渲染）。
 - 下载/进度：`FileDownloadStore`（`isReady`/`getLocalPath`/`getProgress`/`downloadFile`）。
+
+## 8 真机验收手法（本轮踩到的方法论坑，可复用）
+
+1. **不要用 `aboutToAppear` 里读 `this.chatId` 做验证钩子**：`ChatPanel` 首次创建时 `@Prop chatId` 可能还是 0，
+   真正的会话切换走 `@Watch → switchChat()`。把临时调试动作挂进 `switchChat()`（末尾，`activatedChatId` 已赋值）
+   才是确定性的；配合 `AppStorage` 里按 `chatId` 分键的一次性开关（`vnDbg_<chatId>`），可做到"每会话只触发一次"。
+2. **坐标点击比滑动可靠**：`uitest uiInput click <x> <y>` 在 app 前置后稳定生效；
+   `uitest uiInput swipe/drag/fling` 在本机对 ArkUI List 基本不产生滚动（多次实测无位移）。
+   需要滚动时不如直接重启 app（重开会话会定位到底部）或用业务动作替代。
+3. **app 窗口焦点会被 DevEco 抢走**：注入事件只对聚焦窗口生效；窗口被压到后面时点击会落到 DevEco 上（无报错但无效）。
+   稳定做法：`devecocli run --skip-build` 后立刻点击，或先点一次 app 窗口内部/标题栏激活，
+   并对标题栏 `doubleClick` 最大化后再按坐标操作（最大化后坐标按 `截图坐标 × 3` 换算，本机 density 1.6125）。
+4. **`hilog -r` 清空后 app 日志不一定出现**：清 buffer 发生在 app 启动前时，启动阶段日志可能整段丢失；
+   若要读启动期日志，先启动 app 再清，或直接读"点一下触发之后"的增量日志。
+5. **验证失败原因要读 `sending_state.error.message`**：`updateMessageSendFailed` 的 message 里带服务端错误文本
+   （本例 `IMAGE_PROCESS_FAILED`）。临时在 `insertMessage` 里判 `sending_state.type === failed` 打印一次即可定位，
+   比盲猜参数快得多；验证完删除该日志。
