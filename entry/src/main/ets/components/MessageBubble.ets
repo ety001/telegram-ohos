@@ -2026,7 +2026,7 @@ export struct MessageBubble {
           .width(46)
           .height(46)
         }
-        // 时长角标（圆内底部）
+        // 时长角标（圆内左下角，对齐官方 tdesktop）
         if (this.model.videoNote !== null && (this.model.videoNote as VideoNoteModel).durationText.length > 0) {
           Text((this.model.videoNote as VideoNoteModel).durationText)
             .fontSize(11)
@@ -2034,7 +2034,7 @@ export struct MessageBubble {
             .padding({ left: 6, right: 6, top: 2, bottom: 2 })
             .borderRadius(7)
             .backgroundColor('#54000000')
-            .position({ x: NOTE_SIZE - 52, y: NOTE_SIZE - 26 })
+            .position({ x: 10, y: NOTE_SIZE - 28 })
         }
       }
       .width(NOTE_SIZE)

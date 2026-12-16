@@ -2,7 +2,7 @@
 
 > 关联：`docs/BACKLOG.md` F09。官方 Telegram Desktop 把 video note 渲染为**圆形气泡**
 > （视频按圆裁剪、点击内联播放、播放时外圈环形进度、录制时圆环动画）。
-> 现状：**完成渲染 + 点击播放，真机验收（合成数据）；解析未用真实数据验证**（2026-12-16）。
+> 现状：**完成渲染 + 发送 + 点击播放，真机端到端验收通过（真实 TDLib 发送 → 消息渲染 → 全屏播放器）**（2026-12-16）。
 
 ## 0 schema（TDLib 1.8.63）
 
@@ -17,14 +17,28 @@ messageVideoNote {
   is_viewed, is_secret, is_muted?
 }
 ```
-写入侧：`inputMessageVideoNote { video_note: { video: inputFileLocal, duration, length }, ... }`。
+写入侧（1.8.63 实测，**与读取侧不同构**）：
+
+```
+inputMessageVideoNote {
+  video_note: inputFileLocal,        // ← InputFile，不是对象
+  thumbnail?: inputThumbnail,        // 可选；给了就用它当封面，否则服务端自己抽帧
+  duration, length                    // length = 直径像素
+}
+```
+
+- **不存在 `inputVideoNote` 类**（发 `{@type:'inputVideoNote'}` 报 `Unknown class "inputVideoNote"`；
+  `libtdjson.so` 里 `strings` 也搜不到该类名，只有 `inputMessageVideoNote` / `inputThumbnail not specified`）。
+- 文件字段名必须是 `video_note`：写成 `video` 会被忽略 → 报 **`InputFile is not specified`**（此坑试错 4 次）。
+- `thumbnail` 里传空 path 的 `inputFileLocal` 同样报 `InputFile is not specified`；不需要封面就整个字段别给。
+- 传自己的 `thumbnail` 会用你的图当封面（本次传透明 PNG → 圆形显示纯黑，据此确认封面确实用了上传图）。
 
 ## 1 本期范围
 
 | 项 | 做 | 说明 |
 |---|---|---|
 | 圆形渲染 | ✅ 190×190 圆裁剪封面 + 居中播放钮 + 圆内时长胶囊 | 直径定值（官方 length 档约 200dp） |
-| 时长角标 | ✅ 圆内右下 `0:12` 胶囊 | — |
+| 时长角标 | ✅ 圆内**左下** `0:12` 胶囊（对齐官方） | 初版误放右下，2026-12-16 修正 |
 | 时间/状态 | ✅ 圆下方右对齐 + 勾 | — |
 | 封面预载 | ✅ `video.thumbnail` file 走 THUMBNAIL 优先下载，就绪后 `videoNoteTick` 重绘 | 缺封面时用 `minithumbnail` 直接显示 |
 | 点击播放 | ⚠️ 拉起**全屏播放器**（复用既有 overlay） | 官方是圆内联播放，见 §4 |
@@ -41,11 +55,25 @@ messageVideoNote {
 
 ## 3 验收
 
-- [x] 3.1 圆形封面正确裁剪成圆 + 居中播放钮 + `0:12` 时长胶囊 + 右下时间/勾（截图）
+- [x] 3.1 圆形封面正确裁剪成圆 + 居中播放钮 + 圆内左下 `0:12` 时长胶囊 + 圆下时间/勾（截图 `vn2c/vn4/vn8`）
 - [x] 3.2 `devecocli build` 通过、脱敏扫描 CLEAN、提交
-- [ ] 3.3 **真实 video_note 消息端到端**（收到/发送后圆形显示 + 点击播放）—— **未验证**：
-     测试账号内无 video_note 消息，本机也无 ffmpeg 生成测试视频；圆形成像用临时合成模型验证（已验证后删除）。
-- [ ] 3.4 播放行为 —— 未验证（同上，无可用视频文件）。
+- [x] 3.3 **真实 video_note 消息端到端**：`MessageStore.sendVideoNote` 真机发送成功
+     （`inputMessageVideoNote{video_note:inputFileLocal,duration,length}`）→ 消息以 190vp 圆形渲染 →
+     封面 `video.thumbnail` 下载完成（`file ready`）并绘制 → 圆下时间/勾正常。
+     截图：`vn4.png`、`vn8c.png`（截图目录内）。
+- [x] 3.4 播放行为：点击圆形气泡打开全屏播放器（overlay 标题「圆形视频」+ 关闭按钮 + 进度条），
+     截图 `vn5.png`。播放区显示黑色是因所测视频首帧本身接近全黑（把下载下来的封面缩略图拉出来看，
+     64×64 像素值 `(2,2,2)`，确属素材问题，非渲染缺陷）。
+
+## 3.5 验证素材说明（环境坑）
+
+- `harmonybrew` 装的 ffmpeg 9.1 当前**不可用**：`libavcodec` 硬依赖 `libx265.so.217`（x265 4.3 ABI），
+  而 Cellar 里只剩 4.4（`libx265.so.224`），`symbol x265_api_get_217 not found`。
+  4.3 的 `libx265.a` 是内嵌归档且汇编对象非 PIC，无法就地重建 `.so`。
+  → 需要 `brew install x265@4.3`（或与 ffmpeg 9.1 匹配的 x265）才能自造测试视频。
+- 本次验证改用两份现成素材：Homebrew 测试 fixture `test.mp4`（1.8KB）+ 沙盒里此前下载的真实 mp4。
+- 调试入口（临时菜单项 / 进会话自动发送 / rawfile 落地）**已在验证后全部删除**，只保留
+  `MessageStore.sendVideoNote(chatId, path, thumbPath, duration, length)` 作为 API（供后续录制流程复用）。
 
 ## 4 已知偏差与后续
 
