@@ -860,6 +860,25 @@ export class MessageContent {
     return typeof value === 'boolean' ? value as boolean : false;
   }
 
+  /** 供 VideoNoteModel 复用（同文件外置模型的只读投影） */
+  static asRecordPublic(value: Object | undefined): Record<string, Object> | null {
+    return MessageContent.asRecord(value);
+  }
+
+  static readNumberPublic(source: Record<string, Object>, field: string): number {
+    return MessageContent.readNumber(source, field);
+  }
+
+  static miniDataOfPublic(mini: Object | undefined): string {
+    return MessageContent.miniDataOf(mini);
+  }
+
+  /** message.content 是否为圆形视频（video_note） */
+  static isVideoNote(content: Record<string, Object>): boolean {
+    const note: Record<string, Object> | null = MessageContent.asRecord(content[TdField.VIDEO_NOTE]);
+    return note !== null;
+  }
+
   private static asRecord(value: Object | undefined): Record<string, Object> | null {
     if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
       return value as Record<string, Object>;

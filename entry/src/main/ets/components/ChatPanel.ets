@@ -27,6 +27,7 @@ import { ChatUi } from '../pages/ChatUi';
 import { MessageBubble, MessageBubbleModel, BubbleSendState } from './MessageBubble';
 import { PollModel } from '../core/PollModel';
 import { AlbumItem } from '../core/AlbumModel';
+import { VideoNoteModel } from '../core/VideoNoteModel';
 import { MessageContent, MediaKind, PhotoInfo, VideoInfo, DocumentInfo, VoiceInfo, AudioInfo, AnimationInfo, StickerInfo, ReplyRef } from '../core/MessageContent';
 import { FileDownloadStore, DownloadPriority } from '../core/FileDownloadStore';
 import { NotificationService } from '../core/NotificationService';
@@ -2660,9 +2661,20 @@ export struct ChatPanel {
         bubble.placeholder = '[图片]';
       }
     } else if (kind === MediaKind.VIDEO) {
+      // F09：圆形视频（video_note）单独建模，渲染走圆形气泡
+      if (MessageContent.isVideoNote(content)) {
+        const note: VideoNoteModel | null = VideoNoteModel.of(content);
+        if (note !== null) {
+          bubble.mediaKind = kind;
+          bubble.videoNote = note;
+        } else {
+          bubble.placeholder = '[视频]';
+        }
+      }
       const video: VideoInfo | null = MessageContent.extractVideo(content);
       if (video !== null) {
         bubble.mediaKind = kind;
+        if (bubble.videoNote === null) {
         bubble.videoFileId = video.fileId;
         bubble.videoFileName = video.fileName;
         bubble.videoDurationText = MessageContent.formatDuration(video.durationSeconds);
@@ -2673,6 +2685,7 @@ export struct ChatPanel {
         bubble.videoWidth = video.width;
         bubble.videoHeight = video.height;
         bubble.videoMini = video.miniData.length > 0 ? `data:image/jpeg;base64,${video.miniData}` : '';
+        }
         files.trackFile(video.videoFile);
         files.trackFile(video.thumbFile);
       } else {
