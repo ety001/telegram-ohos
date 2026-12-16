@@ -1489,6 +1489,67 @@ export class MessageStore {
 
   /** @extra 请求 → 原始结果对象（正常 resolve 响应本身；error reject(message)；超时 reject('操作超时')） */
   /**
+   * 发送圆形视频（F09）：inputMessageVideoNote（video_note.video = inputFileLocal）。
+   * 暂无录制入口，仅提供 API（调试/后续录制流程复用）。
+   */
+  sendVideoNote(chatId: number, path: string, thumbPath: string, durationSeconds: number, lengthPx: number): Promise<void> {
+    if (chatId === 0 || path.length === 0) {
+      return Promise.reject(new Error('参数缺失'));
+    }
+    this.actionSeq += 1;
+    const extra: string = `sendVideoNote_${this.actionSeq}`;
+    const content: Record<string, Object> = {
+      ['@type']: 'inputMessageVideoNote',
+      'video_note': { ['@type']: 'inputFileLocal', 'path': path } as Record<string, Object>,
+      'duration': durationSeconds,
+      'length': lengthPx
+    };
+    if (thumbPath.length > 0) {
+      content['thumbnail'] = {
+        ['@type']: 'inputThumbnail',
+        'thumbnail': { ['@type']: 'inputFileLocal', 'path': thumbPath } as Record<string, Object>,
+        'width': 40,
+        'height': 40
+      } as Record<string, Object>;
+    }
+    const request: Record<string, Object> = {
+      ['@type']: 'sendMessage',
+      'chat_id': chatId,
+      'input_message_content': content
+    };
+    request[TdField.EXTRA] = extra;
+    hilog.info(LOG_DOMAIN, TAG, 'sendVideoNote: chat=%{public}d dur=%{public}d len=%{public}d',
+      chatId, durationSeconds, lengthPx);
+    return new Promise<void>((resolve: () => void, reject: (reason: Error) => void): void => {
+      TdUpdateRouter.getInstance().waitForExtra(extra, SEND_TIMEOUT_MS)
+        .then((update: Record<string, Object>): void => {
+          const typeObj: Object | undefined = update[TdField.TYPE];
+          const type: string = typeof typeObj === 'string' ? typeObj as string : '';
+          if (type === ErrorType.INVALID) {
+            const msgObj: Object | undefined = update[TdField.MESSAGE];
+            const msgText: string = typeof msgObj === 'string' ? msgObj : '发送失败';
+            hilog.warn(LOG_DOMAIN, TAG, 'sendVideoNote rejected: %{public}s', msgText);
+            reject(new Error(msgText));
+            return;
+          }
+          const cache: ChatMessageCache = this.ensureCache(chatId);
+          this.insertMessage(cache, update[TdField.MESSAGE] as Record<string, Object>);
+          this.notifyChanged(chatId);
+          resolve();
+        })
+        .catch((): void => {
+          reject(new Error('发送超时'));
+        });
+      try {
+        TdClient.getInstance().send(request);
+      } catch (err) {
+        TdUpdateRouter.getInstance().rejectExtra(extra, 'sendVideoNote send failed');
+        reject(new Error('发送失败'));
+      }
+    });
+  }
+
+  /**
    * 发送相册（F08）：sendMessageAlbum + inputMessagePhoto[]（一次请求生成同 media_album_id 的多条消息）。
    * 响应为 { @type: 'messages', total_count, messages: [...] }，逐条插入缓存。
    */
