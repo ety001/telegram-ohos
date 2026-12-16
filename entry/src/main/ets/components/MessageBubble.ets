@@ -31,6 +31,7 @@ import { StaticMapProvider } from '../core/StaticMapProvider';
 import { WebPageModel } from '../core/WebPageModel';
 import { AlbumItem, AlbumCell, albumCells } from '../core/AlbumModel';
 import { VideoNoteModel } from '../core/VideoNoteModel';
+import { InlineKeyboardModel, BotButton, BotButtonKind } from '../core/InlineKeyboardModel';
 import { ChatUi } from '../pages/ChatUi';
 import { MediaKind } from '../core/MessageContent';
 import { RichSegment } from '../core/RichText';
@@ -134,6 +135,8 @@ export class MessageBubbleModel {
   poll: PollModel | null = null;
   /** 圆形视频（F09；null = 非 video_note） */
   videoNote: VideoNoteModel | null = null;
+  /** 内联键盘（F12；null = 该消息无内联键盘） */
+  botKeyboard: InlineKeyboardModel | null = null;
   /** 相册分组 id（F08；'' = 非相册消息） */
   albumId: string = '';
   /** 相册成员（>=2 时本条渲染为相册气泡；由 ChatPanel 聚合回填） */
@@ -288,6 +291,8 @@ export struct MessageBubble {
   /** 组件入参（非 private：private 成员无法经组件构造器初始化） */
   model: MessageBubbleModel = new MessageBubbleModel();
   /** 失败气泡点击重试回调（ChatPanel 注入，调 MessageStore.retrySend） */
+  onBotButton: (messageId: number, button: BotButton) => void = (messageId: number, button: BotButton): void => {
+  };
   onRetry: (messageId: number) => void = (messageId: number): void => {
   };
   /** 图片全屏查看器回调（M7-B1：传消息 id，宿主组装多图清单并定位） */
@@ -532,6 +537,7 @@ export struct MessageBubble {
   }
 
   build() {
+    Column() {
     Row({ space: 0 }) {
       if (this.model.isOutgoing) {
         Blank()
@@ -673,6 +679,12 @@ export struct MessageBubble {
     // 消息上下文菜单（M6-2）：长按（触屏/触控板）与右键（PC 鼠标）双入口，沿 Index 会话菜单模式
     .bindContextMenu(this.bubbleMenu(), ResponseType.LongPress)
     .bindContextMenu(this.bubbleMenu(), ResponseType.RightClick)
+    // 内联键盘（F12）：挂在本条消息正下方，随气泡同侧对齐
+    if (this.model.botKeyboard !== null) {
+      this.inlineKeyboard()
+    }
+    }
+    .width('100%')
   }
 
   /**
@@ -1995,6 +2007,73 @@ export struct MessageBubble {
   }
 
   // ---------------- 圆形视频（F09） ----------------
+
+  /**
+   * 内联键盘（F12）：机器人消息下方的按钮组。
+   * 官方 tdesktop 形态：与气泡同侧对齐（incoming 让出头像位）；每行按钮等分宽度，
+   * 深色半透明底 + 强调色文字，行/列 4vp 间隙，圆角 8，高 36。
+   *
+   * 宽度：官方跟随消息宽度；ArkUI 里拿不到父级可用宽度，用「最大列数 × 120 + 间隙」
+   * 估算并 clamp 到 [160, 430]（单列短按钮不至于铺满整屏）。
+   */
+  @Builder
+  inlineKeyboard() {
+    Row() {
+      Column({ space: 4 }) {
+        ForEach(this.keyboardRows(), (line: Array<BotButton>, rowIndex: number) => {
+          Row({ space: 4 }) {
+            ForEach(line, (button: BotButton, colIndex: number) => {
+              Text(button.text)
+                .fontSize(14)
+                .fontColor(ChatUi.ACCENT)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .textAlign(TextAlign.Center)
+                .height(36)
+                .layoutWeight(1)
+                .padding({ left: 8, right: 8 })
+                .borderRadius(8)
+                .backgroundColor('#1FFFFFFF')
+                .onClick((): void => {
+                  if (this.selectionMode) {
+                    return;
+                  }
+                  this.onBotButton(this.model.messageId, button);
+                })
+            }, (button: BotButton, colIndex: number) => `${rowIndex}_${colIndex}_${button.text}`)
+          }
+          .width('100%')
+        }, (line: Array<BotButton>, rowIndex: number) => `row_${rowIndex}_${line.length}`)
+      }
+      .width(this.keyboardWidth())
+      .alignItems(HorizontalAlign.Start)
+      .padding(this.model.isOutgoing ? { right: 16 } : { left: 59, right: 16 })
+    }
+    .width('100%')
+    .justifyContent(this.model.isOutgoing ? FlexAlign.End : FlexAlign.Start)
+    .margin({ top: 4 })
+  }
+
+  private keyboardWidth(): number {
+    const keyboard: InlineKeyboardModel | null = this.model.botKeyboard;
+    if (keyboard === null) {
+      return 160;
+    }
+    let cols: number = 1;
+    for (let i = 0; i < keyboard.rows.length; i++) {
+      const n: number = keyboard.rows[i].length;
+      if (n > cols) {
+        cols = n;
+      }
+    }
+    const width: number = cols * 120 + (cols - 1) * 4;
+    return width < 160 ? 160 : (width > 430 ? 430 : width);
+  }
+
+  private keyboardRows(): Array<Array<BotButton>> {
+    const keyboard: InlineKeyboardModel | null = this.model.botKeyboard;
+    return keyboard === null ? [] : keyboard.rows;
+  }
 
   /**
    * 媒体占位气泡（投影失败的媒体）：

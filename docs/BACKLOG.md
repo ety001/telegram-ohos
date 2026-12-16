@@ -33,7 +33,7 @@
 | F09 | 圆形视频（video_note） | `[x]` | 完成：圆裁剪封面 + 播放钮 + 时长胶囊（圆内左下）+ 点击全屏播放（官方为圆内联播放）；真实数据端到端已验证。遗留：录制入口未做；发送侧失败未定位（`filesDir` 复测排除缓存问题，卡 pending / 重试报 `Need full local`，见 `docs/todo/F09-video-note.md` §6.1）。失败态渲染缺陷已修（§6.2：`messageUnsupported` 降级 → 媒体占位气泡 + 完整错误文本） |
 | F10 | 自定义表情（custom emoji） | `[ ]` | 不渲染；连带「表情包信息」菜单项不可做（Linux 该项仅由 CustomEmoji 实体驱动） |
 | F11 | 动画贴纸（tgs/webm 播放） | `[ ]` | 现静态缩略 + 「动效」角标；tgs 需 lottie 依赖、webm 需 VP9 验证 |
-| F12 | 内联键盘 / reply_markup | `[ ]` | 不渲染机器人按钮 |
+| F12 | 内联键盘 / reply_markup | `[~]` | 已实现：`replyMarkupInlineKeyboard` 渲染（行/列、超长省略、incoming 让出头像位）+ callback/url/copy 分发（url 实测拉起浏览器、callback 链路实测通）。**真实机器人消息端到端待验**（本客户端 `searchPublicChat(s)` 超时，拿不到带按钮的机器人消息），见 `docs/todo/F12-inline-keyboard.md` §5 |
 | F13 | 语音转文字（transcribe） | `[ ]` | 无；需 TDLib 转写 API + 结果区 |
 | F14 | 定时发送消息 | `[ ]` | 无 |
 

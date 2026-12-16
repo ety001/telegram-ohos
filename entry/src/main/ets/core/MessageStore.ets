@@ -38,6 +38,7 @@ import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter, TdRouteHandler } from './TdUpdateRouter';
 import { ChatListStore } from './ChatListStore';
 import { TdReq, TdUpdate, TdField, TdMessageContent, TdInputMessage, TdMessageSource, TdSendingState, TdType, ErrorType } from './TdConstants';
+import { CallbackAnswer } from './InlineKeyboardModel';
 
 const TAG: string = 'MessageStore';
 const LOG_DOMAIN: number = 0x0012;
@@ -1716,6 +1717,37 @@ export class MessageStore {
       return request;
     }, `votePoll chat=${chatId} msg=${messageId} poll=${pollId} n=${optionIds.length}`).then((): void => {
     });
+  }
+
+  /**
+   * 内联键盘按钮回传（F12）：getCallbackQueryAnswer(chat_id, message_id, callbackQueryPayloadData{data})。
+   * data 为 bytes 的 base64 字符串，**原样回传**（decode/再 encode 会破坏二进制 payload）。
+   * 应答 callbackQueryAnswer{ text, url, show_alert } 交调用方决定展示方式。
+   */
+  callbackQuery(chatId: number, messageId: number, dataBase64: string): Promise<CallbackAnswer> {
+    return this.requestRecord(TdReq.GET_CALLBACK_QUERY_ANSWER, (extra: string): Record<string, Object> => {
+      const payload: Record<string, Object> = {
+        ['@type']: 'callbackQueryPayloadData',
+        'data': dataBase64
+      };
+      const request: Record<string, Object> = {
+        ['@type']: TdReq.GET_CALLBACK_QUERY_ANSWER,
+        'chat_id': chatId,
+        'message_id': messageId,
+        'payload': payload,
+        '@extra': extra
+      };
+      return request;
+    }, `callbackQuery chat=${chatId} msg=${messageId} bytes=${dataBase64.length}`).then(
+      (answer: Record<string, Object>): CallbackAnswer => {
+        const result: CallbackAnswer = new CallbackAnswer();
+        const textObj: Object | undefined = answer['text'];
+        result.text = typeof textObj === 'string' ? textObj : '';
+        const urlObj: Object | undefined = answer['url'];
+        result.url = typeof urlObj === 'string' ? urlObj : '';
+        result.showAlert = answer['show_alert'] === true;
+        return result;
+      });
   }
 
   private requestRecord(reqType: string, build: (extra: string) => Record<string, Object>,
