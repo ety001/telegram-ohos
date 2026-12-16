@@ -142,6 +142,18 @@ export class MessageContent {
   static readonly PHOTO_MAX_WIDTH: number = 1080;
 
   /** content['@type'] → 媒体分支；文本/未知类型返回 NONE */
+  /**
+   * messageUnsupported：TDLib 无法解析的内容（收到的未知类型消息，或**发送失败后被服务端
+   * 降级的消息**——圆形视频发送失败实测就变成这个）。字段全空，类型信息不可恢复，
+   * 只能按「不支持的消息」形态渲染，不能假装知道原类型。
+   */
+  static isUnsupported(content: Record<string, Object> | null): boolean {
+    if (content === null) {
+      return false;
+    }
+    return content[TdField.TYPE] === 'messageUnsupported';
+  }
+
   static mediaKindOf(content: Record<string, Object> | null): string {
     if (content === null) {
       return MediaKind.NONE;

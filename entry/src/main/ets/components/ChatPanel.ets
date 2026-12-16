@@ -2638,8 +2638,17 @@ export struct ChatPanel {
     }
     const kind: string = MessageContent.mediaKindOf(content);
     if (kind === MediaKind.NONE) {
+      // messageUnsupported（含发送失败被降级的媒体）：保留占位气泡形态，
+      // 至少让用户看到"这里有过一条媒体"而不是退化成文本兜底
+      if (MessageContent.isUnsupported(content)) {
+        bubble.mediaPlaceholder = true;
+        bubble.placeholder = '[不支持的消息]';
+      }
       return; // 文本/未知：原路径
     }
+    // 投影失败的媒体（文件 id 为 0，多见于发送失败/未上传完成）保留媒体形态：
+    // 由下方各分支置 placeholder + 失败标记，末尾统一打上 mediaPlaceholder
+    const noteLike: boolean = MessageContent.isVideoNote(content);
     const files: FileDownloadStore = FileDownloadStore.getInstance();
     bubble.caption = MessageContent.extractCaption(content);
     // M5 富文本：媒体 caption 同为 formattedText（含 entities），切片供气泡渲染
@@ -2755,6 +2764,12 @@ export struct ChatPanel {
         files.trackFile(sticker.stickerFile);
         files.trackFile(sticker.thumbFile);
       }
+    }
+    // 兜底：路过了媒体分支但模型没建起来（file id 0 / 缺尺寸）→ 媒体占位气泡
+    if (bubble.mediaKind === MediaKind.NONE && bubble.placeholder.length > 0) {
+      bubble.mediaKind = kind;
+      bubble.mediaPlaceholder = true;
+      bubble.mediaPlaceholderCircle = noteLike;
     }
   }
 
