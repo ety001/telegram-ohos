@@ -1,0 +1,103 @@
+---
+name: ohos-realdata-verify
+description: "Use when verifying a HarmonyOS/ArkTS feature end-to-end on a real device (2in1/phone/tablet) instead of trusting a synthetic render — driving the app with uitest injection, planting deterministic debug hooks, and reading the real failure text out of TDLib/TDLib-style APIs. Covers why aboutToAppear hooks misfire, why swipe/fling injection does not scroll ArkUI lists, window-focus stealing by DevEco Studio, hilog -r losing startup logs, and how to extract sending_state.error.message."
+---
+
+# 真机端到端验收：怎么把"看起来对"变成"确实对"
+
+合成数据只能证明**渲染器**对，证明不了**链路**对。本工程的教训是：圆形视频用合成模型渲染得像模像样，
+真实消息一进来才发现写入侧 API 结构与读取侧完全不同（F09）。所以每个功能都要有一次真实数据往返。
+
+核心思路：**用一次性调试钩子把"造数据"这一步自动化**，人只负责看结果和读日志。
+
+## 一、调试钩子挂哪里（最容易白跑的一步）
+
+**不要挂 `aboutToAppear` 里读 `this.chatId`。** 以 `ChatPanel` 为例：组件首次创建时
+`@Prop chatId` 可能还是 `0`，真正的会话切换走 `@Watch → switchChat()`。挂在 `aboutToAppear`
+里会出现"有时发得出去、有时静默不发"，且没有任何报错。
+
+正确位置：`switchChat()` 末尾（此时 `activatedChatId` 已赋值、`chatId` 已确定）。
+
+一次性的做法（ArkTS 里没有模块级可变全局，用 `AppStorage`）：
+
+```ts
+const flag: string = `dbg_<feature>_${this.chatId}`;   // 按会话分键，避免跨会话干扰
+if (this.chatId !== 0 && !AppStorage.get<boolean>(flag)) {
+  AppStorage.setOrCreate<boolean>(flag, true);
+  setTimeout((): void => { this.dbgDoSomething(); }, 2000);  // 给会话加载留时间
+}
+```
+
+验证完 **必须删干净**：钩子方法、`AppStorage` 键、临时 import、临时 rawfile 素材。
+`grep -rn "dbg_\|Dbg" entry/src/main/ets` 应为空再提交。
+
+## 二、测试素材怎么送进沙盒
+
+- `hdc file send` **写不进**应用沙盒（`/data/app/el2/100/base/<bundle>/haps/entry/...` → permission denied），
+  `/data/local/tmp` 里的文件**应用读不到**。别在这两条路上浪费时间。
+- 可行路径：把素材放进 `entry/src/main/resources/rawfile/`，运行时用
+  `resourceManager.getRawFileContentSync()` 读出，写到 `context.cacheDir` 再交给业务 API。
+  验证后连同 rawfile 一起删除。
+- 需要现造视频/图片时用 `ffmpeg`（本机 ffmpeg 起不来的两层原因见
+  `docs/todo/F09-video-note.md` §7）。
+
+## 三、uitest 注入的真实行为
+
+| 动作 | 实测结论 |
+|---|---|
+| `uitest uiInput click <x> <y>` | 稳定可用（app 在前台且聚焦时） |
+| `uitest uiInput swipe/drag/fling` | 对本工程 ArkUI `List` **不产生滚动**（多次实测位移为 0） |
+| `uitest uiInput doubleClick <x> <y>` | 点标题栏可最大化窗口，最大化后坐标按 `截图坐标 × density` 换算（本机 1.6125，约 ×3） |
+| `uitest uiInput text` | 只支持中文；ASCII 走 `uinput -K -t 'text'` |
+
+需要"滚到底部"时，与其跟注入较劲，不如**重启 app 再进会话**（进入会话会自动定位到底部），
+或用业务动作（发送一条消息）驱动列表滚动。
+
+## 四、窗口焦点会被抢（点击"无效"的头号原因）
+
+DevEco Studio 与 app 抢焦点时，注入事件落到 DevEco 上，**不报错但完全无效**——表现为
+"点了没反应"，很容易误判成 app 的 bug。
+
+判别方法：`uitest dumpLayout` 拿到的树里若只有 DevEco 的按钮节点，说明 app 根本没在前台。
+
+稳定套路：`devecocli run --skip-build` → 立刻注入点击（此时 app 刚被拉起且聚焦）；
+或先点 app 窗口内部/标题栏激活，再点目标。
+
+## 五、日志：`hilog -r` 的坑
+
+- 在 app 启动**之前**清 buffer，启动阶段日志可能整段丢失，看到"只有 started 一行"是正常现象。
+- 要读启动期日志：先启动 app，再清，再触发动作。
+- 常用：`hdc shell "hilog -x | grep -E 'TAG1|TAG2' | tail -10"`；本工程 `LOG_DOMAIN=0x0012`。
+
+## 六、失败态：把服务端错误文本挖出来
+
+发送类失败（TDLib 的 `updateMessageSendFailed`）**只把错误塞在 message 里**，日志里什么都没有，
+光看 UI 只会看到"卡在发送中/红感叹号"。定位手段：临时在消息入库处打印一次错误文本。
+
+```ts
+// MessageStore.insertMessage 起手处（临时，验证后删）
+const ss = this.readRecord(message, TdField.SENDING_STATE);
+if (ss !== null && ss[TdField.TYPE] === TdSendingState.FAILED) {
+  const err = this.readRecord(ss, 'error');
+  hilog.warn(LOG_DOMAIN, TAG, 'insertFailedMsg id=%{public}d err=%{public}s', id, err?.[TdField.MESSAGE]);
+}
+```
+
+本工程实测到的两类文本（都极有信息量，别猜）：
+
+- `IMAGE_PROCESS_FAILED`：上传成功、服务端转码/抽帧失败。
+- `Need full local (or remote) file ... to be loaded`：TDLib 需要的本地文件当时不可用。
+
+## 七、媒体类"投影失败"要单独立断言
+
+媒体消息的渲染依赖"投影模型"（`VideoNoteModel.of` / `AlbumModel` / `PollModel` …）。
+模型在**文件 id 为 0**（未上传/失败态）时会返回 `null`，一旦 `null` 就会掉进文本兜底
+`[暂不支持的消息类型]`。所以验收要额外看一眼：**失败态/待发送态**下气泡是不是还保持媒体形态。
+只看成功态会漏掉这类问题。
+
+## 八、收尾清单（对应 AGENTS.md 的归档铁律）
+
+1. 结论与坑写进 `docs/todo/Fxx-*.md`（含失败尝试矩阵、未解决项的"下一步查什么"）。
+2. 可复用的方法论追加到本 skill 或相关 skill（别新建重复的）。
+3. `docs/BACKLOG.md` 状态行同步。
+4. 调试脚手架全部删除，`devecocli build` 通过，脱敏扫描 CLEAN，再提交。
