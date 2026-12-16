@@ -30,6 +30,7 @@ import { LocationModel, ContactModel } from '../core/PlaceModel';
 import { StaticMapProvider } from '../core/StaticMapProvider';
 import { WebPageModel } from '../core/WebPageModel';
 import { AlbumItem, AlbumCell, albumCells } from '../core/AlbumModel';
+import { VideoNoteModel } from '../core/VideoNoteModel';
 import { ChatUi } from '../pages/ChatUi';
 import { MediaKind } from '../core/MessageContent';
 import { RichSegment } from '../core/RichText';
@@ -47,6 +48,8 @@ const WEB_CARD_WIDTH: number = 280;
 const WEB_CARD_BIG_HEIGHT: number = 140;
 /** 小图模式缩略图边长（官方 pw = max(_pixw, lineHeight) 约 80） */
 const WEB_CARD_THUMB: number = 80;
+/** 圆形视频直径（官方 length 档约 200dp；定值避免百分比在未定宽气泡里塌陷） */
+const NOTE_SIZE: number = 190;
 /** 相册拼图容器（官方按内容比例，这里固定 300×300 上限内） */
 const ALBUM_WIDTH: number = 300;
 const ALBUM_HEIGHT: number = 300;
@@ -121,6 +124,8 @@ export class MessageBubbleModel {
   placeholder: string = '';
   /** 投票模型（F05；null = 非投票消息） */
   poll: PollModel | null = null;
+  /** 圆形视频（F09；null = 非 video_note） */
+  videoNote: VideoNoteModel | null = null;
   /** 相册分组 id（F08；'' = 非相册消息） */
   albumId: string = '';
   /** 相册成员（>=2 时本条渲染为相册气泡；由 ChatPanel 聚合回填） */
@@ -257,7 +262,8 @@ export class MessageBubbleModel {
       `_${this.groupedWithPrev}_${this.groupedWithNext}_${this.senderName}_${this.senderColor}` +
       `_${this.reactionEmojis.length}_${this.myChosenEmoji}_${this.reactionCounts.join('/')}` +
       `_${this.selectionMode}_${this.selected}_${this.pollKey()}_${this.placeKey()}_${this.webPageKey()}` +
-      `_${this.albumItems.length}_${this.albumItems.length > 0 ? this.albumItems[0].messageId : 0}`;
+      `_${this.albumItems.length}_${this.albumItems.length > 0 ? this.albumItems[0].messageId : 0}` +
+      `_${this.videoNote !== null ? this.videoNote.fileId : 0}`;
   }
 }
 
@@ -362,6 +368,8 @@ export struct MessageBubble {
   @State chatAvatarReady: boolean = false;
   /** 网页预览图本地路径（F07；缩略图或大图下载完成后填入） */
   @State albumTick: number = 0;
+  /** 圆形视频封面重绘信号（F09） */
+  @State videoNoteTick: number = 0;
   @State webImageReady: boolean = false;
   /** 预览图 data URI / file 路径（下载完成后由 store 提供） */
   @State webImageUri: string = '';
@@ -392,6 +400,12 @@ export struct MessageBubble {
           this.albumTick += 1;
           break;
         }
+      }
+    }
+    if (this.model.videoNote !== null && fileId !== 0) {
+      const note: VideoNoteModel = this.model.videoNote as VideoNoteModel;
+      if (note.fileId === fileId || note.thumbFileId === fileId) {
+        this.videoNoteTick += 1;
       }
     }
     if (fileId === this.model.photoFileId && fileId !== 0) {
@@ -467,6 +481,13 @@ export struct MessageBubble {
     if (this.model.photoFileId !== 0 && !store.isReady(this.model.photoFileId) &&
       !store.isFailed(this.model.photoFileId)) {
       store.downloadFile(this.model.photoFileId, DownloadPriority.PHOTO, 0, 0);
+    }
+    // F09：圆形视频封面预载（圆内封面是主要可见内容）
+    if (this.model.videoNote !== null) {
+      const note: VideoNoteModel = this.model.videoNote as VideoNoteModel;
+      if (note.thumbFileId !== 0 && !store.isReady(note.thumbFileId) && !store.isFailed(note.thumbFileId)) {
+        store.downloadFile(note.thumbFileId, DownloadPriority.THUMBNAIL, 0, 0);
+      }
     }
     if (this.model.videoThumbFileId !== 0 && !store.isReady(this.model.videoThumbFileId) &&
       !store.isFailed(this.model.videoThumbFileId)) {
@@ -565,6 +586,8 @@ export struct MessageBubble {
         // 相册（F08）：>=2 张时渲染拼图；单张仍走原图片/视频气泡
         if (this.model.albumItems.length > 1) {
           this.albumBubble()
+        } else if (this.model.videoNote !== null) {
+          this.videoNoteBubble()
         } else if (this.model.location !== null) {
           this.locationBubble()
         } else if (this.model.contact !== null) {
@@ -1959,6 +1982,128 @@ export struct MessageBubble {
       }
       this.handleDocumentClick();
     })
+  }
+
+  // ---------------- 圆形视频（F09） ----------------
+
+  /**
+   * 圆形视频气泡：圆裁剪封面 + 居中播放钮 + 时长角标。
+   * 官方为圆形内联播放（外圈环形进度）；本项目点击拉起全屏播放器（见 F09 文档偏差）。
+   */
+  @Builder
+  videoNoteBubble() {
+    Column() {
+      Stack({ alignContent: Alignment.Center }) {
+        if (this.noteSrc().length > 0) {
+          Image(this.noteSrc())
+            .objectFit(ImageFit.Cover)
+            .width(NOTE_SIZE)
+            .height(NOTE_SIZE)
+            .borderRadius(NOTE_SIZE / 2)
+            .clip(true)
+            .interpolation(ImageInterpolation.High)
+        } else {
+          Column()
+            .width(NOTE_SIZE)
+            .height(NOTE_SIZE)
+            .borderRadius(NOTE_SIZE / 2)
+            .backgroundColor(ChatUi.SEARCH_BG)
+        }
+        // 播放钮（下载中显示进度胶囊）
+        if (this.noteProgressText().length > 0) {
+          Text(this.noteProgressText())
+            .fontSize(11)
+            .fontColor('#FFFFFF')
+            .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+            .borderRadius(9)
+            .backgroundColor('#88000000')
+        } else {
+          Stack({ alignContent: Alignment.Center }) {
+            Circle({ width: 46, height: 46 })
+              .fill('#4D000000')
+            PlayIcon({ iconSize: 18, iconColor: '#FFFFFF' })
+          }
+          .width(46)
+          .height(46)
+        }
+        // 时长角标（圆内底部）
+        if (this.model.videoNote !== null && (this.model.videoNote as VideoNoteModel).durationText.length > 0) {
+          Text((this.model.videoNote as VideoNoteModel).durationText)
+            .fontSize(11)
+            .fontColor('#FFFFFF')
+            .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+            .borderRadius(7)
+            .backgroundColor('#54000000')
+            .position({ x: NOTE_SIZE - 52, y: NOTE_SIZE - 26 })
+        }
+      }
+      .width(NOTE_SIZE)
+      .height(NOTE_SIZE)
+
+      // 时间/状态（圆下）
+      Row({ space: 4 }) {
+        Text(this.model.timeText)
+          .fontSize(12)
+          .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+        if (this.model.isOutgoing) {
+          this.stateMark()
+        }
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.End)
+      .margin({ top: 3 })
+    }
+    .width(NOTE_SIZE)
+    .alignItems(HorizontalAlign.Start)
+    .onClick((): void => {
+      this.handleVideoNoteClick();
+    })
+  }
+
+  /** 圆形视频封面源：缩略图就绪 > minithumbnail > 空（灰底） */
+  private noteSrc(): string {
+    if (this.videoNoteTick < 0) {
+      return '';
+    }
+    if (this.model.videoNote === null) {
+      return '';
+    }
+    const note: VideoNoteModel = this.model.videoNote as VideoNoteModel;
+    const store: FileDownloadStore = FileDownloadStore.getInstance();
+    if (note.thumbFileId !== 0 && store.isReady(note.thumbFileId)) {
+      return store.getReadyUri(note.thumbFileId);
+    }
+    return note.mini;
+  }
+
+  private noteProgressText(): string {
+    if (this.model.videoNote === null) {
+      return '';
+    }
+    const note: VideoNoteModel = this.model.videoNote as VideoNoteModel;
+    const store: FileDownloadStore = FileDownloadStore.getInstance();
+    if (note.thumbFileId === 0 || store.isReady(note.thumbFileId)) {
+      return '';
+    }
+    const progress: number = store.getProgress(note.thumbFileId);
+    return progress > 0 && progress < 100 ? `${progress}%` : '';
+  }
+
+  /** 点击圆形视频：本体就绪 → 全屏播放；否则高优先下载并提示 */
+  private handleVideoNoteClick(): void {
+    if (this.model.videoNote === null) {
+      return;
+    }
+    const note: VideoNoteModel = this.model.videoNote as VideoNoteModel;
+    const store: FileDownloadStore = FileDownloadStore.getInstance();
+    if (store.isReady(note.fileId)) {
+      this.onVideoOpen(store.getLocalPath(note.fileId), '圆形视频');
+      return;
+    }
+    if (note.fileId !== 0) {
+      store.downloadFile(note.fileId, DownloadPriority.USER_ACTION, 0, 0);
+      this.getUIContext().getPromptAction().showToast({ message: '视频下载中…', duration: 1500 });
+    }
   }
 
   // ---------------- 相册拼图（F08） ----------------
