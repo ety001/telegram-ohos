@@ -25,6 +25,8 @@ import { TdField, TdMessageContent, TdSendingState, TdType, TdReq , TdUpdate} fr
 import { RichSegment, RichText } from '../core/RichText';
 import { ChatUi } from '../pages/ChatUi';
 import { MessageBubble, MessageBubbleModel, BubbleSendState } from './MessageBubble';
+import { InlineKeyboardModel, BotButton, BotButtonKind, CallbackAnswer } from '../core/InlineKeyboardModel';
+import { LinkLauncher } from '../core/LinkLauncher';
 import { PollModel } from '../core/PollModel';
 import { AlbumItem } from '../core/AlbumModel';
 import { VideoNoteModel } from '../core/VideoNoteModel';
@@ -378,6 +380,9 @@ export struct ChatPanel {
                   },
                   onRetry: (messageId: number): void => {
                     this.retryMessage(messageId);
+                  },
+                  onBotButton: (messageId: number, button: BotButton): void => {
+                    this.handleBotButton(messageId, button);
                   },
                   onPhotoOpen: (messageId: number): void => {
                     this.openPhotoPreview(messageId);
@@ -2037,6 +2042,53 @@ export struct ChatPanel {
     this.panelKind = PanelKind.NONE;
   }
 
+  /**
+   * 内联键盘按钮分发（F12）：
+   *  - callback → getCallbackQueryAnswer，按应答 text/url/show_alert 展示；
+   *  - url → 系统浏览器；
+   *  - copy → 剪贴板；
+   *  - 其它（switchInline / webApp / buy / loginUrl …）→ 暂不支持提示。
+   */
+  private handleBotButton(messageId: number, button: BotButton): void {
+    if (button.kind === BotButtonKind.URL) {
+      LinkLauncher.open(getContext(this) as common.UIAbilityContext, button.payload);
+      return;
+    }
+    if (button.kind === BotButtonKind.COPY) {
+      const data: pasteboard.PasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, button.payload);
+      pasteboard.getSystemPasteboard().setData(data).then((): void => {
+        this.showToast('已复制');
+      }).catch((): void => {
+        this.showToast('复制失败');
+      });
+      return;
+    }
+    if (button.kind !== BotButtonKind.CALLBACK) {
+      this.showToast('暂不支持该按钮类型');
+      return;
+    }
+    MessageStore.getInstance().callbackQuery(this.chatId, messageId, button.payload).then(
+      (answer: CallbackAnswer): void => {
+        if (answer.showAlert && answer.text.length > 0) {
+          this.getUIContext().showAlertDialog({
+            message: answer.text,
+            confirm: {
+              value: '确定',
+              action: (): void => {
+              }
+            }
+          });
+        } else if (answer.text.length > 0) {
+          this.showToast(answer.text);
+        }
+        if (answer.url.length > 0) {
+          LinkLauncher.open(getContext(this) as common.UIAbilityContext, answer.url);
+        }
+      }).catch((reason: string): void => {
+        this.showToast(reason);
+      });
+  }
+
   private showToast(message: string): void {
     this.getUIContext().getPromptAction().showToast({
       message: message,
@@ -2599,6 +2651,10 @@ export struct ChatPanel {
     // M7-D1：reactions 投影（interaction_info.reactions.messageReactions.reactions，
     // 仅 reactionTypeEmoji 类型；customEmoji v1 跳过）
     ChatPanel.attachReactions(bubble, message);
+    // 内联键盘（F12）：仅已确认的消息（本地占位 id ≤ 0 时 markup 尚未落库）
+    if (bubble.messageId > 0) {
+      bubble.botKeyboard = InlineKeyboardModel.of(message);
+    }
     bubble.highlighted = this.highlightMessageId !== 0 && bubble.messageId === this.highlightMessageId;
     bubble.styleKey = `${RichText.fingerprint(bubble.segments)}_${RichText.fingerprint(bubble.captionSegments)}`;
     const state: Record<string, Object> | null = ChatPanel.asRecord(message[TdField.SENDING_STATE]);

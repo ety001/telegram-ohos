@@ -51,6 +51,9 @@ export class TdReq {
   // 1.8.63 schema：setChatNotificationSettings(chat_id:int53, notification_settings:chatNotificationSettings)
   static readonly SET_CHAT_NOTIFICATION_SETTINGS: string = 'setChatNotificationSettings';
   static readonly SET_POLL_ANSWER: string = 'setPollAnswer'; // F05：poll_id + option_ids（空数组=收回）
+  // 内联键盘（F12）：getCallbackQueryAnswer(chat_id, message_id, payload:callbackQueryPayloadData{data})
+  // 应答 callbackQueryAnswer{ text, url, show_alert }；data 为 bytes(base64)，原样回传
+  static readonly GET_CALLBACK_QUERY_ANSWER: string = 'getCallbackQueryAnswer';
   // 1.8.63 schema：deleteChat(chat_id:int53)——群聊将同时删除所有成员的会话（can_be_deleted_for_all_users 判定）
   static readonly DELETE_CHAT: string = 'deleteChat';
   // 消息操作（M6-2）
@@ -417,6 +420,8 @@ export class TdField {
   static readonly FORCE_READ: string = 'force_read';
   static readonly SOURCE: string = 'source';
   static readonly INPUT_MESSAGE_CONTENT: string = 'input_message_content';
+  // 内联键盘（F12；1.8.63 message.reply_markup: ReplyMarkup）
+  static readonly REPLY_MARKUP: string = 'reply_markup';
   // 投票字段（F05；1.8.63 poll / pollOption / inputMessagePoll / inputPollOption）
   static readonly POLL_ID: string = 'poll_id';
   /** poll.type（PollType 对象字段；注意不是 '@type'——那是对象类名） */
