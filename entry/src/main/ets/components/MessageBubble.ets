@@ -122,6 +122,14 @@ export class MessageBubbleModel {
   caption: string = '';
   /** voice/animation/sticker/audio/未知类型占位文案 */
   placeholder: string = '';
+  /**
+   * 媒体投影失败（文件 id 为 0 / 缺尺寸，典型是发送失败或尚未上传完成）：
+   * 仍按媒体形态渲染灰底占位 + 失败标记，**不退化成文本兜底**，
+   * 让用户看得出自己发的是什么类型（对齐官方失败态）。
+   */
+  mediaPlaceholder: boolean = false;
+  /** 占位是否按圆形渲染（video_note 投影失败） */
+  mediaPlaceholderCircle: boolean = false;
   /** 投票模型（F05；null = 非投票消息） */
   poll: PollModel | null = null;
   /** 圆形视频（F09；null = 非 video_note） */
@@ -588,6 +596,8 @@ export struct MessageBubble {
           this.albumBubble()
         } else if (this.model.videoNote !== null) {
           this.videoNoteBubble()
+        } else if (this.model.mediaPlaceholder) {
+          this.mediaPlaceholderBubble()
         } else if (this.model.location !== null) {
           this.locationBubble()
         } else if (this.model.contact !== null) {
@@ -1987,6 +1997,90 @@ export struct MessageBubble {
   // ---------------- 圆形视频（F09） ----------------
 
   /**
+   * 媒体占位气泡（投影失败的媒体）：
+   * 发送失败/未完成时文件 id 常为 0，模型投影会返回 null；此前的实现直接掉进
+   * textBubble() 兜底，显示「[暂不支持的消息类型]」——用户看不出自己发的是什么。
+   * 这里保留媒体形态（灰底方块／圆形 + 类型占位文案）+ 失败原因 + 重试。
+   */
+  @Builder
+  mediaPlaceholderBubble() {
+    Column() {
+      Stack({ alignContent: Alignment.Center }) {
+        if (this.model.mediaPlaceholderCircle) {
+          Circle({ width: NOTE_SIZE, height: NOTE_SIZE })
+            .fill(ChatUi.SEARCH_BG)
+        } else {
+          Column()
+            .width(this.placeholderWidth())
+            .height(this.placeholderHeight())
+            .borderRadius(10)
+            .backgroundColor(ChatUi.SEARCH_BG)
+        }
+        Text(this.model.placeholder)
+          .fontSize(13)
+          .fontColor(ChatUi.TEXT_SECONDARY)
+      }
+      .width(this.model.mediaPlaceholderCircle ? NOTE_SIZE : this.placeholderWidth())
+      .height(this.model.mediaPlaceholderCircle ? NOTE_SIZE : this.placeholderHeight())
+
+      Row({ space: 4 }) {
+        if (this.model.sendState === BubbleSendState.FAILED) {
+          Text(this.model.errorText.length > 0 ? this.model.errorText : '发送失败')
+            .fontSize(10)
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .constraintSize({ maxWidth: 200 })
+            .fontColor(ChatUi.BUBBLE_ERROR)
+        }
+        Text(this.model.timeText)
+          .fontSize(12)
+          .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+        this.stateMark()
+      }
+      .margin({ top: 4 })
+    }
+    // 不写 width('100%')：会让气泡撑到父级最大宽度（实测 860vp，远超 430 上限），
+    // 由 alignItems 决定占位块与状态行的左右对齐即可
+    .alignItems(this.model.isOutgoing ? HorizontalAlign.End : HorizontalAlign.Start)
+    // 与其它气泡一致的容器样式（底色/圆角/内距/描边/宽度上限）
+    .constraintSize({ maxWidth: 430 })
+    .padding({ left: 11, right: 11, top: 8, bottom: 8 })
+    .borderRadius(this.groupedRadius())
+    .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
+    .border(this.bubbleBorder())
+    .onClick((): void => {
+      if (this.selectionMode) {
+        return;
+      }
+      if (this.model.sendState === BubbleSendState.FAILED && this.model.canRetry) {
+        this.onRetry(this.model.messageId);
+      }
+    })
+  }
+
+  private placeholderWidth(): number {
+    const kind: string = this.model.mediaKind;
+    if (kind === MediaKind.DOCUMENT || kind === MediaKind.VOICE || kind === MediaKind.AUDIO) {
+      return 240;
+    }
+    if (kind === MediaKind.STICKER) {
+      return 160;
+    }
+    return 220;
+  }
+
+  private placeholderHeight(): number {
+    const kind: string = this.model.mediaKind;
+    if (kind === MediaKind.DOCUMENT || kind === MediaKind.VOICE || kind === MediaKind.AUDIO) {
+      return 56;
+    }
+    if (kind === MediaKind.STICKER) {
+      return 160;
+    }
+    return 150;
+  }
+
+  /**
    * 圆形视频气泡：圆裁剪封面 + 居中播放钮 + 时长角标。
    * 官方为圆形内联播放（外圈环形进度）；本项目点击拉起全屏播放器（见 F09 文档偏差）。
    */
@@ -2603,9 +2697,9 @@ export struct MessageBubble {
             if (this.model.sendState === BubbleSendState.FAILED) {
               Text(this.model.errorText.length > 0 ? this.model.errorText : '发送失败')
                 .fontSize(10)
-                .maxLines(1)
+                .maxLines(2)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
-                .constraintSize({ maxWidth: 120 })
+                .constraintSize({ maxWidth: 200 })
                 .fontColor(ChatUi.BUBBLE_ERROR)
             }
             if (this.model.edited) {

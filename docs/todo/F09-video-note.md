@@ -97,11 +97,51 @@ ffmpeg 修好后（见 §7）用标准 H.264 方形短视频发圆形视频，�
 与 F08 相册那次 `sending_state=failed`（见 `F08-media-album.md` §5 末条）同族，均属"上传成功、
 服务端转码/抽帧失败"，待专项排查；两处已互相交叉引用。
 
-**附带发现（待修）**：失败态的媒体消息在聊天区被渲染成文本兜底「暂不支持的浏览消息」，
-而 F08 相册失败态走的是"媒体气泡 + 红感叹号"。失败态应统一走媒体气泡的错误标记，
-不应退化成"不支持的消息类型"文本。
-可能方向：TDLib 1.8.63 对 video note 的本地预处理（是否要求客户端补齐 thumbnail / 转封装）、
-或该 DC 对 h264 profile 的挑剔。**渲染与播放不受此影响**。
+### 6.1 复测（filesDir 持久路径 + 失败用例，2026-12-16 晚）
+
+| 用例 | 路径 | 结果 |
+|---|---|---|
+| 49KB ffmpeg 方形 mp4 + 40×40 png 封面 | `filesDir/dbg_vn.mp4`（持久，排除"被清盘"） | 仍停在发送中（时钟），2h 未落地，**不报错也不成功** |
+| 不存在的路径 | `filesDir/no_such_vn.mp4` | 客户端直接拒：`Can't find real file path`（**未创建消息**，无气泡） |
+
+结论修正：
+1. **失败态文案里的 `Need full local (or remote) file ...` 不是首因**，而是**重试路径**的错误
+   （原文件已不在/路径失效）；首因仍是上传后在服务端的处理。
+2. `filesDir` 与 `cacheDir` 无差别 → 排除"缓存被清导致发送失败"这一假设。
+3. 目前这批 ffmpeg 素材停在 **pending 且长时间不落地**（upload 未完成或服务端无回应），
+   而当天更早同一个账号发 13MB 真视频是成功的 → 更像**当前网络/DC 上传通道问题**，
+   与素材本身的 `IMAGE_PROCESS_FAILED`（更早的失败）需分开定位。
+4. `MessageStore.sendVideoNote` 的 promise 侧会在 `SEND_TIMEOUT` 后 reject（日志 `发送超时`），
+   但消息本身仍可能随后被服务端接受 → 该 promise 只用于提示，**不可作为发送成功判据**。
+
+**下一步定位方向**（未解决，留给专项任务）：
+- 开 TDLib verbose 日志（`setLogVerbosityLevel 5`）看 `uploadFile` 的 part 进度与 `updateFile`，
+  确认是"上传没跑完"还是"上传完服务端拒绝"。
+- 用 `sendVideoNote` 发一个**真机相机拍的**方形小视频（同链路、不同素材）做对照。
+- 若确认是素材/编码问题：试着不传 thumbnail，或改用 `inputMessageVideo` 发一遍看是否同错。
+
+### 6.2 失败态渲染缺陷（已修）
+
+原实现：媒体投影返回 null（file id 为 0 或内容被 TDLib 降级）时，气泡退化成 `textBubble()`
+兜底文案「[暂不支持的消息类型]」，且错误文本被 `maxWidth:120 + maxLines:1` 截断成
+`Need full local (or …`——用户看不出自己发的是什么、也读不到失败原因。
+
+实测根因（本轮拿到确证）：**TDLib 把发送失败的 video note 消息的 content 换成了
+`messageUnsupported`**（`dbgFailedMsg ... ctype=messageUnsupported text=0 ph=0 mk=none`），
+类型信息在服务端侧已不可恢复——所以不可能还原成"圆形视频"形态，只能给"媒体占位"形态。
+
+修复（跨媒体统一）：
+- `MessageBubbleModel` 增 `mediaPlaceholder` / `mediaPlaceholderCircle`；
+- `ChatPanel.attachMedia` 末尾兜底：媒体分支走过但模型没建起来（`mediaKind` 仍 none 且有占位文案）
+  → 打上 `mediaPlaceholder`；
+- `MessageContent.isUnsupported()` → `messageUnsupported` 也走占位气泡（文案「[不支持的消息]」）；
+- `MessageBubble.mediaPlaceholderBubble()`：与其它气泡同一套容器样式（430 上限/圆角/内距/底色/描边）
+  + 灰底占位块（图片·视频 220×150、文件·语音 240×56、贴纸 160×160、圆形视频按圆）+ 失败原因（`maxWidth:200/2 行`）
+  + 时间 + 红感叹号；点击失败态 = 重试。
+- 顺带把文本兜底的 `errorText` 约束从 120/1 行放宽到 200/2 行。
+
+验收：真机复看 5:38 那条失败消息，现为「蓝底气泡 + 灰盒 [不支持的消息] + 两行错误原因 + 5:38 + 🔴」，
+不再是文本兜底（截图 `j4c.png`）。
 
 ## 7 环境修复记录（ffmpeg）
 

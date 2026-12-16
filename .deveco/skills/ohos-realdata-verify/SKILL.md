@@ -53,6 +53,15 @@ if (this.chatId !== 0 && !AppStorage.get<boolean>(flag)) {
 需要"滚到底部"时，与其跟注入较劲，不如**重启 app 再进会话**（进入会话会自动定位到底部），
 或用业务动作（发送一条消息）驱动列表滚动。
 
+需要看**历史消息**（注入滚不上去）时，最省事的是临时加一行钩子把列表拉到目标位置：
+
+```ts
+setTimeout((): void => { this.scroller.scrollToIndex(0, false); }, 1500);  // 0 = 顶部
+```
+
+**别用 `uitest uiInput keyEvent 1`（BACK）当"收起弹层"**：它会把当前 app 窗口关掉/失焦，
+再截图拿到的是背后别的应用（本轮踩过，误以为 app 崩了）。收起菜单用 `click` 点空白处。
+
 ## 四、窗口焦点会被抢（点击"无效"的头号原因）
 
 DevEco Studio 与 app 抢焦点时，注入事件落到 DevEco 上，**不报错但完全无效**——表现为
@@ -87,6 +96,9 @@ if (ss !== null && ss[TdField.TYPE] === TdSendingState.FAILED) {
 
 - `IMAGE_PROCESS_FAILED`：上传成功、服务端转码/抽帧失败。
 - `Need full local (or remote) file ... to be loaded`：TDLib 需要的本地文件当时不可用。
+  注意：这条多见于**重试**路径（原文件已不在），容易被误当成首因。
+- `Can't find real file path`：客户端在发请求前就拒了（路径不存在）——**不会创建消息、不会出现气泡**，
+  所以拿它验证"失败态渲染"是拿不到的。
 
 ## 七、媒体类"投影失败"要单独立断言
 
@@ -94,6 +106,12 @@ if (ss !== null && ss[TdField.TYPE] === TdSendingState.FAILED) {
 模型在**文件 id 为 0**（未上传/失败态）时会返回 `null`，一旦 `null` 就会掉进文本兜底
 `[暂不支持的消息类型]`。所以验收要额外看一眼：**失败态/待发送态**下气泡是不是还保持媒体形态。
 只看成功态会漏掉这类问题。
+
+更狠的一层（本轮血泪）：**发送失败的媒体可能连 content 都被 TDLib 换掉**——失败的 video note 实测
+变成 `messageUnsupported`（`ctype=messageUnsupported, text=0, ph=0`），类型信息在服务端已不可恢复。
+所以"失败态还原成原媒体形态"这个目标本身不成立，正确做法是**媒体占位形态**
+（灰底块 + 类型/不支持文案 + 红感叹号 + 可读的失败原因），并把 `messageUnsupported` 也算进占位分支。
+判定方法：在失败分支临时打一行 `ctype` 日志，一眼就能看出是不是被降级了。
 
 ## 八、收尾清单（对应 AGENTS.md 的归档铁律）
 
