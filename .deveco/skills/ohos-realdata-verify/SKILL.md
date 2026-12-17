@@ -204,6 +204,22 @@ hdc shell "uitest dumpLayout -p /data/local/tmp/l.json" && hdc file recv ...
 顺带：跨模块共享的全局单例不可靠（UIAbility 侧与页面侧观察到不同实例/状态），
 全局态放 `AppStorage.setOrCreate/get` 最稳。
 
+## 十二、`@Builder` 复用与 `if` 条件里的两个"点击/刷新不生效"
+
+**坑 1：`if` 条件里直接调普通 getter → 永不重算。**
+`if (this.searchText.length === 0 && ChatStore.getInstance().count() > 0)`：
+后半个条件是普通函数调用，不参与脏检查，仓库变了界面也不变。
+→ 把仓库数值落到 `@State` 字段（观察者回调里同步赋值），条件只读 `@State`。
+
+**坑 2：在另一个 `@Builder` 的 `if` 分支里复用子 `@Builder`，其 `onClick` 不响应。**
+实测：`chatListColumn()` 里 `if (open) { panel() } else { Column{ List{ ForEach{ chatRow(item) } } } }`，
+`chatRow` 自带 `Row().onClick` 在主列表正常，在 `panel()` 的 List 里点不动（hilog 无输出）。
+→ 在 `ListItem` 上补一份 `.onClick(...)` 就恢复正常；不必改子 builder。
+
+**坑 3："选中项被立刻清掉"**：列表页常有「仓库更新时校验选中 id 仍在列表」的守卫，
+把会话挪到别的 chat list（归档/文件夹）后会立刻被清空、右侧面板回空态。
+→ 校验范围要覆盖该会话**可能所在的全部列表**。
+
 ## 八、收尾清单（对应 AGENTS.md 的归档铁律）
 
 1. 结论与坑写进 `docs/todo/Fxx-*.md`（含失败尝试矩阵、未解决项的"下一步查什么"）。

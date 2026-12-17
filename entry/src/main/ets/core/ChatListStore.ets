@@ -44,6 +44,8 @@ export class ChatListStore {
   private chatById: Map<number, Record<string, Object>> = new Map();
   /** chatListMain 有序 chatId 列表：(order, chat_id) 降序 */
   private orderedIds: Array<number> = [];
+  /** F15：chatListArchive 有序 chatId 列表（同样 (order, chat_id) 降序） */
+  private archivedIds: Array<number> = [];
   private observers: Array<ChatListObserver> = [];
   private started: boolean = false;
   private firstPageLoaded: boolean = false;
@@ -326,6 +328,43 @@ export class ChatListStore {
 
   getCount(): number {
     return this.orderedIds.length;
+  }
+
+  // ---------------- F15 归档 ----------------
+
+  /** 归档列表（已归档会话的 chatId，按归档顺序降序） */
+  getArchivedIds(): Array<number> {
+    return this.archivedIds;
+  }
+
+  archivedCount(): number {
+    return this.archivedIds.length;
+  }
+
+  /** 是否已归档（chatListArchive 有 order） */
+  isArchived(chatId: number): boolean {
+    const chat: Record<string, Object> | undefined = this.chatById.get(chatId);
+    if (chat === undefined) {
+      return false;
+    }
+    return this.readOrderIn(chat, 'archive') > 0;
+  }
+
+  /**
+   * 归档 / 取消归档。结果由 updateChatPosition 驱动（两个列表各自 order 变化 →
+   * insertOrdered 同步两个列表），本地不改状态。
+   */
+  setArchived(chatId: number, archived: boolean): void {
+    if (chatId === 0 || !this.started) {
+      return;
+    }
+    const list: Record<string, Object> = { ['@type']: archived ? TdChatList.ARCHIVE : TdChatList.MAIN };
+    const request: Record<string, Object> = {
+      ['@type']: TdReq.ADD_CHAT_TO_LIST,
+      'chat_id': chatId,
+      'chat_list': list
+    };
+    this.sendChatAction(request, archived ? 'archive' : 'unarchive', chatId);
   }
 
   getTitle(chatId: number): string {
@@ -735,7 +774,11 @@ export class ChatListStore {
       return;
     }
     const position: Record<string, Object> | null = this.readRecord(update, TdField.POSITION);
-    if (position === null || !this.isMainList(position)) {
+    if (position === null) {
+      return;
+    }
+    const key: string = this.listKey(position);
+    if (key !== 'main' && key !== 'archive') {
       return;
     }
     const chat: Record<string, Object> | undefined = this.chatById.get(chatId);
@@ -874,14 +917,18 @@ export class ChatListStore {
   /** 全量重建（首屏 chats 结果 / 兜底）：O(n log n) */
   private rebuildOrdered(): void {
     this.orderedIds = [];
+    this.archivedIds = [];
     this.chatById.forEach((chat: Record<string, Object>, chatId: number): void => {
-      const order: number = this.readMainOrder(chat);
-      if (order > 0) {
+      if (this.readOrderIn(chat, 'main') > 0) {
         this.orderedIds.push(chatId);
+      }
+      if (this.readOrderIn(chat, 'archive') > 0) {
+        this.archivedIds.push(chatId);
       }
     });
     const store: ChatListStore = this;
-    this.orderedIds.sort((a: number, b: number): number => store.compareChat(a, b));
+    this.orderedIds.sort((a: number, b: number): number => store.compareChat(a, b, 'main'));
+    this.archivedIds.sort((a: number, b: number): number => store.compareChat(a, b, 'archive'));
   }
 
   /**
@@ -889,35 +936,42 @@ export class ChatListStore {
    * 常见更新（新消息）把会话移向顶部 → 从头扫描近似 O(1)；最坏 O(n)，千级会话可接受（M2 取舍）。
    */
   private insertOrdered(chatId: number): void {
-    const index: number = this.orderedIds.indexOf(chatId);
+    this.insertIntoList(chatId, 'main');
+    this.insertIntoList(chatId, 'archive');
+  }
+
+  /** 把会话重排进指定列表（order 为 0 时从该列表移除） */
+  private insertIntoList(chatId: number, key: string): void {
+    const target: Array<number> = key === 'main' ? this.orderedIds : this.archivedIds;
+    const index: number = target.indexOf(chatId);
     if (index >= 0) {
-      this.orderedIds.splice(index, 1);
+      target.splice(index, 1);
     }
     const chat: Record<string, Object> | undefined = this.chatById.get(chatId);
     if (chat === undefined) {
       return;
     }
-    if (this.readMainOrder(chat) <= 0) {
-      return; // order==0：不在主列表（移出/归档）
+    if (this.readOrderIn(chat, key) <= 0) {
+      return; // order==0：不在该列表（移出/归档）
     }
-    for (let i: number = 0; i < this.orderedIds.length; i++) {
+    for (let i: number = 0; i < target.length; i++) {
       // compareChat(a, b) = order(b) - order(a)（正值表示 b 应排在 a 前）。
       // 降序列表：已有项 order >= 新项（compare <= 0）→ 继续后移；否则插到该位置。
-      if (this.compareChat(this.orderedIds[i], chatId) <= 0) {
+      if (this.compareChat(target[i], chatId, key) <= 0) {
         continue;
       }
-      this.orderedIds.splice(i, 0, chatId);
+      target.splice(i, 0, chatId);
       return;
     }
-    this.orderedIds.push(chatId);
+    target.push(chatId);
   }
 
   /** (order, chat_id) 降序比较器：返回负值表示 a 应排在 b 前 */
-  private compareChat(a: number, b: number): number {
+  private compareChat(a: number, b: number, key: string): number {
     const chatA: Record<string, Object> | undefined = this.chatById.get(a);
     const chatB: Record<string, Object> | undefined = this.chatById.get(b);
-    const orderA: number = chatA === undefined ? 0 : this.readMainOrder(chatA);
-    const orderB: number = chatB === undefined ? 0 : this.readMainOrder(chatB);
+    const orderA: number = chatA === undefined ? 0 : this.readOrderIn(chatA, key);
+    const orderB: number = chatB === undefined ? 0 : this.readOrderIn(chatB, key);
     if (orderA !== orderB) {
       return orderB - orderA;
     }
@@ -945,6 +999,11 @@ export class ChatListStore {
   }
 
   private readMainOrder(chat: Record<string, Object>): number {
+    return this.readOrderIn(chat, 'main');
+  }
+
+  /** 某列表里的 order（0 = 不在该列表） */
+  private readOrderIn(chat: Record<string, Object>, key: string): number {
     const positionsObj: Object | undefined = chat[TdField.POSITIONS];
     if (!Array.isArray(positionsObj)) {
       return 0;
@@ -952,7 +1011,7 @@ export class ChatListStore {
     const positions: Array<Object> = positionsObj as Array<Object>;
     for (const item of positions) {
       const position: Record<string, Object> | null = this.asRecord(item);
-      if (position === null || !this.isMainList(position)) {
+      if (position === null || this.listKey(position) !== key) {
         continue;
       }
       const order: Object | undefined = position[TdField.ORDER];
@@ -974,7 +1033,7 @@ export class ChatListStore {
     const positions: Array<Object> = Array.isArray(positionsObj) ? positionsObj as Array<Object> : [];
     for (let i: number = 0; i < positions.length; i++) {
       const existing: Record<string, Object> | null = this.asRecord(positions[i]);
-      if (existing !== null && this.isMainList(existing) === this.isMainList(position)) {
+      if (existing !== null && this.listKey(existing) === this.listKey(position)) {
         positions[i] = position;
         chat[TdField.POSITIONS] = positions;
         return;
@@ -993,12 +1052,27 @@ export class ChatListStore {
   }
 
   private isMainList(position: Record<string, Object>): boolean {
+    return this.listKey(position) === 'main';
+  }
+
+  /** 列表标识：'main' / 'archive' / `folder:<id>` / ''（未知列表） */
+  private listKey(position: Record<string, Object>): string {
     const list: Record<string, Object> | null = this.readRecord(position, TdField.LIST);
     if (list === null) {
-      return false;
+      return '';
     }
     const typeObj: Object | undefined = list[TdField.TYPE];
-    return typeObj === TdChatList.MAIN;
+    if (typeObj === TdChatList.MAIN) {
+      return 'main';
+    }
+    if (typeObj === TdChatList.ARCHIVE) {
+      return 'archive';
+    }
+    if (typeObj === TdChatList.FOLDER) {
+      const id: number = this.readNumber(list, 'folder_id');
+      return `folder:${id}`;
+    }
+    return '';
   }
 
   // ---------------- 工具 ----------------

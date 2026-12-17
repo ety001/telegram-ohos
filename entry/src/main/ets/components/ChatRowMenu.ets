@@ -52,6 +52,15 @@ export function chatRowMenuBuilder(item: ChatRowModel, handlers: ChatRowMenuHand
       .onClick((): void => {
         ChatListStore.getInstance().togglePinned(item.chatId);
       })
+    // 归档 / 取消归档（F15）：官方顺序在「查看资料」之后、静音之前
+    MenuItem({
+      content: ChatListStore.getInstance().isArchived(item.chatId) ? '取消归档' : '归档',
+      symbolStartIcon: rowMenuIcon($r('sys.symbol.archivebox'), ChatUi.TEXT_PRIMARY)
+    })
+      .contentFontColor(ChatUi.TEXT_PRIMARY)
+      .onClick((): void => {
+        ChatListStore.getInstance().setArchived(item.chatId, !ChatListStore.getInstance().isArchived(item.chatId));
+      })
     MenuItem({
       content: '查看资料',
       symbolStartIcon: rowMenuIcon($r('sys.symbol.person_crop_circle_fill'), ChatUi.TEXT_PRIMARY)
