@@ -43,7 +43,7 @@ import { TdType } from '../core/TdConstants';
 import { PlayIcon, PauseIcon } from './Icons';
 /** 气泡尾巴是否绘制：ArkUI Path 裁剪问题未解决前停用（见 tailOverlay TODO）。
  *  尾巴不画时不能把尾侧底角归零，否则自己发的消息右下角是直角、像被切掉。 */
-const TAIL_RENDERED: boolean = false;
+const TAIL_RENDERED: boolean = true;
 /** 网页预览卡片尺寸（官方受 msgMaxWidth 430 约束，这里取 280 的紧凑卡片宽） */
 const WEB_CARD_WIDTH: number = 280;
 const WEB_CARD_BIG_HEIGHT: number = 140;
@@ -659,13 +659,10 @@ export struct MessageBubble {
       .margin({ top: this.model.groupedWithPrev ? 10 : 8, bottom: this.model.groupedWithPrev ? 6 : 8 })
       // 跳转高亮（M6-2/5）：短暂强调背景色（与气泡自身底色叠加由透明度保证可辨识）
       .backgroundColor(this.model.highlighted ? ChatUi.HIGHLIGHT_BG : Color.Transparent)
-      // 尾巴用 overlay 绘制，避免父级裁剪；直边贴气泡侧缘，外弧向外下方收尾
-      // TODO(M7-Q6)：ArkUI Path 在 overlay/Stack 内会被按组件框缩放+裁剪，9×18 轮廓只渲染出约 5×11
-      // 的残片（见 zoom_tail3 实测）。待参考端可用后改用 Shape+viewPort 或并入气泡单一 Path 再启用。
-      // .overlay(this.tailOverlay(), {
-      //   align: this.model.isOutgoing ? Alignment.BottomEnd : Alignment.BottomStart,
-      //   offset: { x: this.model.isOutgoing ? 9 : -9, y: 0 }
-      // })
+      // 尾巴：overlay 贴在气泡底角外侧（Path 命令铺满 6×10 声明框，故不再被裁成残片）
+      .overlay(this.tailOverlay(), {
+        align: this.model.isOutgoing ? Alignment.BottomEnd : Alignment.BottomStart
+      })
       }
       if (!this.model.isOutgoing) {
         Blank()
@@ -788,7 +785,7 @@ export struct MessageBubble {
    * 尾挂在 sender 侧底角：该角归零与尾图无缝衔接。
    */
   private tailVisible(): boolean {
-    if (this.model.groupedWithNext) {
+    if (this.model.groupedWithNext || this.model.reactionEmojis.length > 0) {
       return false;
     }
     return this.model.mediaKind === MediaKind.NONE ||
@@ -797,18 +794,21 @@ export struct MessageBubble {
       this.model.mediaKind === MediaKind.AUDIO;
   }
 
-  /** 尾巴轮廓（overlay 绘制）：宽 9 高 18，直边贴气泡侧缘，外弧自顶向外下方展开 */
+  /**
+   * 气泡尾巴（tdesktop Resources/icons/bubble_tail.png 的 alpha 轮廓，@2x 12×20px = 6×10vp）。
+   * 形状：右缘贴气泡侧边、下缘贴气泡底边，外缘自底部向左（外）上方收成弧。
+   * 命令墨迹必须铺满 6×10 声明框（Path 按命令坐标直接绘制且按自身框裁剪，见 arkui-shape-icons）。
+   */
   @Builder
   tailOverlay() {
     if (this.tailVisible()) {
-      Path()
-        .width(9)
-        .height(18)
-        .commands(this.model.isOutgoing ?
-          'M0 0 V18 C0.3 15 1 11.5 2.2 8.6 C3.2 6 4.8 3.4 6.6 1.4 C7.3 0.6 6.6 0 6 0 Z' :
-          'M9 0 V18 C8.7 15 8 11.5 6.8 8.6 C5.8 6 4.2 3.4 2.4 1.4 C1.7 0.6 2.4 0 3 0 Z')
-        .fill(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
-        .strokeWidth(0)
+      Image(this.model.isOutgoing ? $rawfile('bubble_tail_out.svg') : $rawfile('bubble_tail_in.svg'))
+        .width(6)
+        .height(10)
+        .objectFit(ImageFit.Fill)
+        .fillColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
+        .translate({ x: this.model.isOutgoing ? 6 : -6 })
+        .draggable(false)
     }
   }
 
