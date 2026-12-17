@@ -72,6 +72,8 @@ export class TdReq {
   // TextRequired/Ok；getMessageReadDate 五态：Read/Unread/TooOld/双方隐私限制）
   static readonly REPORT_CHAT: string = 'reportChat';
   static readonly GET_MESSAGE_READ_DATE: string = 'getMessageReadDate';
+  /** F23：消息属性（服务端权威的 can_be_edited / can_be_forwarded / can_be_replied …） */
+  static readonly GET_MESSAGE_PROPERTIES: string = 'getMessageProperties';
   // 1.8.63 schema：translateText(text:formattedText, to_language_code, tone) = formattedText
   static readonly TRANSLATE_TEXT: string = 'translateText';
   // 会话搜索与用户（M6-4）
@@ -361,6 +363,8 @@ export class TdField {
   static readonly MESSAGE_IDS: string = 'message_ids';
   // 回复引用（M6-2；message.reply_to / messageReplyToMessage 字段）+ 发送者（UI 打磨）
   static readonly REPLY_TO: string = 'reply_to';
+  /** MessageProperties.can_be_edited（F23：编辑可用性以服务端为准，不靠 48h 估算） */
+  static readonly CAN_BE_EDITED: string = 'can_be_edited';
   static readonly SENDER_ID: string = 'sender_id';
   static readonly ORIGIN: string = 'origin';
   static readonly SENDER_NAME: string = 'sender_name';

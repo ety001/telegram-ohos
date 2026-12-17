@@ -2748,6 +2748,12 @@ export struct ChatPanel {
     // M7-D1：reactions 投影（interaction_info.reactions.messageReactions.reactions，
     // 仅 reactionTypeEmoji 类型；customEmoji v1 跳过）
     ChatPanel.attachReactions(bubble, message);
+    // F23：编辑可用性以服务端 can_be_edited 为准；未缓存时先用 48h 估算并异步补查
+    const canEdit: boolean | null = MessageStore.getInstance().canEditOf(this.chatId, bubble.messageId);
+    bubble.editState = canEdit === null ? 0 : (canEdit ? 1 : 2);
+    if (canEdit === null && bubble.isOutgoing && bubble.messageId > 0) {
+      MessageStore.getInstance().fetchCanEdit(this.chatId, bubble.messageId);
+    }
     // 服务消息（F28）：居中提示条，跳过媒体/文本投影
     bubble.serviceText = MessageContent.serviceTextOf(message);
     // 内联键盘（F12）：仅已确认的消息（本地占位 id ≤ 0 时 markup 尚未落库）
