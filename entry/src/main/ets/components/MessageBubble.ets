@@ -45,6 +45,9 @@ import { PlayIcon, PauseIcon } from './Icons';
 /** 气泡尾巴是否绘制：ArkUI Path 裁剪问题未解决前停用（见 tailOverlay TODO）。
  *  尾巴不画时不能把尾侧底角归零，否则自己发的消息右下角是直角、像被切掉。 */
 const TAIL_RENDERED: boolean = true;
+/** 正文可用宽度：msgMaxWidth 430 - msgPadding 左右各 11 */
+const TEXT_MAX_WIDTH: number = 408;
+const TAG: string = 'MessageBubble';
 /** 网页预览卡片尺寸（官方受 msgMaxWidth 430 约束，这里取 280 的紧凑卡片宽） */
 const WEB_CARD_WIDTH: number = 280;
 const WEB_CARD_BIG_HEIGHT: number = 140;
@@ -2902,10 +2905,88 @@ export struct MessageBubble {
 
   // ---------------- 文本 / 占位气泡（原路径） ----------------
 
+  /** 正文是否与时间同行：单行且留出时间位仍放得下（量测缓存，避免每帧测量） */
+  private textInlineCacheKey: string = '';
+  private textInlineCacheValue: boolean = false;
+
+  private textInline(): boolean {
+    const text: string = this.model.text;
+    const key: string = `${text.length}_${this.model.timeText}_${this.model.edited}`;
+    if (key === this.textInlineCacheKey) {
+      return this.textInlineCacheValue;
+    }
+    let inline: boolean = false;
+    // 发送失败要显示错误文案（长度不可控）→ 一律走堆叠分支，避免把时间/错误挤出气泡
+    if (this.model.sendState === BubbleSendState.FAILED) {
+      this.textInlineCacheKey = key;
+      this.textInlineCacheValue = false;
+      return false;
+    }
+    try {
+      // 不给 constraintWidth：否则返回的是约束框宽（恒等于约束值），拿不到自然宽
+      const size: SizeOptions = this.getUIContext().getMeasureUtils().measureTextSize({
+        textContent: text,
+        fontSize: 14,
+        lineHeight: 18
+      });
+      const scale: number = this.getUIContext().vp2px(1);
+      const ratio: number = scale > 1.5 ? scale : 1;
+      const width: number = typeof size.width === 'number' ? size.width / ratio : 0;
+      // 时间（含「已编辑」/状态勾）需要的预留宽度
+      const reserve: number = this.model.edited ? 120 : 84;
+      inline = width > 0 && width + reserve <= TEXT_MAX_WIDTH && text.indexOf('\n') < 0;
+    } catch (err) {
+      hilog.warn(0x0012, TAG, 'textInline measure failed: %{public}s', `${err}`);
+      inline = false;
+    }
+    this.textInlineCacheKey = key;
+    this.textInlineCacheValue = inline;
+    return inline;
+  }
+
   @Builder
   textBubble() {
     Column() {
-      // tdesktop 语义：气泡贴合内容宽度，时间 inline 贴正文右侧（短消息同行，长消息沉底部）
+      // tdesktop 语义：短消息时间与正文同行；长消息正文吃满宽度、时间单独一行右对齐
+      // （官方是"浮在最后一行"，ArkTS 没有文本行布局信息，退化为整行右对齐——
+      //  行宽与官方一致，仅在末行较短时多出一行高度，比"每行都窄 70vp"更接近官方）
+      if (this.model.text.length > 0 && !this.textInline()) {
+        Column() {
+          Column() {
+            this.richBody(this.model.segments, this.model.text, 14, 18)
+            if (this.model.webPage !== null) {
+              this.webPageCard()
+            }
+          }
+          .alignItems(HorizontalAlign.Start)
+          .constraintSize({ maxWidth: TEXT_MAX_WIDTH })
+          if (!this.model.groupedWithNext || this.model.sendState === BubbleSendState.FAILED) {
+            Row({ space: 4 }) {
+              if (this.model.sendState === BubbleSendState.FAILED) {
+                Text(this.model.errorText.length > 0 ? this.model.errorText : '发送失败')
+                  .fontSize(10)
+                  .maxLines(2)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .constraintSize({ maxWidth: 200 })
+                  .fontColor(ChatUi.BUBBLE_ERROR)
+              }
+              if (this.model.edited) {
+                Text('已编辑')
+                  .fontSize(12)
+                  .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+              }
+              Text(this.model.timeText)
+                .fontSize(13)
+                .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.DATE_TEXT_IN)
+              this.stateMark()
+            }
+            .justifyContent(FlexAlign.End)
+            .alignItems(VerticalAlign.Center)
+            .margin({ top: 2, bottom: -4 })
+          }
+        }
+        .alignItems(HorizontalAlign.End)
+      } else {
       Row({ space: 6 }) {
         Column() {
           if (this.model.text.length > 0) {
@@ -2947,6 +3028,7 @@ export struct MessageBubble {
         }
       }
       .alignItems(VerticalAlign.Bottom)
+      }
       if (this.model.reactionEmojis.length > 0) {
         this.reactionChipsRow()
       }
