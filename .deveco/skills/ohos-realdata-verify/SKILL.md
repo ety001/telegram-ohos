@@ -181,6 +181,29 @@ hdc shell "uitest dumpLayout -p /data/local/tmp/l.json" && hdc file recv ...
 结论：**在"Stack 里套 Column、Column 里放 layoutWeight 子项"的结构下，百分比高度不可靠**。
 让根容器 `layoutWeight(1)`、把覆盖层/浮钮全部改成 `.overlay()`（不参与测量），高度链就确定了。
 
+## 十一、主题切换为什么"改了不生效"：ArkUI V1 属性表达式只求值一次
+
+症状：把 `ChatUi.LIST_BG` 这类**静态 getter** 从常量改成"读全局主题态"，改主题后
+`Text` 内容/`Toggle` 开关都变了（说明 build 确实重跑了），但**背景色/文字色纹丝不动**。
+
+根因：ArkUI V1（partial update）编译期把 attribute 表达式里**不引用任何被观察状态变量**
+的调用当作"静态"处理——首次创建时求值一次，后续 build 重跑也不再回写该属性。
+所以 `ChatUi.X`（普通 static getter）永远拿到旧值，不参与脏检查。
+
+三个可选解法（按代价排序）：
+
+| 解法 | 做法 | 代价 |
+|---|---|---|
+| 重建页面树 | 切主题后 `router.clear()` + `replaceUrl` 回主页面 | 便宜、确定；会丢当前页面栈 |
+| 双分支强制重建 | `if (rev % 2 === 0) { content() } else { content() }`（`rev` 用 `@StorageLink`） | 每页都要抽 @Builder |
+| 逐属性接入 | 每个用到颜色的属性都写成 `pick(this.themeRev)` | 几百处，不现实 |
+
+**验证手法**（判定"到底是没重建还是属性没回写"）：把 `mode + 取到的色值 + rev` 直接
+`Text(...)` 打在标题上截图看——若文字是新值、界面还是旧色，就是本节的坑。
+
+顺带：跨模块共享的全局单例不可靠（UIAbility 侧与页面侧观察到不同实例/状态），
+全局态放 `AppStorage.setOrCreate/get` 最稳。
+
 ## 八、收尾清单（对应 AGENTS.md 的归档铁律）
 
 1. 结论与坑写进 `docs/todo/Fxx-*.md`（含失败尝试矩阵、未解决项的"下一步查什么"）。

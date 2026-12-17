@@ -9,6 +9,8 @@
 /** 关闭 ✕：两根 45° 交叉圆角短线 */
 @Component
 export struct CloseIcon {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   iconSize: number = 16;
   iconColor: string = '#7D8E9E';
   lineWidth: number = 2;
@@ -37,6 +39,8 @@ export struct CloseIcon {
 /** 附件 ＋：横竖两根短线（加号语义，替代 📎） */
 @Component
 export struct PlusIcon {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   iconSize: number = 20;
   iconColor: string = '#F5F5F5';
   lineWidth: number = 2;
@@ -62,6 +66,8 @@ export struct PlusIcon {
 /** 发送纸飞机：经典 send path（实心三角折纸） */
 @Component
 export struct SendIcon {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   iconSize: number = 18;
   iconColor: string = '#FFFFFF';
 
@@ -90,6 +96,8 @@ export struct SendIcon {
  */
 @Component
 export struct PlayIcon {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   iconSize: number = 14;
   iconColor: string = '#FFFFFF';
 
@@ -108,6 +116,8 @@ export struct PlayIcon {
 /** 暂停 ❚❚：官方精确墨迹（两根 5×16 竖条、间隙 4，整体 14×16）；iconSize 等比缩放（默认 14 = 1×官方） */
 @Component
 export struct PauseIcon {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   iconSize: number = 14;
   iconColor: string = '#FFFFFF';
 
@@ -135,6 +145,8 @@ export struct PauseIcon {
 /** 返回 ‹：粗折线箭头（替代 ChatPage 的 '<' 文本字符） */
 @Component
 export struct BackIcon {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   iconSize: number = 20;
   iconColor: string = '#F5F5F5';
   lineWidth: number = 2.4;
@@ -162,6 +174,8 @@ export struct BackIcon {
 /** 下箭头 ↓（浮动回底钮；竖线 + 箭头折线） */
 @Component
 export struct DownIcon {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   iconSize: number = 18;
   iconColor: string = '#F5F5F5';
   lineWidth: number = 2;
@@ -199,6 +213,8 @@ export struct DownIcon {
 /** 日历（跳转日期入口；圆角框 + 双耳 + 横线） */
 @Component
 export struct CalendarIcon {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   iconSize: number = 18;
   iconColor: string = '#6C7883';
   lineWidth: number = 1.8;
@@ -243,6 +259,8 @@ export struct CalendarIcon {
 /** 更多（官方顶栏图标）：竖排三点，点径 4、间距 6 */
 @Component
 export struct MoreIcon {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   iconSize: number = 18;
   iconColor: string = '#6C7883';
 
@@ -276,6 +294,8 @@ export struct MoreIcon {
  */
 @Component
 export struct SymbolIcon {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   symbol: Resource = $r('sys.symbol.magnifyingglass');
   iconSize: number = 18;
   iconColor: string = '#6C7883';

@@ -9,6 +9,8 @@ import { FileDownloadStore, DownloadPriority } from '../core/FileDownloadStore';
 
 @Component
 export struct StickerCell {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   /** sticker 对象（stickerSetInfo.covers 首项或全量 sticker） */
   sticker: Record<string, Object> = { 'emoji': '·' } as Record<string, Object>;
   /** 单元尺寸（vp） */

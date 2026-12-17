@@ -298,6 +298,8 @@ export class BubbleSendState {
 
 @Component
 export struct MessageBubble {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   /** 组件入参（非 private：private 成员无法经组件构造器初始化） */
   model: MessageBubbleModel = new MessageBubbleModel();
   /** 失败气泡点击重试回调（ChatPanel 注入，调 MessageStore.retrySend） */

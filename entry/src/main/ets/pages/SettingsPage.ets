@@ -12,6 +12,7 @@ import { router } from '@kit.ArkUI';
 import { ChatUi } from './ChatUi';
 import { AuthService } from '../core/AuthService';
 import { ConfigStore } from '../core/ConfigStore';
+import { ThemeStore } from '../core/ThemeStore';
 import { StaticMapProvider } from '../core/StaticMapProvider';
 import { TdClient } from '../tdlib/TdClient';
 import { TdReq, TdField, ErrorType } from '../core/TdConstants';
@@ -25,10 +26,14 @@ const APP_VERSION: string = '0.3.0';
 @Entry
 @Component
 struct SettingsPage {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   @State notifyPreview: boolean = true;
   @State tdlibVersion: string = '';
   /** 高德静态地图 Key（F06：为空 = 位置气泡用灰底卡片） */
   @State mapKey: string = '';
+  /** F20：浅色主题开关镜像（ThemeStore 为真源） */
+  @State lightTheme: boolean = ThemeStore.getInstance().isLight();
   /** F21：存储占用（数据库 / 媒体 / 应用缓存） */
   @State usage: StorageUsage = new StorageUsage();
   @State usageLoading: boolean = true;
@@ -126,6 +131,39 @@ struct SettingsPage {
       .backgroundColor(ChatUi.LIST_BG)
 
       List({ space: 0 }) {
+        // 外观（F20）：浅色主题
+        ListItem() {
+          Row({ space: 12 }) {
+            Column({ space: 2 }) {
+              Text('浅色主题')
+                .fontSize(15)
+                .fontColor(ChatUi.TEXT_PRIMARY)
+              Text('关闭则使用深色（默认）')
+                .fontSize(12)
+                .fontColor(ChatUi.TEXT_SECONDARY)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+            Toggle({ type: ToggleType.Switch, isOn: ThemeStore.getInstance().isLight() })
+              .onChange((isOn: boolean): void => {
+                ThemeStore.getInstance().setMode(isOn ? 'light' : 'dark');
+                this.lightTheme = isOn;
+                // ArkUI V1：无状态依赖的属性表达式只求值一次（`ChatUi.X` 是普通 getter，
+                // 不参与脏检查），改主题后已建节点不会重取色 —— 只能重建页面树。
+                // 做法：清栈回到会话列表（冷建），配色随即整体生效。
+                try {
+                  this.getUIContext().getRouter().clear();
+                  this.getUIContext().getRouter().replaceUrl({ url: 'pages/Index' });
+                } catch (err) {
+                }
+              })
+          }
+          .width('100%')
+          .padding({ left: 14, right: 16, top: 10, bottom: 10 })
+          .alignItems(VerticalAlign.Center)
+        }
+        .backgroundColor(ChatUi.LIST_BG)
+
         // 通知预览
         ListItem() {
           Row({ space: 12 }) {
