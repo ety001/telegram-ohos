@@ -30,6 +30,7 @@ import { MessageContent } from '../core/MessageContent';
 import { TdUpdateRouter } from '../core/TdUpdateRouter';
 import { BreakpointTool, Breakpoint, BreakpointObserver } from '../core/BreakpointTool';
 import { ChatRowMenuHandlers, chatRowMenuBuilder } from '../components/ChatRowMenu';
+import { BackIcon } from '../components/Icons';
 import { ChatTopMenuHandlers, chatTopMenuBuilder, MuteDurationDialog, buildChatTopMenuHandlers } from '../components/ChatTopMenu';
 import { showClearHistoryConfirm, showDeleteChatConfirm, showLeaveConfirm } from '../components/ChatMenuConfirm';
 import { ChatUi, ChatRowModel, ChatMetrics } from './ChatUi';
@@ -121,6 +122,12 @@ struct Index {
   // 行胶囊高亮态（md/lg）：悬停 / 按压（tweb hover/active 填充灰）
   @State hoveredChatId: number = 0;
   @State pressedChatId: number = 0;
+  // F15 归档面板：打开态 + 行模型（每次打开/仓库变化重建）
+  @State archivedOpen: boolean = false;
+  @State archivedRows: Array<ChatRowModel> = [];
+  /** 归档会话数（@State：if 条件要用它触发重建，不能直接调仓库 getter） */
+  @State archivedCount: number = 0;
+
   // LazyForEach 数据源（非 @State：内部经 onDataReloaded 自通知）
   private dataSource: ChatListDataSource = new ChatListDataSource();
   private lastRoutedState: string = '';
@@ -141,6 +148,10 @@ struct Index {
   };
   private readonly listObserver: ChatListObserver = (): void => {
     this.refreshVisibleCount();
+    this.archivedCount = ChatListStore.getInstance().archivedCount();
+    if (this.archivedOpen) {
+      this.reloadArchived();
+    }
   };
   // 通知点击路由（应用存活时 EntryAbility.onNewWant → 观察者直达）
   private readonly notificationChatObserver: ChatRouteObserver = (chatId: number): void => {
@@ -156,6 +167,7 @@ struct Index {
     UserStore.getInstance().addObserver(this.chatUserObserver);
     NotificationService.getInstance().addChatRouteObserver(this.notificationChatObserver);
     this.refreshVisibleCount();
+    this.archivedCount = ChatListStore.getInstance().archivedCount();
     // 冷启动点击通知：EntryAbility.onCreate 已暂存 chatId；此时通常未登录（applyPending 内
     // 守卫不消费），待 authState 流转到 READY 由 authObserver 消费路由（复审 HIGH-1）
     this.applyPendingNotificationChat();
@@ -286,7 +298,9 @@ struct Index {
     this.visibleCount = this.dataSource.totalCount();
     if (this.selectedChatId !== 0) {
       // 会话操作菜单可删除当前选中会话：列表更新时校验选中项仍存在（md/lg 右侧聊天区回空态）
-      if (!ChatListStore.getInstance().getOrderedIds().includes(this.selectedChatId)) {
+      // F15：归档会话不在主列表，但仍可选中（归档面板点开）
+      if (!ChatListStore.getInstance().getOrderedIds().includes(this.selectedChatId) &&
+        !ChatListStore.getInstance().getArchivedIds().includes(this.selectedChatId)) {
         this.selectedChatId = 0;
         this.selectedChatTitle = '';
         this.chatStatusLine = '';
@@ -568,6 +582,9 @@ struct Index {
   // 会话列表列（sm 全宽 / md、lg 按 0.3125 比例，最小 260）
   @Builder
   chatListColumn() {
+    if (this.archivedOpen) {
+      this.archivedPanel()
+    } else {
     Column() {
       if (this.breakpoint === Breakpoint.SM) {
         this.smTopBar()
@@ -594,6 +611,11 @@ struct Index {
             this.refreshVisibleCount();
             this.scheduleServerSearch(value);
           })
+      }
+
+      // F15：有归档会话时在列表上方给入口（搜索中不显示，避免与结果混排）
+      if (this.searchText.length === 0 && this.archivedCount > 0) {
+        this.archivedEntryRow()
       }
 
       if (this.visibleCount === 0) {
@@ -627,6 +649,7 @@ struct Index {
       ? { left: 0, right: 0 }
       : { left: ChatMetrics.LIST_SIDE_INSET, right: ChatMetrics.LIST_SIDE_INSET })
     .alignItems(HorizontalAlign.Center)
+    }
   }
 
   // 空态：搜索无结果 / 未登录认证阶段提示
@@ -673,6 +696,80 @@ struct Index {
       return ChatUi.LIST_ROW_HOVER;
     }
     return Color.Transparent;
+  }
+
+  /** F15 归档入口行（有归档会话时置于列表上方，官方为列表首行） */
+  @Builder
+  archivedEntryRow() {
+    Row({ space: 12 }) {
+      SymbolGlyph($r('sys.symbol.archivebox'))
+        .fontSize(20)
+        .fontColor([ChatUi.TEXT_SECONDARY])
+        .width(ChatMetrics.ROW_AVATAR)
+      Text('已归档会话')
+        .fontSize(15)
+        .fontColor(ChatUi.TEXT_PRIMARY)
+        .layoutWeight(1)
+      Text(`${this.archivedCount}`)
+        .fontSize(13)
+        .fontColor(ChatUi.TEXT_SECONDARY)
+    }
+    .width('100%')
+    .height(ChatMetrics.ROW_HEIGHT)
+    .padding({ left: ChatMetrics.ROW_PAD_H, right: 14 })
+    .alignItems(VerticalAlign.Center)
+    .onClick((): void => {
+      this.openArchived();
+    })
+  }
+
+  /** F15 归档会话面板（占满列表列；返回按钮回主列表） */
+  @Builder
+  archivedPanel() {
+    Column() {
+      Row({ space: 12 }) {
+        BackIcon({ iconSize: 20, iconColor: ChatUi.TEXT_PRIMARY })
+          .width(32)
+          .height(32)
+          .onClick((): void => {
+            this.archivedOpen = false;
+          })
+        Text('已归档会话')
+          .fontSize(17)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(ChatUi.TEXT_PRIMARY)
+        Blank()
+      }
+      .width('100%')
+      .height(54)
+      .padding({ left: 14, right: 12 })
+      .alignItems(VerticalAlign.Center)
+      .backgroundColor(ChatUi.LIST_BG)
+
+      if (this.archivedRows.length === 0) {
+        Text('没有已归档的会话')
+          .fontSize(13)
+          .fontColor(ChatUi.TEXT_SECONDARY)
+          .margin({ top: 40 })
+      } else {
+        List({ space: 0 }) {
+          ForEach(this.archivedRows, (item: ChatRowModel) => {
+            ListItem() {
+              this.chatRow(item)
+            }
+            .onClick((): void => {
+              this.openChat(item);
+            })
+          }, (item: ChatRowModel) => `arc_${item.chatId}_${item.sig}`)
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .scrollBar(BarState.Off)
+      }
+    }
+    .width(this.breakpoint === Breakpoint.SM ? '100%' : '31.25%')
+    .height('100%')
+    .backgroundColor(ChatUi.LIST_BG)
   }
 
   // 会话行：头像（三级渐进 + 在线绿点）+ 标题 + 预览 + 相对时间 + 未读角标 + 置顶/静音标记
@@ -839,6 +936,24 @@ struct Index {
         });
     };
     return handlers;
+  }
+
+  /** F15：重建归档面板行模型 */
+  private reloadArchived(): void {
+    const ids: Array<number> = ChatListStore.getInstance().getArchivedIds();
+    const rows: Array<ChatRowModel> = [];
+    for (const chatId of ids) {
+      const chat: Record<string, Object> | undefined = ChatListStore.getInstance().getChat(chatId);
+      if (chat !== undefined) {
+        rows.push(ChatUi.buildRow(chat));
+      }
+    }
+    this.archivedRows = rows;
+  }
+
+  private openArchived(): void {
+    this.reloadArchived();
+    this.archivedOpen = true;
   }
 
   /** 当前会话的行模型（F03：顶栏菜单与列表行共用同一份状态/文案来源） */

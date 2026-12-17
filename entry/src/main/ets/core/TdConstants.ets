@@ -48,6 +48,8 @@ export class TdReq {
   // 会话操作（M5；结果经 updateChatPosition / updateChatNotificationSettings / 列表移除等更新流驱动）
   // 1.8.63 schema：toggleChatIsPinned(chat_list:ChatList, chat_id:int53, is_pinned:Bool)
   static readonly TOGGLE_CHAT_IS_PINNED: string = 'toggleChatIsPinned';
+  /** F15：把会话加入/移出某个 chat list（归档 = 加入 chatListArchive） */
+  static readonly ADD_CHAT_TO_LIST: string = 'addChatToList';
   // 1.8.63 schema：setChatNotificationSettings(chat_id:int53, notification_settings:chatNotificationSettings)
   static readonly SET_CHAT_NOTIFICATION_SETTINGS: string = 'setChatNotificationSettings';
   static readonly SET_POLL_ANSWER: string = 'setPollAnswer'; // F05：poll_id + option_ids（空数组=收回）
@@ -189,6 +191,10 @@ export class ErrorType {
 /** ChatList 子类型（chat_position.list['@type']） */
 export class TdChatList {
   static readonly MAIN: string = 'chatListMain';
+  /** F15：归档列表 */
+  static readonly ARCHIVE: string = 'chatListArchive';
+  /** F15：自定义文件夹列表（chatListFolder{folder_id}） */
+  static readonly FOLDER: string = 'chatListFolder';
 }
 
 /** MessageContent 子类型（last_message.content['@type']，会话列表预览提取用） */
