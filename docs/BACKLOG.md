@@ -62,7 +62,7 @@
 | ID | 项 | 状态 | 现状与阻塞 |
 |---|---|---|---|
 | F25 | 气泡尾巴 | `[ ]` | `TAIL_RENDERED=false`（ArkUI Path 在 overlay/Stack 内被缩放裁剪） |
-| F26 | 在线点尺寸对齐 | `[ ]` | 官方 10px / 描边 2px / skip(0,2)；现 10vp 实心 + 14vp 圈（约大 60%） |
+| F26 | 在线点尺寸对齐 | `[x]` | 完成：10vp 实心 + 2vp 间隙，右贴头像右缘/下内缩 2vp（对齐 `dialogs.style` 的 size/stroke/skip）；去掉导致半悬的 markAnchor。出现动画未做，见 `docs/todo/F26-online-dot.md` |
 | F27 | 存量 Path 图标重画 | `[ ]` | Path commands 渲染约为声明 2/3；需改 Polygon(vp)（SendIcon 等） |
 | F28 | 服务消息居中样式 | `[ ]` | 加入/改名等服务消息未居中化 |
 | F29 | 语音发送波形 | `[ ]` | `sendVoiceNote` 不带 waveform（需 AVDemuxer→PCM→100 样本→5bit→base64） |

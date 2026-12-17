@@ -69,7 +69,12 @@ export struct ChatAvatar {
       .height(this.avatarSize)
 
       if (this.online) {
-        // 绿点：底色描边圈 + 实心圆（右下角）
+        // 在线绿点（对齐 tdesktop dialogs.style 实值）：
+        //   dialogsOnlineBadgeSize = 10px（实心圆直径）
+        //   dialogsOnlineBadgeStroke = 2px（透明描边 → 与头像之间的间隙）
+        //   dialogsOnlineBadgeSkip = (0, 2px)（右贴边、下内缩 2px）
+        // 因此：14vp 的「圆 + 2vp 间隙」外框，右缘允许溢出 2vp（间隙部分），下缘与头像齐平。
+        // 旧实现用 markAnchor(50%,50%) 把外框居中在角上 → 绿点一半露在头像外，视觉偏大约 60%。
         Stack({ alignContent: Alignment.Center }) {
           Circle({ width: 14, height: 14 })
             .fill(ChatUi.LIST_BG)
@@ -78,7 +83,7 @@ export struct ChatAvatar {
         }
         .width(14)
         .height(14)
-        .markAnchor({ x: '50%', y: '50%' })
+        .offset({ x: 2, y: 0 })
       }
     }
     .width(this.avatarSize)
