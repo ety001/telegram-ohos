@@ -72,6 +72,8 @@ export class TdReq {
   // TextRequired/Ok；getMessageReadDate 五态：Read/Unread/TooOld/双方隐私限制）
   static readonly REPORT_CHAT: string = 'reportChat';
   static readonly GET_MESSAGE_READ_DATE: string = 'getMessageReadDate';
+  /** F13：语音转写（结果经 updateMessageContent → voiceNote.speech_recognition_result 推回） */
+  static readonly RECOGNIZE_SPEECH: string = 'recognizeSpeech';
   /** F23：消息属性（服务端权威的 can_be_edited / can_be_forwarded / can_be_replied …） */
   static readonly GET_MESSAGE_PROPERTIES: string = 'getMessageProperties';
   // 1.8.63 schema：translateText(text:formattedText, to_language_code, tone) = formattedText

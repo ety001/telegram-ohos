@@ -34,7 +34,7 @@
 | F10 | 自定义表情（custom emoji） | `[ ]` | 不渲染；连带「表情包信息」菜单项不可做（Linux 该项仅由 CustomEmoji 实体驱动） |
 | F11 | 动画贴纸（tgs/webm 播放） | `[ ]` | 现静态缩略 + 「动效」角标；tgs 需 lottie 依赖、webm 需 VP9 验证 |
 | F12 | 内联键盘 / reply_markup | `[~]` | 已实现：`replyMarkupInlineKeyboard` 渲染（行/列、超长省略、incoming 让出头像位）+ callback/url/copy 分发（url 实测拉起浏览器、callback 链路实测通）。**真实机器人消息端到端待验**（本客户端 `searchPublicChat(s)` 超时，拿不到带按钮的机器人消息），见 `docs/todo/F12-inline-keyboard.md` §5 |
-| F13 | 语音转文字（transcribe） | `[ ]` | 无；需 TDLib 转写 API + 结果区 |
+| F13 | 语音转文字（transcribe） | `[~]` | 完成：recognizeSpeech 接线 + 三种 result 状态渲染（注入实测 text/pending，error 同路径未单测）；真实转写因服务端超时未跑通（⚠️）。见 `docs/todo/F13-voice-transcribe.md` |
 | F14 | 定时发送消息 | `[ ]` | 无 |
 
 ## 三、会话 / 账号

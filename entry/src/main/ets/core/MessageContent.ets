@@ -73,6 +73,13 @@ export class VoiceInfo {
   /** 语音本体 file（FileDownloadStore.trackFile 种子用） */
   voiceFile: Record<string, Object> | null = null;
   voiceFileId: number = 0;
+  /**
+   * F13 语音转写状态：'none' = 未转写 / 'pending' = 转写中（含部分结果）/ 'text' = 有结果 / 'error' = 失败。
+   * 来源 voiceNote.speech_recognition_result（TDLib 侧转写完成后随 updateMessageContent 推回）。
+   */
+  transcriptState: string = 'none';
+  /** 转写文本（pending 时是部分结果，text 时是完整文本） */
+  transcript: string = '';
 }
 
 /** 音频（音乐）信息投影（M6-6） */
@@ -450,7 +457,27 @@ export class MessageContent {
     if (info.voiceFile !== null) {
       info.voiceFileId = MessageContent.readNumber(info.voiceFile, TdField.ID);
     }
+    MessageContent.fillTranscript(info, note['speech_recognition_result']);
     return info;
+  }
+
+  /** F13：把 speechRecognitionResultXxx 投影成 transcriptState/transcript */
+  private static fillTranscript(info: VoiceInfo, raw: Object | undefined): void {
+    const result: Record<string, Object> | null = MessageContent.asRecord(raw);
+    if (result === null) {
+      return;
+    }
+    const type: string = MessageContent.readString(result, TdField.TYPE);
+    if (type === 'speechRecognitionResultPending') {
+      info.transcriptState = 'pending';
+      info.transcript = MessageContent.readString(result, 'partial_text');
+    } else if (type === 'speechRecognitionResultText') {
+      info.transcriptState = 'text';
+      info.transcript = MessageContent.readString(result, TdField.TEXT);
+    } else if (type === 'speechRecognitionResultError') {
+      info.transcriptState = 'error';
+      info.transcript = '';
+    }
   }
 
   /** messageAudio → 音频信息（M6-6；audio.audio file 供下载种子） */

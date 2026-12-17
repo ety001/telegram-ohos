@@ -1759,6 +1759,28 @@ export class MessageStore {
       });
   }
 
+  /**
+   * F13 语音转写：请求识别当前语音/圆形视频消息。
+   * 结果不由本调用返回（TDLib 异步推 updateMessageContent），
+   * 消费侧从 voiceNote.speech_recognition_result 读 transcriptState/transcript。
+   */
+  recognizeSpeech(chatId: number, messageId: number): Promise<void> {
+    if (chatId === 0 || messageId <= 0) {
+      return Promise.reject(new Error('参数缺失'));
+    }
+    return this.requestRecord(TdReq.RECOGNIZE_SPEECH, (extra: string): Record<string, Object> => {
+      const request: Record<string, Object> = {
+        ['@type']: TdReq.RECOGNIZE_SPEECH,
+        'chat_id': chatId,
+        'message_id': messageId
+      };
+      request[TdField.EXTRA] = extra;
+      return request;
+    }, `recognizeSpeech: chat=${`${chatId}`} id=${`${messageId}`}`)
+      .then((): void => {
+      });
+  }
+
   /** F23：缓存里的编辑可用性（null = 还没查过，调用方用兜底估算） */
   canEditOf(chatId: number, messageId: number): boolean | null {
     const key: string = `${chatId}:${messageId}`;
