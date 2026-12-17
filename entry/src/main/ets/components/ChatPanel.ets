@@ -52,6 +52,7 @@ import { MediaViewer, ViewerPhoto } from './MediaViewer';
 import { ForwardPicker } from './ForwardPicker';
 import { PlusIcon, SendIcon, CloseIcon, DownIcon, CalendarIcon, SymbolIcon } from './Icons';
 import { VoiceNoteRecorder, VoiceRecorderState, VoiceRecording } from '../core/VoiceNoteRecorder';
+import { VoiceWaveform } from '../core/VoiceWaveform';
 import { InputPanel, PanelKind } from './InputPanel';
 import { StickerStore } from '../core/StickerStore';
 import { TdClient } from '../tdlib/TdClient';
@@ -2205,8 +2206,11 @@ export struct ChatPanel {
         this.recordingState = VoiceRecorderState.IDLE;
         return;
       }
-      MessageStore.getInstance().sendVoiceNote(chatId, recording.path, recording.durationSec);
-      this.recordingState = VoiceRecorderState.IDLE;
+      // F29：先算波形再发（TDLib 不生成波形）；提取失败降级为空串，不阻塞发送
+      VoiceWaveform.extract(recording.path).then((waveform: string): void => {
+        MessageStore.getInstance().sendVoiceNote(chatId, recording.path, recording.durationSec, waveform);
+        this.recordingState = VoiceRecorderState.IDLE;
+      });
     });
   }
 

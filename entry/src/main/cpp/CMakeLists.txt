@@ -31,7 +31,14 @@ set(CMAKE_SKIP_BUILD_RPATH TRUE)
 add_library(tdjson SHARED IMPORTED)
 set_target_properties(tdjson PROPERTIES IMPORTED_LOCATION "${TDJSON_LIB}")
 
-add_library(tdnapi SHARED tdnapi_bridge.cpp)
+add_library(tdnapi SHARED tdnapi_bridge.cpp waveform.cpp)
 # libace_napi.z.so：NAPI 运行时（NDK sysroot 内），NAPI_MODULE 构造注册依赖；
 # libtdjson.so：DT_NEEDED 由链接闭包生成，hvigor 打包时随之进 HAP
-target_link_libraries(tdnapi PRIVATE tdjson libace_napi.z.so)
+# AVCodec 家族：F29 语音波形提取（TDlib 不做波形，官方客户端自带算法）；
+# AVDemuxer 解封装 + AudioCodec 解码 → PCM → 峰值
+target_link_libraries(tdnapi PRIVATE tdjson libace_napi.z.so
+  libnative_media_core.so
+  libnative_media_avsource.so
+  libnative_media_avdemuxer.so
+  libnative_media_codecbase.so
+  libnative_media_acodec.so)
