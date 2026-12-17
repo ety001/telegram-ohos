@@ -406,6 +406,8 @@ export struct MessageBubble {
   @State stickerReady: boolean = false;
   /** TGS 动画解压/渲染失败 → 回退静态缩略图 */
   @State stickerTgsFailed: boolean = false;
+  /** TGS 是否在视口内（决定播放/暂停） */
+  @State stickerTgsInViewport: boolean = false;
   @State stickerThumbReady: boolean = false;
   @State animReady: boolean = false;
   @State animThumbReady: boolean = false;
@@ -1821,13 +1823,20 @@ export struct MessageBubble {
     Stack({ alignContent: Alignment.BottomEnd }) {
       // F11：TGS 动画贴纸（gzip lottie）——本体就绪且未失败时交给 lottie 渲染
       if (this.shouldPlayTgs()) {
-        TgsStickerView({
-          fileId: this.model.stickerFileId,
-          tgsPath: this.tgsLocalPath(),
-          displaySize: this.stickerDisplaySize(),
-          onFailed: (): void => {
-            this.stickerTgsFailed = true;
-          }
+        // 视口内才播放：滚出屏幕暂停（lottie 暂停后不再推进帧，省 CPU/电量）
+        Column() {
+          TgsStickerView({
+            fileId: this.model.stickerFileId,
+            tgsPath: this.tgsLocalPath(),
+            displaySize: this.stickerDisplaySize(),
+            playing: this.stickerTgsInViewport,
+            onFailed: (): void => {
+              this.stickerTgsFailed = true;
+            }
+          })
+        }
+        .onVisibleAreaChange([0.0, 0.5], (isVisible: boolean, ratio: number): void => {
+          this.stickerTgsInViewport = isVisible && ratio > 0.2;
         })
       } else if (this.stickerImageSrc().length > 0) {
         Image(this.stickerImageSrc())
@@ -1851,7 +1860,8 @@ export struct MessageBubble {
           this.handleStickerClick();
         })
       }
-      if (this.model.stickerFormat !== '' && this.model.stickerFormat !== TdType.STICKER_FORMAT_WEBP) {
+      if (this.model.stickerFormat !== '' && this.model.stickerFormat !== TdType.STICKER_FORMAT_WEBP &&
+        !this.shouldPlayTgs()) {
         Text('动效')
           .fontSize(9)
           .fontColor('#FFFFFF')
