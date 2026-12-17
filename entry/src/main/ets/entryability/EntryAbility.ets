@@ -3,6 +3,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { ConfigStore } from '../core/ConfigStore';
+import { DraftStore } from '../core/DraftStore';
 import { StaticMapProvider } from '../core/StaticMapProvider';
 import { TdClient } from '../tdlib/TdClient';
 import { BreakpointTool } from '../core/BreakpointTool';
@@ -26,6 +27,8 @@ export default class EntryAbility extends UIAbility {
     hilog.info(LOG_DOMAIN, TAG, 'onCreate, action: %{public}s', want.action ?? '');
     // 配置存储初始化（凭证/代理），先于任何页面使用
     ConfigStore.init(this.context);
+    // 本地草稿持久化（F22）：与会话列表行渲染同序加载，避免首帧丢「草稿」标记
+    DraftStore.getInstance().init(this.context);
     // 静态地图取图器（F06）：cacheDir 落盘缓存；Key 未配置时自动回退灰底卡片
     StaticMapProvider.init(this.context.cacheDir);
     // 通知服务接线：UIAbilityContext（授权弹窗）+ bundleName（点击路由 wantAgent）；

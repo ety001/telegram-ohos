@@ -174,7 +174,14 @@ struct Index {
   }
 
   /** 会话仓库生命周期：ready 拉首屏；离开 ready（登出/重登）重置，authState 流转自动回登录页 */
+  /** 上次见到的登录态（F22：草稿清理只在真正离开 READY 时发生，启动期状态流转不清） */
+  private lastAuthState: string = '';
+
   private syncChatStoreLifecycle(appState: string): void {
+    // 草稿只在「真的从登录态离开」时清（登出/换号）；启动早期的状态流转（init→waitXxx）
+    // 不是登出——若也清，会把刚 init 加载的落盘草稿立刻抹成 '{}'（F22 实测踩过）
+    const leavingReady: boolean = this.lastAuthState === AppAuthState.READY && appState !== AppAuthState.READY;
+    this.lastAuthState = appState;
     if (appState === AppAuthState.READY) {
       ChatListStore.getInstance().start();
       MessageStore.getInstance().start();
@@ -185,7 +192,9 @@ struct Index {
       MessageStore.getInstance().reset();
       FileDownloadStore.getInstance().reset();
       NotificationService.getInstance().reset();
-      DraftStore.getInstance().reset();
+      if (leavingReady) {
+        DraftStore.getInstance().reset();
+      }
       StickerStore.getInstance().reset();
       this.selectedChatId = 0;
       this.selectedChatTitle = '';
