@@ -131,6 +131,56 @@ hdc shell "uitest dumpLayout -p /data/local/tmp/l.json" && hdc file recv ...
 `.onAreaChange` 拿父容器高度后显式算 `height(父高 - 顶栏 - 控制区)`（`<=0` 时给占位值），
 控制区回到正常 Column 纵向排列。
 
+## 九、输入栏/键盘注入失效，以及"看落盘数据"验证法（F22 实战）
+
+### 9.1 `uitest uiInput text` / `inputText` 会整体失效
+
+现象：`click` 正常（能切会话、点菜单），但 `uitest uiInput text 'abc'`、
+`uitest uiInput inputText x y 'abc'`、`uitest uiInput keyEvent <keyID>` 都无法把字符写进任何
+输入框（连左侧搜索框也打不进），`dumpLayout` 里的 `TextInput/TextArea` 始终是空串。
+成因：应用窗口拿到了 pointer 焦点但没有输入/IME 焦点（桌面上同时开着 DevEco 时尤其容易）。
+
+处置（按性价比排序）：
+
+1. **别硬试键盘**。要验证"输入 → 保存 → 恢复"这类链路，改成
+   「临时 AppStorage 钩子注入 inputText（`applyProgrammaticInput`）+ 验证后 `grep 钩子名` 确认为空」；
+2. 要验证"落盘/加载"链路，别依赖 UI，直接**读沙盒文件**（见 9.2）；
+3. 截图链路依旧是主力：像素比对（`ImageChops.difference().getbbox()`）+ dumpLayout 几何。
+
+### 9.2 同一个文件的两条路径，以及 `aa start` 不会重启
+
+- 应用内 `context.filesDir` 形如 `/data/storage/el2/base/haps/entry/files`；
+  hdc 侧同一文件在 `/data/app/el2/100/base/<bundle>/haps/entry/files`。
+  两边读写同一份数据，**hdc 侧可直接 cat / printf 覆盖**来做"预置数据"实验。
+- `hdc shell aa start -b <bundle> -a EntryAbility` 在应用已运行时只会**前台化**，不会重新
+  `init`；要测冷启动必须先 `hdc shell "aa force-stop <bundle>"`。
+- 由此得到的强验证法：`force-stop` → 用 printf 写目标 JSON → `aa start` → 截图/dumpLayout
+  确认 UI 是否按预期加载 → `cat` 回读确认没被应用写坏。
+
+### 9.3 `preferences` 的 put/flush 在这台设备不 resolve
+
+`@ohos.data.preferences` 的 `put().then(() => flush())` 链在不抛错的前提下**永不完成**，
+落盘文件永远是初始 `'{}'`。需要持久化小配置时优先用文件 I/O：
+`fileIo.openSync(path, CREATE|READ_WRITE|TRUNC)` + `writeSync(string)` + `closeSync`
+（`util.TextDecoder` 解码读回），行为确定、可直接用 `cat` 验证。
+
+## 十、`layoutWeight` / `height('100%')` 的容器测量陷阱（比 F32 更普遍）
+
+诊断口诀：**dumpLayout 里某个本该 40~60px 的区块只有 2~3px → 它是被前面的 `layoutWeight` 子项吃掉了**。
+
+排查矩阵（照做省半小时，每行都是一次实机试验）：
+
+| 试验 | 若输入栏出现 | 说明 |
+|---|---|---|
+| 把该区块改成固定高度 | 出现 | 区块本身会渲染，是空间被抢 |
+| 去掉包住 List 的 Stack（改 overlay） | 仍消失 | 不是内层 Stack |
+| 关掉 `stackFromEnd(true)` | 仍消失 | 不是 List 属性 |
+| 根容器 `height(实测值)` | 出现 | 根容器百分比高度解析错 |
+| **根容器改 `layoutWeight(1)`** | 出现 | ✅ 正解：用父容器分配的高度 |
+
+结论：**在"Stack 里套 Column、Column 里放 layoutWeight 子项"的结构下，百分比高度不可靠**。
+让根容器 `layoutWeight(1)`、把覆盖层/浮钮全部改成 `.overlay()`（不参与测量），高度链就确定了。
+
 ## 八、收尾清单（对应 AGENTS.md 的归档铁律）
 
 1. 结论与坑写进 `docs/todo/Fxx-*.md`（含失败尝试矩阵、未解决项的"下一步查什么"）。
