@@ -67,7 +67,7 @@
 | F28 | 服务消息居中样式 | `[x]` | 完成：建群/改名/加人/置顶/主题等 20+ 服务类型 → 居中灰底圆角提示条（`MessageContent.isServiceContent/serviceTextOf` + `MessageBubble.serviceMessage`），见 `docs/todo/F28-service-messages.md` |
 | F29 | 语音发送波形 | `[ ]` | `sendVoiceNote` 不带 waveform（需 AVDemuxer→PCM→100 样本→5bit→base64） |
 | F30 | 翻译完善 | `[ ]` | tone 参数、目标语言选择器、按选中片段翻译 |
-| F31 | 举报说明填写 | `[ ]` | `reportChatResultTextRequired` 且 `is_optional=false` 时仅提示「暂不支持」 |
+| F31 | 举报说明填写 | `[x]` | 完成：必填说明时弹「举报说明」输入层（空文本禁用提交、提交中防重），带 option_id+text 再调 reportChat；环境服务端超时导致三态未跑通，见 `docs/todo/F31-report-text.md` |
 | F32 | 视频播放倍速 | `[x]` | 完成：底部 `1×` 按钮 + 深色菜单 0.5/1/1.5/2（`setPlaybackRate`，`playbackRateDone` 实测生效）；顺带修掉播放器控制区被 XComponent 高度撑出窗口的既有缺陷，见 `docs/todo/F32-video-playback-rate.md` §5 |
 
 ## 变更记录
