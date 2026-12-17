@@ -56,3 +56,33 @@ DEALINGS IN THE SOFTWARE.
 - 许可：Apache License 2.0 with LLVM Exceptions（SPDX: Apache-2.0 WITH LLVM-exception）
 - 许可原文：https://llvm.org/foundation/relicensing/LICENSE.txt
 - Apache-2.0 全文链接见上第 2 节
+
+5. @ohos/lottie
+---------------
+- 组件：@ohos/lottie（ArkTS 动画渲染，tgs 动画贴纸播放）
+- 版本：3.0.0-rc.17（npm/ohpm 依赖，不随仓库提交 oh_modules，由 `ohpm install` 拉取）
+- 上游：https://gitcode.com/openharmony-tpc/lottieArkTS
+- 许可：MIT License
+- 许可原文：https://gitcode.com/openharmony-tpc/lottieArkTS/blob/master/LICENSE
+
+MIT License
+
+Copyright (C) 2024 Huawei Device Co., Ltd.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

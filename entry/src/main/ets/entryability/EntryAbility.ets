@@ -3,6 +3,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { ConfigStore } from '../core/ConfigStore';
+import { TgsCache } from '../core/TgsCache';
 import { DraftStore } from '../core/DraftStore';
 import { ThemeStore } from '../core/ThemeStore';
 import { StaticMapProvider } from '../core/StaticMapProvider';
@@ -31,6 +32,7 @@ export default class EntryAbility extends UIAbility {
     // 本地草稿持久化（F22）：与会话列表行渲染同序加载，避免首帧丢「草稿」标记
     DraftStore.getInstance().init(this.context);
     ThemeStore.getInstance().init(this.context.filesDir);
+    // TGS 动画贴纸（F11）：解压走 native inflateGzip，进程内按 fileId 缓存（无需初始化）
     // 静态地图取图器（F06）：cacheDir 落盘缓存；Key 未配置时自动回退灰底卡片
     StaticMapProvider.init(this.context.cacheDir);
     // 通知服务接线：UIAbilityContext（授权弹窗）+ bundleName（点击路由 wantAgent）；

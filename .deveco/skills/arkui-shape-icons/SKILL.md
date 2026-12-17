@@ -109,7 +109,17 @@ print('ink %.1f x %.1f vp' % ((max(xs)-min(xs)+1)/1.6125, (max(ys)-min(ys)+1)/1.
 取点方法：`Image.open(f).convert('L')` 后逐行找第一个 >40 的 x，按 `px/(2*scale)` 换算成 vp，
 直接得到轮廓折点；镜像方向不要照抄同一份路径（一侧必须水平翻转）。
 
-## 七、检查清单
+## 七、Canvas + lottie：加载必须放 `onReady`
+
+自绘动画（tgs 贴纸）走 `@ohos/lottie` + `Canvas(this.ctx)`。**坑**：在 `aboutToAppear`
+里 `loadAnimation` 会立刻被销毁，日志是
+`animation start taskpool!` → `animation destroy, canvas uniqueId: undefined` → `destroyed with 0 fps`，
+屏幕一片空白（进程日志看起来"跑过了"，极易误判为动画库不兼容）。
+
+正确姿势：只在 `Canvas.onReady(() => { this.load(); })` 里加载；`aboutToDisappear` 里
+`animation.destroy()`（列表滚动的贴纸会反复创建，不销毁必泄漏）。
+
+## 八、检查清单
 
 - [ ] 系统符号库里确实没有对应图标（而不是没查）？
 - [ ] 图形用的是 Rect/Circle/border 组合，而不是裸 Path？

@@ -41,4 +41,5 @@ target_link_libraries(tdnapi PRIVATE tdjson libace_napi.z.so
   libnative_media_avsource.so
   libnative_media_avdemuxer.so
   libnative_media_codecbase.so
-  libnative_media_acodec.so)
+  libnative_media_acodec.so
+  z)

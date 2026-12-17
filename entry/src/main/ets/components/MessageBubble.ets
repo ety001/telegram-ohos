@@ -24,6 +24,7 @@ import { fileIo } from '@kit.CoreFileKit';
 import { SymbolGlyphModifier } from '@kit.ArkUI';
 import { util } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { TgsStickerView } from './TgsStickerView';
 import { PollView } from './PollView';
 import { PollModel } from '../core/PollModel';
 import { LocationModel, ContactModel } from '../core/PlaceModel';
@@ -403,6 +404,8 @@ export struct MessageBubble {
   /** 悬停高亮（M7-C1：PC 鼠标 Enter/Leave，官方 message hover 语义） */
   @State hovered: boolean = false;
   @State stickerReady: boolean = false;
+  /** TGS 动画解压/渲染失败 → 回退静态缩略图 */
+  @State stickerTgsFailed: boolean = false;
   @State stickerThumbReady: boolean = false;
   @State animReady: boolean = false;
   @State animThumbReady: boolean = false;
@@ -522,10 +525,12 @@ export struct MessageBubble {
       !store.isFailed(this.model.audioFileId)) {
       store.downloadFile(this.model.audioFileId, DownloadPriority.THUMBNAIL, 0, 0);
     }
-    // 贴纸：仅 webp 预载本体（PR19 审计 P0-1——tgs/webm 本体不可 Image 解码，
-    // 下载完会顶掉正常缩略图）；缩略图全格式低优预载；动图：缩略图预载，
-    // 本体 GIF 低优预载（下载完自动播放），非 GIF（mp4）点击才拉
-    if (this.model.stickerFormat === TdType.STICKER_FORMAT_WEBP && this.model.stickerFileId !== 0 &&
+    // 贴纸：webp 与 tgs 预载本体（F11 起 tgs 由 lottie 播放，本体必须下载；
+    // webm 仍不预载——平台无 webm 解封装，下载了也只能当缩略图）；缩略图全格式低优预载；
+    // 动图：缩略图预载，本体 GIF 低优预载（下载完自动播放），非 GIF（mp4）点击才拉
+    const stickerBodyNeeded: boolean = this.model.stickerFormat === TdType.STICKER_FORMAT_WEBP ||
+      this.model.stickerFormat === TdType.STICKER_FORMAT_TGS;
+    if (stickerBodyNeeded && this.model.stickerFileId !== 0 &&
       !store.isReady(this.model.stickerFileId) && !store.isFailed(this.model.stickerFileId)) {
       store.downloadFile(this.model.stickerFileId, DownloadPriority.THUMBNAIL, 0, 0);
     }
@@ -1814,7 +1819,17 @@ export struct MessageBubble {
   @Builder
   stickerBubble() {
     Stack({ alignContent: Alignment.BottomEnd }) {
-      if (this.stickerImageSrc().length > 0) {
+      // F11：TGS 动画贴纸（gzip lottie）——本体就绪且未失败时交给 lottie 渲染
+      if (this.shouldPlayTgs()) {
+        TgsStickerView({
+          fileId: this.model.stickerFileId,
+          tgsPath: this.tgsLocalPath(),
+          displaySize: this.stickerDisplaySize(),
+          onFailed: (): void => {
+            this.stickerTgsFailed = true;
+          }
+        })
+      } else if (this.stickerImageSrc().length > 0) {
         Image(this.stickerImageSrc())
           .width(this.stickerDisplaySize())
           .height(this.stickerDisplaySize())
@@ -1848,6 +1863,22 @@ export struct MessageBubble {
     }
   }
 
+  /** TGS 是否走动画渲染：本体已下载、格式为 tgs、且此前没失败过 */
+  private shouldPlayTgs(): boolean {
+    return !this.stickerTgsFailed &&
+      this.model.stickerFormat === TdType.STICKER_FORMAT_TGS &&
+      this.model.stickerFileId !== 0 &&
+      this.stickerReady;
+  }
+
+  /** tgs 本体沙盒路径（压缩包原样，解压由 TgsCache 负责） */
+  private tgsLocalPath(): string {
+    if (!this.stickerReady) {
+      return '';
+    }
+    return FileDownloadStore.getInstance().getLocalPath(this.model.stickerFileId);
+  }
+
   /** 贴纸当前展示源：本体（仅 webp 可解码，PR19 审计 P0-1）> 缩略图（tgs/webm 占位）> 空 */
   private stickerImageSrc(): string {
     const store: FileDownloadStore = FileDownloadStore.getInstance();
@@ -1875,7 +1906,9 @@ export struct MessageBubble {
     if (this.stickerImageSrc().length > 0) {
       return;
     }
-    if (this.model.stickerFormat === TdType.STICKER_FORMAT_WEBP && this.model.stickerFileId !== 0 &&
+    const tgsOrWebp: boolean = this.model.stickerFormat === TdType.STICKER_FORMAT_WEBP ||
+      this.model.stickerFormat === TdType.STICKER_FORMAT_TGS;
+    if (tgsOrWebp && this.model.stickerFileId !== 0 &&
       store.isFailed(this.model.stickerFileId) && !store.isActive(this.model.stickerFileId)) {
       store.downloadFile(this.model.stickerFileId, DownloadPriority.USER_ACTION, 0, 0);
       return;
