@@ -23,6 +23,8 @@ import { TdReq, TdField, TdType } from '../core/TdConstants';
 
 @Component
 struct ProfileAvatar {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   chatId: number = 0;
   title: string = '';
   bigFileId: number = 0;
@@ -100,6 +102,8 @@ struct ProfileAvatar {
 @Entry
 @Component
 struct ProfilePage {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   @State chatId: number = 0;
   @State chatTitle: string = '';
   @State statusLine: string = '';

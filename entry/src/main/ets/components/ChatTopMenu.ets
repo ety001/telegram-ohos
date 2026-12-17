@@ -61,6 +61,8 @@ function mutePeriodLabel(seconds: number): string {
 /** 静音时长选择（替代官方静音子菜单） */
 @CustomDialog
 export struct MuteDurationDialog {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   controller?: CustomDialogController;
   onPick: (seconds: number) => void = (seconds: number): void => {
   };

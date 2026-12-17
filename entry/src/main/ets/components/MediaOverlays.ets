@@ -33,6 +33,8 @@ class VideoSurfaceController extends XComponentController {
 /** 预览图源（data URI 或应用沙盒 file URI，均直接喂 Image） */
 @Component
 export struct PhotoPreview {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   src: string = '';
   onClose: () => void = (): void => {
   };
@@ -88,6 +90,8 @@ export struct PhotoPreview {
 /** 视频播放覆盖层：XComponent 渲染 + AVPlayer 控制 */
 @Component
 export struct VideoPlayCover {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   path: string = '';
   title: string = '';
   onClose: () => void = (): void => {

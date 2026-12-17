@@ -7,6 +7,7 @@ import { TimeFormat } from '../core/TimeFormat';
 import { TdField } from '../core/TdConstants';
 import { MessageContent } from '../core/MessageContent';
 import { DraftStore } from '../core/DraftStore';
+import { ThemeStore } from '../core/ThemeStore';
 
 /** 会话行视图模型：由 TDLib chat 对象按需投影（仅可见行构建，千级列表零全量构建开销） */
 export class ChatRowModel {
@@ -47,52 +48,52 @@ export class ChatRowModel {
 export class ChatUi {
   // ---------------- 配色（对齐 tdesktop v7.4.3 官方 Night palette，规格见
   // tmp/tdesktop-theme-spec.md；键名注释即官方 palette 键） ----------------
-  static readonly NAV_BG: string = '#17212B'; // windowBg
-  static readonly LIST_BG: string = '#17212B'; // windowBg
-  static readonly CHAT_BG: string = '#0E1621'; // 聊天区底（实测 Night 窗口聊天列 rgb(14,22,33)）
-  static readonly SEARCH_BG: string = '#242F3D'; // 搜索框实测 rgb(36,47,61)（windowBgOver）
-  static readonly INPUT_BG: string = '#17212B'; // historyComposeAreaBg（平贴，非浮卡）
-  static readonly ACCENT: string = '#5288C1'; // windowBgActive（发送图标/主按钮）
-  static readonly TEXT_PRIMARY: string = '#F5F5F5'; // windowFg
-  static readonly TEXT_SECONDARY: string = '#708499'; // windowSubTextFg
-  static readonly ICON_FG: string = '#6C7883'; // 顶栏/输入区图标实测色（windowSubTextFg 图标档）
-  static readonly ROW_PRESSED_BG: string = '#24303D'; // windowBgRipple
+  static get NAV_BG(): string { return ThemeStore.pick('NAV_BG', '#17212B'); } // windowBg
+  static get LIST_BG(): string { return ThemeStore.pick('LIST_BG', '#17212B'); } // windowBg
+  static get CHAT_BG(): string { return ThemeStore.pick('CHAT_BG', '#0E1621'); } // 聊天区底（实测 Night 窗口聊天列 rgb(14,22,33)）
+  static get SEARCH_BG(): string { return ThemeStore.pick('SEARCH_BG', '#242F3D'); } // 搜索框实测 rgb(36,47,61)（windowBgOver）
+  static get INPUT_BG(): string { return ThemeStore.pick('INPUT_BG', '#17212B'); } // historyComposeAreaBg（平贴，非浮卡）
+  static get ACCENT(): string { return ThemeStore.pick('ACCENT', '#5288C1'); } // windowBgActive（发送图标/主按钮）
+  static get TEXT_PRIMARY(): string { return ThemeStore.pick('TEXT_PRIMARY', '#F5F5F5'); } // windowFg
+  static get TEXT_SECONDARY(): string { return ThemeStore.pick('TEXT_SECONDARY', '#708499'); } // windowSubTextFg
+  static get ICON_FG(): string { return ThemeStore.pick('ICON_FG', '#6C7883'); } // 顶栏/输入区图标实测色（windowSubTextFg 图标档）
+  static get ROW_PRESSED_BG(): string { return ThemeStore.pick('ROW_PRESSED_BG', '#24303D'); } // windowBgRipple
   /** 会话行选中底（dialogsBgActive，实测桌面前台会话行 rgb(43,82,120)） */
-  static readonly LIST_ROW_ACTIVE: string = '#2B5278';
+  static get LIST_ROW_ACTIVE(): string { return ThemeStore.pick('LIST_ROW_ACTIVE', '#2B5278'); }
   /** 会话行悬停底（dialogsBgOver） */
-  static readonly LIST_ROW_HOVER: string = '#202B36';
-  static readonly BADGE_BG: string = '#4082BC'; // 未读角标（dialogs palette）
-  static readonly BADGE_MUTED_BG: string = '#3E546A'; // 静音未读角标
+  static get LIST_ROW_HOVER(): string { return ThemeStore.pick('LIST_ROW_HOVER', '#202B36'); }
+  static get BADGE_BG(): string { return ThemeStore.pick('BADGE_BG', '#4082BC'); } // 未读角标（dialogs palette）
+  static get BADGE_MUTED_BG(): string { return ThemeStore.pick('BADGE_MUTED_BG', '#3E546A'); } // 静音未读角标
   /** 本地草稿前缀色（Telegram 语义：未发送内容警示红） */
-  static readonly DRAFT_LOCAL: string = '#E17076';
+  static get DRAFT_LOCAL(): string { return ThemeStore.pick('DRAFT_LOCAL', '#E17076'); }
   /** 跳转高亮背景（M6-2/5：引用条/搜索结果跳转目标短暂强调） */
-  static readonly HIGHLIGHT_BG: string = '#332E70A5'; // msgOutBgSelected 20% 透明叠加
+  static get HIGHLIGHT_BG(): string { return ThemeStore.pick('HIGHLIGHT_BG', '#332E70A5'); } // msgOutBgSelected 20% 透明叠加
   // 消息气泡（msgInBg/msgOutBg，Night palette:256/258）
-  static readonly BUBBLE_IN: string = '#182533';
-  static readonly BUBBLE_OUT: string = '#2B5278';
-  static readonly BUBBLE_ERROR: string = '#EF5959'; // windowTextFgError
+  static get BUBBLE_IN(): string { return ThemeStore.pick('BUBBLE_IN', '#182533'); }
+  static get BUBBLE_OUT(): string { return ThemeStore.pick('BUBBLE_OUT', '#2B5278'); }
+  static get BUBBLE_ERROR(): string { return ThemeStore.pick('BUBBLE_ERROR', '#EF5959'); } // windowTextFgError
   // 气泡内时间文字（msgInDateFg/msgOutDateFg palette:270/272）
-  static readonly DATE_TEXT_IN: string = '#6D7F8F';
-  static readonly DATE_TEXT_OUT: string = '#7DA8D3';
+  static get DATE_TEXT_IN(): string { return ThemeStore.pick('DATE_TEXT_IN', '#6D7F8F'); }
+  static get DATE_TEXT_OUT(): string { return ThemeStore.pick('DATE_TEXT_OUT', '#7DA8D3'); }
   // service 文本（转发标签等，msgInServiceFg/msgOutServiceFg palette:262/264）
-  static readonly SERVICE_TEXT_IN: string = '#71BAFA';
-  static readonly SERVICE_TEXT_OUT: string = '#90CAFF';
+  static get SERVICE_TEXT_IN(): string { return ThemeStore.pick('SERVICE_TEXT_IN', '#71BAFA'); }
+  static get SERVICE_TEXT_OUT(): string { return ThemeStore.pick('SERVICE_TEXT_OUT', '#90CAFF'); }
   // 链接色（historyLinkInFg/OutFg palette:193/195）
-  static readonly LINK_IN: string = '#70BAF5';
-  static readonly LINK_OUT: string = '#83CAFF';
+  static get LINK_IN(): string { return ThemeStore.pick('LINK_IN', '#70BAF5'); }
+  static get LINK_OUT(): string { return ThemeStore.pick('LINK_OUT', '#83CAFF'); }
   // 在线状态文字/绿点（windowActiveTextFg #6ab3f3 语义；绿点沿用系统绿系）
-  static readonly ONLINE_FG: string = '#6AB3F3';
-  static readonly ONLINE_DOT: string = '#85DE85'; // peer2 NameFg 绿
+  static get ONLINE_FG(): string { return ThemeStore.pick('ONLINE_FG', '#6AB3F3'); }
+  static get ONLINE_DOT(): string { return ThemeStore.pick('ONLINE_DOT', '#85DE85'); } // peer2 NameFg 绿
   // 会话列表行细分色（dialogs palette：dialogsTextFg/dialogsDateFg/dialogsTextFgService）
-  static readonly LIST_PREVIEW: string = '#7F91A4';
-  static readonly LIST_TIME: string = '#8696A8';
-  static readonly LIST_SERVICE: string = '#73B9F5';
-  static readonly POLL_BAR: string = '#2F3F4F'; // 投票填充条 / 位置卡片底图占位（msgFileBg 夜间档）
-  static readonly DIVIDER: string = '#2F3F4F'; // 气泡内分隔线（历史页按钮行上下描边）
+  static get LIST_PREVIEW(): string { return ThemeStore.pick('LIST_PREVIEW', '#7F91A4'); }
+  static get LIST_TIME(): string { return ThemeStore.pick('LIST_TIME', '#8696A8'); }
+  static get LIST_SERVICE(): string { return ThemeStore.pick('LIST_SERVICE', '#73B9F5'); }
+  static get POLL_BAR(): string { return ThemeStore.pick('POLL_BAR', '#2F3F4F'); } // 投票填充条 / 位置卡片底图占位（msgFileBg 夜间档）
+  static get DIVIDER(): string { return ThemeStore.pick('DIVIDER', '#2F3F4F'); } // 气泡内分隔线（历史页按钮行上下描边）
   // 顶栏状态行（historyStatusFg=windowSubTextFg / typing online=windowActiveTextFg）
-  static readonly STATUS_FG: string = '#708499';
+  static get STATUS_FG(): string { return ThemeStore.pick('STATUS_FG', '#708499'); }
   // 回复/置顶条底（historyPinnedBg）
-  static readonly PINNED_BG: string = '#1B2734';
+  static get PINNED_BG(): string { return ThemeStore.pick('PINNED_BG', '#1B2734'); }
 
   /**
    * 群聊发送者昵称色板（historyPeer1..8NameFg，Night palette:218-239；

@@ -121,6 +121,8 @@ class ChatEntryModel {
 
 @Component
 export struct ChatPanel {
+  /** theme revision (F20): rebuild colors when dark/light toggles */
+  @StorageProp('uiThemeRev') private themeRev: number = 0;
   @Prop @Watch('onChatIdChanged') chatId: number = 0;
   @State entries: Array<ChatEntryModel> = [];
   @State inputText: string = '';
