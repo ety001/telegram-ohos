@@ -2959,6 +2959,8 @@ export struct ChatPanel {
         bubble.voiceWaveform = voice.waveform;
         bubble.voiceUnheard = !voice.isListened;
         bubble.audioDurationText = duration;
+        bubble.voiceTranscriptState = voice.transcriptState;
+        bubble.voiceTranscript = voice.transcript;
         files.trackFile(voice.voiceFile);
       }
     } else if (kind === MediaKind.AUDIO) {

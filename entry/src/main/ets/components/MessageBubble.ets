@@ -77,6 +77,9 @@ class DocActionState {
 export class MessageBubbleModel {
   messageId: number = 0;
   isOutgoing: boolean = false;
+  /** F13 语音转写：'none' | 'pending' | 'text' | 'error' + 文本（pending 时是部分结果） */
+  voiceTranscriptState: string = 'none';
+  voiceTranscript: string = '';
   /**
    * F23 编辑可用性三态：0 = 未知（用 48h 兜底估算）/ 1 = 服务端允许 / 2 = 服务端不允许。
    * 由 ChatPanel 用 `MessageStore.canEditOf()` 填充，未知时异步补查。
@@ -948,6 +951,18 @@ export struct MessageBubble {
             this.onEditAction(this.model.messageId);
           })
       }
+      // F13 语音转写：仅语音消息 + 尚未有完整结果时提供（官方文案「转写语音」）
+      if (this.model.mediaKind === MediaKind.VOICE && this.model.voiceTranscriptState !== 'text' &&
+        this.model.voiceTranscriptState !== 'pending') {
+        MenuItem({
+          content: '转写语音',
+          symbolStartIcon: this.menuIcon($r('sys.symbol.doc_plaintext'), ChatUi.TEXT_PRIMARY)
+        })
+          .contentFontColor(ChatUi.TEXT_PRIMARY)
+          .onClick((): void => {
+            this.requestTranscript();
+          })
+      }
       MenuItem({
         content: this.model.messageId === this.chatPinnedId ? '取消置顶' : '置顶',
         symbolStartIcon: this.menuIcon(
@@ -1512,6 +1527,25 @@ export struct MessageBubble {
           .fontColor(ChatUi.BUBBLE_ERROR)
           .margin({ top: 2 })
       }
+      // F13 语音转写结果（官方：转写文本贴在语音气泡下方，同色系、上下留 6）
+      if (this.model.voiceTranscriptState !== 'none') {
+        Column() {
+          Divider()
+            .strokeWidth(0.5)
+            .color(this.model.isOutgoing ? '#33FFFFFF' : '#22000000')
+            .margin({ bottom: 6 })
+          Text(this.transcriptText())
+            .fontSize(13)
+            .lineHeight(18)
+            .width('100%')
+            .fontColor(this.model.isOutgoing ? ChatUi.DATE_TEXT_OUT : ChatUi.TEXT_PRIMARY)
+            .copyOption(CopyOptions.LocalDevice)
+            .maxLines(8)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        .width('100%')
+        .margin({ top: 8 })
+      }
       if (this.model.reactionEmojis.length > 0) {
         this.reactionChipsRow()
       }
@@ -1522,6 +1556,31 @@ export struct MessageBubble {
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
     .border(this.bubbleBorder())
+  }
+
+  /** F13：请求转写（结果由 TDLib 推 updateMessageContent；失败 toast 透传） */
+  private requestTranscript(): void {
+    if (this.model.chatId === 0 || this.model.messageId <= 0) {
+      return;
+    }
+    MessageStore.getInstance().recognizeSpeech(this.model.chatId, this.model.messageId)
+      .catch((reason: string): void => {
+        this.getUIContext().getPromptAction().showToast({
+          message: reason.length > 0 ? reason : '转写失败',
+          duration: 2000
+        });
+      });
+  }
+
+  /** F13：转写区文案（pending 显示部分结果或「转写中…」，error 显示失败） */
+  private transcriptText(): string {
+    if (this.model.voiceTranscriptState === 'pending') {
+      return this.model.voiceTranscript.length > 0 ? `${this.model.voiceTranscript}…` : '转写中…';
+    }
+    if (this.model.voiceTranscriptState === 'error') {
+      return '转写失败';
+    }
+    return this.model.voiceTranscript;
   }
 
   /** 播放目标 key（chatId:messageId；AudioPlayerController 互斥匹配用） */
