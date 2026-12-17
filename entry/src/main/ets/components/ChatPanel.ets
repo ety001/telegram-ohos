@@ -216,6 +216,12 @@ export struct ChatPanel {
    * onChange 命中同值即判回声丢弃（一次性，命中即清）。新输入产生不同值不受影响。
    */
   private inputEchoGuard: string = '';
+  /**
+   * 输入框是否被用户/发送流程改动过（F22 草稿守卫）。
+   * 只有「真的动过输入」才在切会话/销毁时写草稿——否则启动恢复时序里一次空文本回写
+   * 会把刚加载的草稿抹成空（实测：重启后 drafts.json 立刻变 '{}'）。
+   */
+  private inputDirty: boolean = false;
 
   private applyProgrammaticInput(text: string): void {
     this.inputEchoGuard = this.inputText;
@@ -261,9 +267,11 @@ export struct ChatPanel {
       // 组件销毁（sm 返回）前保存当前输入为本地草稿（M6-1）。
       // PR13 审计 P1-1：登出流程 reset 先行、组件后拆卸——此时登录态已离开 ready，
       // 残留 inputText 若回写会把跨账号内容塞进已清空的草稿仓，故按登录态守卫跳过
-      if (AuthService.getInstance().getAuthState() === AppAuthState.READY) {
+      if (AuthService.getInstance().getAuthState() === AppAuthState.READY &&
+        (this.inputDirty || this.inputText.trim().length > 0)) {
         DraftStore.getInstance().save(this.activatedChatId, this.inputText);
       }
+      this.inputDirty = false;
       MessageStore.getInstance().deactivateChat(this.activatedChatId);
       // 通知触发规则接线：组件销毁后该会话不再视为「用户正在看」（新消息恢复通知）。
       // 直接清 0（而非尝试恢复某个「上一会话」）的前提：Index 通知路由已做 sm 栈归一化
@@ -294,8 +302,12 @@ export struct ChatPanel {
       return;
     }
     if (this.activatedChatId !== 0) {
-      // 切走前保存旧会话输入为本地草稿（M6-1；空文本等价清除）
-      DraftStore.getInstance().save(this.activatedChatId, this.inputText);
+      // 切走前保存旧会话输入为本地草稿（M6-1；空文本等价清除）。
+      // 守卫：未改动过的输入不写，避免程序化清空把已恢复的草稿抹掉（F22）
+      if (this.inputDirty || this.inputText.trim().length > 0) {
+        DraftStore.getInstance().save(this.activatedChatId, this.inputText);
+      }
+      this.inputDirty = false;
       MessageStore.getInstance().deactivateChat(this.activatedChatId);
     }
     this.activatedChatId = this.chatId;
@@ -344,10 +356,9 @@ export struct ChatPanel {
   }
 
   build() {
-    // 外层 Stack：覆盖层自绘（bindContentCover 在本组件链上不生效——F08 实测弹不出，
-    // 单图/视频/转发同样受影响；改为同一 Stack 内的条件全屏覆盖，行为可预期）
-    Stack({ alignContent: Alignment.TopStart }) {
-      Column() {
+    // 根容器用 Column + .overlay()：bindContentCover 在本组件链上不生效（F08 实测弹不出），
+    // 覆盖层改由 overlay 承载；同时避免 Stack 造成的高度测量不确定（见文件末尾注释）
+    Column() {
       // 会话内搜索条（M6-5）：顶栏 🔍 开关；Enter/按钮触发；结果面板随展示
       if (this.showSearch) {
         this.searchBar()
@@ -362,7 +373,6 @@ export struct ChatPanel {
       if (this.entries.length === 0) {
         this.emptyState()
       } else {
-        Stack({ alignContent: Alignment.BottomEnd }) {
         List({ space: 0, scroller: this.scroller }) {
           ForEach(this.entries, (entry: ChatEntryModel) => {
             ListItem() {
@@ -456,25 +466,8 @@ export struct ChatPanel {
           // 浮动回底钮（M7-E）：非底部时可见
           this.showScrollDown = last < this.entries.length - 1;
         })
-
-        // 浮动回底钮（M7-E）：右下圆形，点击滚到底部
-        if (this.showScrollDown) {
-          Stack({ alignContent: Alignment.Center }) {
-            Circle({ width: 40, height: 40 })
-              .fill(ChatUi.LIST_BG)
-              .shadow({ radius: 6, color: '#40000000', offsetY: 1 })
-            DownIcon({ iconSize: 18, iconColor: ChatUi.TEXT_PRIMARY })
-          }
-          .width(40)
-          .height(40)
-          .margin({ right: 12, bottom: 12 })
-          .onClick((): void => {
-            this.scrollAfterRender(this.entries.length - 1, ScrollAlign.END);
-          })
-        }
-        }
-        .width('100%')
-        .layoutWeight(1)
+        // 浮动回底钮（M7-E）：用 overlay 挂在列表上（不占布局）
+        .overlay(this.scrollDownButton(), { align: Alignment.BottomEnd })
       }
       // @mention 补全浮层（M7-A3）：输入区上方，≤6 条
       if (this.mentionUserIds.length > 0) {
@@ -612,6 +605,11 @@ export struct ChatPanel {
     .layoutWeight(1)
     .backgroundColor(ChatUi.CHAT_BG)
     // 全屏媒体覆盖层：图片 pinch 预览 / AVPlayer 播放（三断点同一份，随组件三形态复用）
+    // 注意：原先外层是 Stack{Column, overlay-if}，Stack 对子项高度测量不确定 →
+    // 内部 Column 的 height('100%') 落成内容高度，List 的 layoutWeight(1) 吃掉全部空间、
+    // 输入栏被挤到窗口外（dumpLayout 里输入区只有 2~3px）。改 Column + .overlay() 后
+    // 高度链确定，输入栏正常。
+    .overlay(this.mediaOverlayLayer(), { align: Alignment.Center })
     // 底部弹层（举报原因 / 译文共用；ArkUI 单组件只允许一个 bindSheet）
     .bindSheet($$this.sheetVisible, this.sheetContent(), {
       preferType: SheetType.CENTER,
@@ -623,18 +621,19 @@ export struct ChatPanel {
         this.sheetMode = '';
       }
     })
-      // 全屏媒体覆盖层（图片查看器 / 视频播放 / 转发选择器）
-      if (this.overlayKind !== OverlayKind.NONE) {
-        Column() {
-          this.mediaOverlayBuilder()
-        }
-        .width('100%')
-        .height('100%')
-        .backgroundColor(ChatUi.CHAT_BG)
+  }
+
+  /** 全屏媒体覆盖层（图片查看器 / 视频播放 / 转发选择器）——用 overlay 挂载，不参与布局测量 */
+  @Builder
+  mediaOverlayLayer() {
+    if (this.overlayKind !== OverlayKind.NONE) {
+      Column() {
+        this.mediaOverlayBuilder()
       }
+      .width('100%')
+      .height('100%')
+      .backgroundColor(ChatUi.CHAT_BG)
     }
-    .width('100%')
-    .height('100%')
   }
 
   /** 弹层分发（mode 决定内容） */
@@ -1225,6 +1224,29 @@ export struct ChatPanel {
    * - 附件 📎 bindMenu 两项：图片（PhotoViewPicker）/ 文件（DocumentViewPicker）；
    * - 草稿：切会话/销毁由 switchChat/aboutToDisappear 保存，发送成功即清（DraftStore）。
    */
+  /**
+   * 浮动回底钮（M7-E）：右下圆形，点击滚到底部。
+   * 注意：它原先挂在包裹 List 的 Stack 里，导致该 Stack 高度吞掉输入区（输入栏被挤到窗口外，
+   * dumpLayout 里查不到输入框）——改为 List 的 `.overlay()`，不参与布局测量。
+   */
+  @Builder
+  scrollDownButton() {
+    if (this.showScrollDown) {
+      Stack({ alignContent: Alignment.Center }) {
+        Circle({ width: 40, height: 40 })
+          .fill(ChatUi.LIST_BG)
+          .shadow({ radius: 6, color: '#40000000', offsetY: 1 })
+        DownIcon({ iconSize: 18, iconColor: ChatUi.TEXT_PRIMARY })
+      }
+      .width(40)
+      .height(40)
+      .margin({ right: 12, bottom: 12 })
+      .onClick((): void => {
+        this.scrollAfterRender(this.entries.length - 1, ScrollAlign.END);
+      })
+    }
+  }
+
   @Builder
   inputBar() {
     Column() {
@@ -1315,6 +1337,7 @@ export struct ChatPanel {
             }
             this.inputEchoGuard = '';
             this.inputText = value;
+            this.inputDirty = true;
             // 官方行为：开始输入即收起面板（PR24 审计 P2-①）
             if (this.panelKind !== PanelKind.NONE && value.length > 0) {
               this.panelKind = PanelKind.NONE;
