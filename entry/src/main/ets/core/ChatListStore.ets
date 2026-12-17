@@ -37,6 +37,12 @@ const ALL_LOADED_ERROR: string = 'not found';
 
 export type ChatListObserver = () => void;
 
+/** F15：会话文件夹（chatFolderInfo 投影：仅取 UI 需要的字段） */
+export class ChatFolder {
+  id: number = 0;
+  title: string = '';
+}
+
 export class ChatListStore {
   private static instance: ChatListStore | null = null;
 
@@ -46,6 +52,14 @@ export class ChatListStore {
   private orderedIds: Array<number> = [];
   /** F15：chatListArchive 有序 chatId 列表（同样 (order, chat_id) 降序） */
   private archivedIds: Array<number> = [];
+  /** F15：会话文件夹（id + 标题；id 0 表示「全部」，不出现在本数组） */
+  private folders: Array<ChatFolder> = [];
+  /** F15：folderId → 有序 chatId 列表 */
+  private folderChatIds: Map<number, Array<number>> = new Map();
+  /** 当前激活的文件夹（0 = 全部/主列表） */
+  private activeFolderId: number = 0;
+  /** 已请求过 getChats 的文件夹（避免重复请求） */
+  private folderRequested: Set<number> = new Set();
   private observers: Array<ChatListObserver> = [];
   private started: boolean = false;
   private firstPageLoaded: boolean = false;
@@ -83,6 +97,10 @@ export class ChatListStore {
 
   private readonly onChatPosition: TdRouteHandler = (update: Record<string, Object>): void => {
     this.handleChatPosition(update);
+  };
+
+  private readonly onChatFolders: TdRouteHandler = (update: Record<string, Object>): void => {
+    this.handleChatFolders(update);
   };
 
   private readonly onMarkedAsUnread: TdRouteHandler = (update: Record<string, Object>): void => {
@@ -280,6 +298,7 @@ export class ChatListStore {
     router.register(TdUpdate.CHAT_RESULT, this.onChatResult);
     router.register(TdUpdate.CHATS, this.onChatsResult);
     router.register(TdUpdate.CHAT_POSITION, this.onChatPosition);
+    router.register(TdUpdate.CHAT_FOLDERS, this.onChatFolders);
     router.register(TdUpdate.CHAT_IS_MARKED_AS_UNREAD, this.onMarkedAsUnread);
     router.register(TdUpdate.CHAT_LAST_MESSAGE, this.onChatLastMessage);
     router.register(TdUpdate.CHAT_READ_INBOX, this.onChatReadInbox);
@@ -328,6 +347,97 @@ export class ChatListStore {
 
   getCount(): number {
     return this.orderedIds.length;
+  }
+
+  // ---------------- F15 会话文件夹 ----------------
+
+  /** updateChatFolders → 文件夹 tab 列表（标题取 chatFolderInfo.title，id 保持 TDLib 顺序） */
+  private handleChatFolders(update: Record<string, Object>): void {
+    const listObj: Object | undefined = update['chat_folders'];
+    const folders: Array<ChatFolder> = [];
+    if (Array.isArray(listObj)) {
+      const list: Array<Object> = listObj as Array<Object>;
+      for (const item of list) {
+        const info: Record<string, Object> | null = this.asRecord(item);
+        if (info === null) {
+          continue;
+        }
+        const folder: ChatFolder = new ChatFolder();
+        folder.id = this.readNumber(info, TdField.ID);
+        folder.title = this.readStringField(info, TdField.TITLE);
+        if (folder.id > 0) {
+          folders.push(folder);
+        }
+      }
+    }
+    this.folders = folders;
+    hilog.info(LOG_DOMAIN, TAG, 'folders: %{public}d', folders.length);
+    // 激活的文件夹被删掉 → 回「全部」
+    if (this.activeFolderId !== 0 && !this.hasFolder(this.activeFolderId)) {
+      this.activeFolderId = 0;
+    }
+    this.notifyChanged();
+  }
+
+  getFolders(): Array<ChatFolder> {
+    return this.folders;
+  }
+
+  getActiveFolderId(): number {
+    return this.activeFolderId;
+  }
+
+  /** 当前列表（文件夹或「全部」）的有序 chatId —— DataSource 统一入口 */
+  getActiveIds(): Array<number> {
+    if (this.activeFolderId === 0) {
+      return this.orderedIds;
+    }
+    const ids: Array<number> | undefined = this.folderChatIds.get(this.activeFolderId);
+    return ids === undefined ? new Array<number>() : ids;
+  }
+
+  /**
+   * 切换文件夹（0 = 全部）。切到某个文件夹时首次触发 getChats(chatListFolder)，
+   * 之后靠 updateChatPosition 持续维护；结果到达后 notifyChanged 刷新 UI。
+   */
+  setActiveFolder(folderId: number): void {
+    if (this.activeFolderId === folderId) {
+      return;
+    }
+    this.activeFolderId = folderId;
+    if (folderId !== 0 && !this.folderRequested.has(folderId)) {
+      this.folderRequested.add(folderId);
+      this.requestFolderChats(folderId);
+    }
+    this.notifyChanged();
+  }
+
+  private hasFolder(folderId: number): boolean {
+    for (const folder of this.folders) {
+      if (folder.id === folderId) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** getChats(chatListFolder{folder_id})：首屏；更多靠 loadMore（见 loadMore 的列表参数） */
+  private requestFolderChats(folderId: number): void {
+    const list: Record<string, Object> = {};
+    list['@type'] = TdChatList.FOLDER;
+    list['folder_id'] = folderId;
+    const request: Record<string, Object> = {
+      ['@type']: TdReq.GET_CHATS,
+      'chat_list': list,
+      'limit': PAGE_SIZE
+    };
+    TdClient.getInstance().send(request);
+    hilog.info(LOG_DOMAIN, TAG, 'getChats folder=%{public}d', folderId);
+  }
+
+  private readStringField(source: Record<string, Object>, field: string): string {
+    const value: Object | undefined = source[field];
+    return typeof value === 'string' ? value : '';
   }
 
   // ---------------- F15 归档 ----------------
@@ -778,7 +888,7 @@ export class ChatListStore {
       return;
     }
     const key: string = this.listKey(position);
-    if (key !== 'main' && key !== 'archive') {
+    if (key !== 'main' && key !== 'archive' && !key.startsWith('folder:')) {
       return;
     }
     const chat: Record<string, Object> | undefined = this.chatById.get(chatId);
@@ -918,6 +1028,8 @@ export class ChatListStore {
   private rebuildOrdered(): void {
     this.orderedIds = [];
     this.archivedIds = [];
+    // 文件夹桶整体重建：遍历所有 chat 的 positions 收集（避免遗留空桶/漏桶）
+    const buckets: Map<number, Array<number>> = new Map();
     this.chatById.forEach((chat: Record<string, Object>, chatId: number): void => {
       if (this.readOrderIn(chat, 'main') > 0) {
         this.orderedIds.push(chatId);
@@ -925,10 +1037,42 @@ export class ChatListStore {
       if (this.readOrderIn(chat, 'archive') > 0) {
         this.archivedIds.push(chatId);
       }
+      const positionsObj: Object | undefined = chat[TdField.POSITIONS];
+      if (!Array.isArray(positionsObj)) {
+        return;
+      }
+      const positions: Array<Object> = positionsObj as Array<Object>;
+      for (const item of positions) {
+        const position: Record<string, Object> | null = this.asRecord(item);
+        if (position === null) {
+          continue;
+        }
+        const key: string = this.listKey(position);
+        if (!key.startsWith('folder:')) {
+          continue;
+        }
+        const folderId: number = Number(key.substring('folder:'.length));
+        if (folderId <= 0) {
+          continue;
+        }
+        let bucket: Array<number> | undefined = buckets.get(folderId);
+        if (bucket === undefined) {
+          bucket = new Array<number>();
+          buckets.set(folderId, bucket);
+        }
+        if (this.readNumber(position, TdField.ORDER) > 0) {
+          bucket.push(chatId);
+        }
+      }
     });
     const store: ChatListStore = this;
     this.orderedIds.sort((a: number, b: number): number => store.compareChat(a, b, 'main'));
     this.archivedIds.sort((a: number, b: number): number => store.compareChat(a, b, 'archive'));
+    buckets.forEach((ids: Array<number>, folderId: number): void => {
+      const key: string = `folder:${folderId}`;
+      ids.sort((a: number, b: number): number => store.compareChat(a, b, key));
+    });
+    this.folderChatIds = buckets;
   }
 
   /**
@@ -938,11 +1082,49 @@ export class ChatListStore {
   private insertOrdered(chatId: number): void {
     this.insertIntoList(chatId, 'main');
     this.insertIntoList(chatId, 'archive');
+    this.folderChatIds.forEach((ids: Array<number>, folderId: number): void => {
+      this.insertIntoList(chatId, `folder:${folderId}`);
+    });
+    // 新出现的文件夹列表（此前没见过该 folder）：从 position 侦测后建桶
+    const chat: Record<string, Object> | undefined = this.chatById.get(chatId);
+    if (chat === undefined) {
+      return;
+    }
+    const positionsObj: Object | undefined = chat[TdField.POSITIONS];
+    if (!Array.isArray(positionsObj)) {
+      return;
+    }
+    const positions: Array<Object> = positionsObj as Array<Object>;
+    for (const item of positions) {
+      const position: Record<string, Object> | null = this.asRecord(item);
+      if (position === null) {
+        continue;
+      }
+      const key: string = this.listKey(position);
+      if (!key.startsWith('folder:')) {
+        continue;
+      }
+      const folderId: number = Number(key.substring('folder:'.length));
+      if (folderId > 0 && !this.folderChatIds.has(folderId)) {
+        this.folderChatIds.set(folderId, new Array<number>());
+        this.insertIntoList(chatId, key);
+      }
+    }
   }
 
   /** 把会话重排进指定列表（order 为 0 时从该列表移除） */
   private insertIntoList(chatId: number, key: string): void {
-    const target: Array<number> = key === 'main' ? this.orderedIds : this.archivedIds;
+    let target: Array<number>;
+    if (key === 'main') {
+      target = this.orderedIds;
+    } else if (key === 'archive') {
+      target = this.archivedIds;
+    } else {
+      const folderId: number = Number(key.substring('folder:'.length));
+      const existing: Array<number> | undefined = this.folderChatIds.get(folderId);
+      target = existing === undefined ? new Array<number>() : existing;
+      this.folderChatIds.set(folderId, target);
+    }
     const index: number = target.indexOf(chatId);
     if (index >= 0) {
       target.splice(index, 1);

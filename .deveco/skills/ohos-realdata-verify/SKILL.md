@@ -220,6 +220,21 @@ hdc shell "uitest dumpLayout -p /data/local/tmp/l.json" && hdc file recv ...
 把会话挪到别的 chat list（归档/文件夹）后会立刻被清空、右侧面板回空态。
 → 校验范围要覆盖该会话**可能所在的全部列表**。
 
+## 十三、多列表（归档/文件夹）状态重建：桶必须全量重建
+
+TDLib 的"多列表"（主列表 / chatListArchive / chatListFolder）本质是**每个 chat.positions
+里并存多条 position**，同一会话可同时在多个列表，`order==0` 表示不在该列表。
+
+踩过的坑：增量路径（`insertOrdered → insertIntoList`）里建桶，而全量重建
+（`rebuildOrdered`）只对**已存在**的桶排序 → 注入/离线/首次加载时桶永远不存在，
+UI 表现是"tab 切过去是空的"，但日志、数据都正常，极易误判为 UI 没刷新。
+
+规则：**全量重建一律扫所有 chat 的 positions 现场收集三路桶，再整体替换桶 Map**；
+增量路径只做"就地插入/删除"。判断标准：把桶 Map 打印出来看长度，别只看 UI。
+
+另：查询"某会话当前是否在列表"之类校验要覆盖它可能所在的**全部**列表
+（主列表 ∪ 归档 ∪ 所有文件夹），否则会话一挪走就被守卫清掉。
+
 ## 八、收尾清单（对应 AGENTS.md 的归档铁律）
 
 1. 结论与坑写进 `docs/todo/Fxx-*.md`（含失败尝试矩阵、未解决项的"下一步查什么"）。

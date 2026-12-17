@@ -126,6 +126,8 @@ export class TdUpdate {
   // 会话列表（TDLib 契约：updateNewChat 保证先于该 chat 出现在 getChats 结果中）
   static readonly NEW_CHAT: string = 'updateNewChat';
   static readonly CHAT_POSITION: string = 'updateChatPosition';
+  /** F15：会话文件夹列表（登录后 TDLib 主动下发） */
+  static readonly CHAT_FOLDERS: string = 'updateChatFolders';
   /** 标为未读变更（F04）：独立 update，不随 chat 对象刷新——必须自行改缓存 */
   static readonly CHAT_IS_MARKED_AS_UNREAD: string = 'updateChatIsMarkedAsUnread';
   static readonly CHAT_LAST_MESSAGE: string = 'updateChatLastMessage';

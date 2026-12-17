@@ -41,7 +41,7 @@
 
 | ID | 项 | 状态 | 现状与阻塞 |
 |---|---|---|---|
-| F15 | 归档会话 + 会话文件夹 | `[~]` | 归档完成：chatListArchive 双列表维护（listKey 泛化 / insertIntoList / replacePosition 按列表比对）+ 列表「已归档会话」入口 + 归档面板 + 菜单归档项；注入实测入口/面板/进入会话/回归四态（sb1c/sc1c/sh1f/si1c）。文件夹未做（listKey 已预留 folder）。真实归档写请求受环境超时阻塞，见 `docs/todo/F15-archive-folders.md` |
+| F15 | 归档会话 + 会话文件夹 | `[~]` | 归档：chatListArchive 双列表（listKey 泛化 / insertIntoList / replacePosition 按列表比对）+ 列表入口行 + 归档面板 + 菜单归档项（sb1c/sc1c/sh1f/si1c）。文件夹：updateChatFolders 路由 + folder 桶 + getChats(folder) + tab 栏（注入实测 tf1f/tg1c/th1c/ti1c/tj1c，回归 tk1c）。真实归档/文件夹写请求与 getChats 受环境超时阻塞；文件夹角标/分页未做，见 `docs/todo/F15-archive-folders.md` |
 | F16 | 多账号切换 | `[ ]` | 无 |
 | F17 | QR 码登录 | `[ ]` | 仅手机号 + 验证码 + 2FA |
 | F18 | 群/频道管理（成员、订阅、退出） | `[ ]` | 无专门页面（退出可先并入 F04 菜单） |
