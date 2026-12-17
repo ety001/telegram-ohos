@@ -299,6 +299,8 @@ extern "C" napi_value tdnapi_stopReceiving(napi_env env, napi_callback_info /*in
 
 // F29：语音波形提取（异步，实现在 waveform.cpp）
 extern "C" napi_value tdnapi_extractWaveform(napi_env env, napi_callback_info info);
+// F11：gzip 解压（.tgs → lottie json），实现在 waveform.cpp
+extern "C" napi_value tdnapi_inflateGzip(napi_env env, napi_callback_info info);
 
 // ----------------------------- 模块注册 -----------------------------
 static napi_value Init(napi_env env, napi_value exports) {
@@ -309,6 +311,7 @@ static napi_value Init(napi_env env, napi_value exports) {
       {"startReceiving", nullptr, tdnapi_startReceiving, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"stopReceiving", nullptr, tdnapi_stopReceiving, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"extractWaveform", nullptr, tdnapi_extractWaveform, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"inflateGzip", nullptr, tdnapi_inflateGzip, nullptr, nullptr, nullptr, napi_default, nullptr},
   };
   if (napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc) != napi_ok) {
     return nullptr;

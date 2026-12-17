@@ -27,6 +27,10 @@
 #include <string>
 #include <vector>
 
+#include <cstring>
+
+#include <zlib.h>
+
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -444,4 +448,93 @@ napi_value ExtractWaveformAsync(napi_env env, napi_callback_info info) {
 
 extern "C" napi_value tdnapi_extractWaveform(napi_env env, napi_callback_info info) {
   return ExtractWaveformAsync(env, info);
+}
+
+// F11：gzip 解压（.tgs = gzip(lottie json)）。ArkTS 的 zlib.decompressFile 只吃 zip，
+// 单文件 gzip 只能自己 inflate。同步实现（贴纸 JSON 几十 KB，毫秒级）。
+static bool InflateGzipFile(const std::string &path, std::string *outJson) {
+  const int32_t fd = open(path.c_str(), O_RDONLY);
+  if (fd < 0) {
+    return false;
+  }
+  struct stat st;
+  if (fstat(fd, &st) != 0 || st.st_size <= 0) {
+    close(fd);
+    return false;
+  }
+  std::vector<uint8_t> compressed(static_cast<size_t>(st.st_size));
+  ssize_t readBytes = 0;
+  size_t offset = 0;
+  while (offset < compressed.size()) {
+    readBytes = read(fd, compressed.data() + offset, compressed.size() - offset);
+    if (readBytes <= 0) {
+      break;
+    }
+    offset += static_cast<size_t>(readBytes);
+  }
+  close(fd);
+  if (offset != compressed.size()) {
+    return false;
+  }
+  if (compressed.size() < 2 || compressed[0] != 0x1F || compressed[1] != 0x8B) {
+    return false;  // 非 gzip 魔数
+  }
+
+  z_stream stream;
+  std::memset(&stream, 0, sizeof(stream));
+  // 15 + 16：gzip 封装
+  if (inflateInit2(&stream, 15 + 16) != Z_OK) {
+    return false;
+  }
+  stream.next_in = compressed.data();
+  stream.avail_in = static_cast<uInt>(compressed.size());
+  std::string json;
+  constexpr size_t kChunk = 32 * 1024;
+  int status = Z_OK;
+  do {
+    const size_t base = json.size();
+    json.resize(base + kChunk);
+    stream.next_out = reinterpret_cast<Bytef *>(&json[base]);
+    stream.avail_out = static_cast<uInt>(kChunk);
+    status = inflate(&stream, Z_NO_FLUSH);
+    json.resize(base + (kChunk - stream.avail_out));
+    if (status != Z_OK && status != Z_STREAM_END) {
+      inflateEnd(&stream);
+      return false;
+    }
+  } while (status != Z_STREAM_END);
+  inflateEnd(&stream);
+  *outJson = std::move(json);
+  return !outJson->empty();
+}
+
+extern "C" napi_value tdnapi_inflateGzip(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1] = {nullptr};
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc < 1) {
+    napi_throw_type_error(env, nullptr, "inflateGzip(path)");
+    return nullptr;
+  }
+  size_t length = 0;
+  if (napi_get_value_string_utf8(env, argv[0], nullptr, 0, &length) != napi_ok) {
+    napi_throw_type_error(env, nullptr, "inflateGzip: path must be a string");
+    return nullptr;
+  }
+  std::string path(length + 1, '\0');
+  size_t copied = 0;
+  napi_get_value_string_utf8(env, argv[0], &path[0], length + 1, &copied);
+  path.resize(copied);
+
+  std::string json;
+  if (!InflateGzipFile(path, &json)) {
+    napi_value message = nullptr;
+    napi_create_string_utf8(env, "inflateGzip failed", NAPI_AUTO_LENGTH, &message);
+    napi_value error = nullptr;
+    napi_create_error(env, nullptr, message, &error);
+    napi_throw(env, error);
+    return nullptr;
+  }
+  napi_value result = nullptr;
+  napi_create_string_utf8(env, json.c_str(), json.size(), &result);
+  return result;
 }

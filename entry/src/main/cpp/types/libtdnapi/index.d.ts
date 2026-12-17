@@ -27,3 +27,9 @@ export const stopReceiving: () => boolean;
  * 失败（文件非法/解码失败/全静音）reject。实现见 waveform.cpp。
  */
 export const extractWaveform: (path: string, buckets?: number) => Promise<string>;
+
+/**
+ * gzip 解压（F11）：.tgs = gzip(lottie json)。ArkTS 的 zlib.decompressFile 只支持 zip，
+ * 单文件 gzip 走这里。返回解压后的 UTF-8 文本；失败 throw。
+ */
+export const inflateGzip: (path: string) => string;

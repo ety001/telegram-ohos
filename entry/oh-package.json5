@@ -6,7 +6,9 @@
   "author": "",
   "license": "",
   "dependencies": {
-    // libtdnapi.so 的 ArkTS 类型声明（import ... from 'libtdnapi.so' 的类型来源）
-    "libtdnapi": "file:./src/main/cpp/types/libtdnapi"
-  }
+    "libtdnapi": "file:./src/main/cpp/types/libtdnapi",
+    "@ohos/lottie": "3.0.0-rc.17"
+  },
+  "devDependencies": {},
+  "dynamicDependencies": {}
 }
