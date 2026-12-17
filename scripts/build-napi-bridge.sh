@@ -9,8 +9,8 @@
 #   - 自检四门禁（任一失败即退出非 0）：
 #       1. 架构   ：readelf Machine = AArch64
 #       2. 链接   ：DT_NEEDED 含 libtdjson.so 与 libace_napi.z.so（链接闭包证明）
-#       3. 符号   ：nm -D 五个导出符号 tdnapi_createClient/tdnapi_send/tdnapi_executeSync/
-#                   tdnapi_startReceiving/tdnapi_stopReceiving 全命中
+#       3. 符号   ：nm -D 六个导出符号 tdnapi_createClient/tdnapi_send/tdnapi_executeSync/
+#                   tdnapi_startReceiving/tdnapi_stopReceiving/tdnapi_extractWaveform 全命中
 #                   （JS 侧 API 名无 tdnapi_ 前缀；ELF 符号加前缀防与 libc send(2) 抢占）
 #       4. 脱敏   ：strip 后 strings 无本机路径（AGENTS.md 二进制扫描规则，含白名单豁免）
 #
@@ -169,13 +169,13 @@ log "门禁2 链接: libtdjson.so + libace_napi.z.so 均在 DT_NEEDED ✓"
 
 # ----------------------------- 门禁 3：导出符号 -----------------------------
 missing_syms=""
-for sym in tdnapi_createClient tdnapi_send tdnapi_executeSync tdnapi_startReceiving tdnapi_stopReceiving; do
+for sym in tdnapi_createClient tdnapi_send tdnapi_executeSync tdnapi_startReceiving tdnapi_stopReceiving tdnapi_extractWaveform; do
   "$NM" -D "$SO_FILE" | awk -v s="$sym" '$2=="T" && $3==s {found=1} END {exit !found}' \
     || missing_syms="$missing_syms $sym"
 done
 [[ -z "$missing_syms" ]] \
   || die "门禁3 导出符号缺失:$missing_syms（对应 JS API createClient/send/executeSync/startReceiving/stopReceiving）"
-log "门禁3 符号: 五个桥接口全部导出（tdnapi_ 前缀） ✓"
+log "门禁3 符号: 六个桥接口全部导出（tdnapi_ 前缀） ✓"
 
 # 同时确认 TDLib 四函数来自 libtdjson.so 的未解析引用（U），证明符号约定正确
 for sym in td_create_client_id td_send td_receive td_execute; do

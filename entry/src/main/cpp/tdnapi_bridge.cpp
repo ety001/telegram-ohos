@@ -297,6 +297,9 @@ extern "C" napi_value tdnapi_stopReceiving(napi_env env, napi_callback_info /*in
   return MakeBool(env, true);
 }
 
+// F29：语音波形提取（异步，实现在 waveform.cpp）
+extern "C" napi_value tdnapi_extractWaveform(napi_env env, napi_callback_info info);
+
 // ----------------------------- 模块注册 -----------------------------
 static napi_value Init(napi_env env, napi_value exports) {
   const napi_property_descriptor desc[] = {
@@ -305,6 +308,7 @@ static napi_value Init(napi_env env, napi_value exports) {
       {"executeSync", nullptr, tdnapi_executeSync, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"startReceiving", nullptr, tdnapi_startReceiving, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"stopReceiving", nullptr, tdnapi_stopReceiving, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"extractWaveform", nullptr, tdnapi_extractWaveform, nullptr, nullptr, nullptr, napi_default, nullptr},
   };
   if (napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc) != napi_ok) {
     return nullptr;

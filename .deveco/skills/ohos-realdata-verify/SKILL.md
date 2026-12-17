@@ -241,3 +241,23 @@ UI 表现是"tab 切过去是空的"，但日志、数据都正常，极易误�
 2. 可复用的方法论追加到本 skill 或相关 skill（别新建重复的）。
 3. `docs/BACKLOG.md` 状态行同步。
 4. 调试脚手架全部删除，`devecocli build` 通过，脱敏扫描 CLEAN，再提交。
+
+## 十四、ArkTS 缺能力就用 native：NAPI 桥 + 合成素材自证
+
+`@ohos.multimedia.media` 的 ArkTS 面**没有**解封装/解码（AVDemuxer、AudioCodec 只有 C API）。
+遇到这类"ArkTS 无 API"的需求，正确姿势不是改架构，而是往既有 `libtdnapi.so` 里加一个
+`napi_create_async_work` 函数（线程池执行 + resolve/reject），ArkTS 侧只包一层 `Promise`。
+
+**验证别靠真机链路**：服务端/麦克风常常不可用，用 **ffmpeg 造合成素材**把算法钉死：
+
+```sh
+ffmpeg -f lavfi -i "sine=frequency=440:duration=1" -af volume=0.05 s1.wav   # 四段不同幅度
+ffmpeg -f concat -safe 0 -i list.txt -c:a aac -b:a 128k probe.m4a
+```
+
+然后**用已知规律反解输出**：波形类算法直接解码 base64 还原成 100 个 5bit 值，
+与 `sqrt(幅度)*31` 的期望逐段比对（本次得到 7/17/25/31，四段吻合即算法无误）。
+这比"录一段听听像不像"强得多，且不依赖网络与硬件。
+
+素材进设备的方法：**rawfile 打包 + 启动时 `getRawFileContentSync` 写到 filesDir**。
+`hdc file send` 直接推 `/data/app/el2/100/base/<bundle>/haps/entry/files/` 会被拒（sandbox）。

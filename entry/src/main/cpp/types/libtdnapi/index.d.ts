@@ -20,3 +20,10 @@ export const startReceiving: (clientId: number, callback: (update: string) => vo
 
 /** 停止接收线程（join + TSF 释放）；未启动时也返回 true（幂等） */
 export const stopReceiving: () => boolean;
+
+/**
+ * 语音波形提取（F29）：本地音频文件 → 解封装 + 解码 → 按时间轴分 buckets 段取峰值
+ * → 5 bit 量化 → 大端打包 → base64（100 段 = 63 字节，即 TDLib inputMessageVoiceNote.waveform 格式）。
+ * 失败（文件非法/解码失败/全静音）reject。实现见 waveform.cpp。
+ */
+export const extractWaveform: (path: string, buckets?: number) => Promise<string>;

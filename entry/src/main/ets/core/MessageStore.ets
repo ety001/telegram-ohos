@@ -454,15 +454,22 @@ export class MessageStore {
    * inputMessageVoiceNote{voice_note:inputFileLocal{录制文件}, duration}——
    * waveform 服务端生成下发（入参 schema 允许缺省，客户端不传）。
    */
-  sendVoiceNote(chatId: number, filePath: string, durationSec: number): void {
+  sendVoiceNote(chatId: number, filePath: string, durationSec: number, waveform: string = ''): void {
     if (chatId === 0 || filePath.length === 0 || durationSec <= 0 || !this.started) {
       return;
     }
     this.localIdSeq += 1;
     const localId: number = LOCAL_ID_BASE - this.localIdSeq;
+    const placeholderVoice: Record<string, Object> = {
+      ['@type']: 'voiceNote',
+      'duration': durationSec
+    };
+    if (waveform.length > 0) {
+      placeholderVoice[TdField.WAVEFORM] = waveform;
+    }
     const placeholderContent: Record<string, Object> = {
       ['@type']: TdMessageContent.VOICE_NOTE,
-      'voice_note': { ['@type']: 'voiceNote', 'duration': durationSec } as Record<string, Object>
+      'voice_note': placeholderVoice
     };
     const sendingState: Record<string, Object> = { ['@type']: TdSendingState.PENDING };
     const placeholder: Record<string, Object> = {
@@ -475,7 +482,8 @@ export class MessageStore {
     };
     const cache: ChatMessageCache = this.ensureCache(chatId);
     this.insertMessage(cache, placeholder);
-    hilog.info(LOG_DOMAIN, TAG, 'sendVoiceNote: chat=%{public}s dur=%{public}d', `${chatId}`, durationSec);
+    hilog.info(LOG_DOMAIN, TAG, 'sendVoiceNote: chat=%{public}s dur=%{public}d wf=%{public}d',
+      `${chatId}`, durationSec, waveform.length);
 
     this.actionSeq += 1;
     const extra: string = `sendVoice_${this.actionSeq}`;
@@ -513,6 +521,9 @@ export class MessageStore {
       'voice_note': voiceFile,
       'duration': durationSec
     };
+    if (waveform.length > 0) {
+      inputContent[TdField.WAVEFORM] = waveform;
+    }
     const request: Record<string, Object> = {
       ['@type']: TdReq.SEND_MESSAGE,
       'chat_id': chatId,
