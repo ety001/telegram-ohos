@@ -97,6 +97,14 @@ export struct VideoPlayCover {
   // 进度（M7-F1）：position/duration 轮询驱动 Slider；拖动 seek
   @State positionMs: number = 0;
   @State durationMs: number = 0;
+  // 倍速（F32）：0.5/1/1.5/2；菜单选择后立即 setPlaybackRate，换片时控制器自动补设
+  @State rate: number = 1;
+  /**
+   * 面板高度（vp）。XComponent(SURFACE) 的 height('100%') 会让外层 Stack 撑到「窗口高度」，
+   * 导致下面的控制区被顶出窗口（实测 Slider/关闭/倍速全部不可见、dumpLayout 无节点）。
+   * 所以视频区高度改为显式计算：面板高 - 顶栏 56 - 控制区 96。
+   */
+  @State paneH: number = 0;
   private pollTimer: number = -1;
   private controller: VideoPlayerController = new VideoPlayerController();
   private surfaceController: VideoSurfaceController = new VideoSurfaceController();
@@ -195,7 +203,8 @@ export struct VideoPlayCover {
       .padding({ left: 16, right: 16 })
       .alignItems(VerticalAlign.Center)
 
-      // 画面层：XComponent surface（AVPlayer 渲染目标）
+      // 画面层：XComponent surface（AVPlayer 渲染目标）。高度显式给定（见 paneH 注释）：
+      // 用 layoutWeight / height('100%') 都会被 XComponent 撑成窗口高度，把下面的控制区顶出屏幕。
       Stack({ alignContent: Alignment.Center }) {
         XComponent({ type: XComponentType.SURFACE, controller: this.surfaceController })
           .onLoad((): void => {
@@ -228,10 +237,10 @@ export struct VideoPlayCover {
         }
       }
       .width('100%')
-      .layoutWeight(1)
+      .height(this.videoHeight())
       .backgroundColor('#000000')
 
-      // 底部控制区（M7-F1）：进度条 seek + 播放/暂停（自绘图标）+ 位置/时长 + 关闭
+      // 底部控制区（M7-F1）：进度条 seek + 播放/暂停（自绘图标）+ 位置/时长 + 倍速 + 关闭
       Column() {
         Slider({
           value: Math.min(this.positionMs, this.durationMs > 0 ? this.durationMs : this.positionMs),
@@ -273,6 +282,14 @@ export struct VideoPlayCover {
             .fontSize(13)
             .fontColor('#BFC9D4')
             .layoutWeight(1)
+          // 倍速（F32）：按钮显示当前倍速，点击弹菜单
+          Text(this.rateLabel())
+            .fontSize(14)
+            .fontColor(this.rate === 1 ? '#FFFFFF' : ChatUi.ACCENT)
+            .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+            .borderRadius(16)
+            .backgroundColor('#33FFFFFF')
+            .bindMenu(this.rateMenu())
           Text('关闭')
             .fontSize(14)
             .fontColor('#FFFFFF')
@@ -293,6 +310,63 @@ export struct VideoPlayCover {
     .width('100%')
     .height('100%')
     .backgroundColor('#000000')
+    .onAreaChange((oldArea: Area, newArea: Area): void => {
+      const h: number = Number(newArea.height);
+      if (h > 0 && Math.abs(h - this.paneH) > 1) {
+        this.paneH = h;
+      }
+    })
+  }
+
+  /** 视频区高度：面板高 - 顶栏 56 - 控制区（进度条 20 + 行 38 + 内距 ≈96 预留） */
+  private videoHeight(): number {
+    if (this.paneH <= 0) {
+      return 320; // 首帧（onAreaChange 尚未回调）给个占位高度，避免 0 高度闪一下
+    }
+    const h: number = this.paneH - 56 - 96;
+    return h < 160 ? 160 : h;
+  }
+
+  /** 倍速菜单（F32）：0.5× / 1× / 1.5× / 2×，当前项高亮 */
+  @Builder
+  rateMenu() {
+    Menu() {
+    
+      MenuItem({ content: '0.5×' })
+        .contentFontColor(this.rate === 0.5 ? ChatUi.ACCENT : '#E8E8E8')
+        .onClick((): void => {
+          this.applyRate(0.5);
+        })
+      MenuItem({ content: '1×' })
+        .contentFontColor(this.rate === 1 ? ChatUi.ACCENT : '#E8E8E8')
+        .onClick((): void => {
+          this.applyRate(1);
+        })
+      MenuItem({ content: '1.5×' })
+        .contentFontColor(this.rate === 1.5 ? ChatUi.ACCENT : '#E8E8E8')
+        .onClick((): void => {
+          this.applyRate(1.5);
+        })
+      MenuItem({ content: '2×' })
+        .contentFontColor(this.rate === 2 ? ChatUi.ACCENT : '#E8E8E8')
+        .onClick((): void => {
+          this.applyRate(2);
+        })
+    }
+    // 显式深色底：菜单默认跟随浅色主题，浅底 + 强调色文字几乎看不清
+    .backgroundColor('#262626')
+  }
+
+  private applyRate(rate: number): void {
+    this.rate = rate;
+    this.controller.setRate(rate);
+  }
+
+  private rateLabel(): string {
+    if (this.rate === 1) {
+      return '1×';
+    }
+    return `${this.rate}×`;
   }
 
   private statusText(): string {
