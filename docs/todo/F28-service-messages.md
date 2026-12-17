@@ -47,6 +47,31 @@ msgServiceMargin:  margins(10px, 10px, 10px, 2px);
 
 - 验证用的是内存注入的合成服务消息（与之前 F12 同一手法），真实历史里的服务消息未逐类型点测。
 - 未实现：服务消息的日期分隔联动细节、点击后的动作（官方部分服务消息可点击跳转，如置顶消息）。
-- 圆角统一 12vp（官方按 BubbleSmall/BubbleLarge 取，实际差异 1~2vp 量级）。
+- ~~圆角统一 12vp~~ → 已按官方**胶囊**语义修正（见下节）。
 - **重要教训**：`serviceTextOf` 最初的兜底 `return '服务消息'` 会让**所有非服务消息**都变成
   居中提示条——已在函数入口加 `SERVICE_TYPES.has(type)` 判断拦掉。新增兜底分支时务必先判类型。
+
+## 6 胶囊化修正（tdesktop 实值核对）
+
+读参考源确认服务消息不是普通圆角矩形，而是**半高胶囊**：
+
+- `ui/chat/chat_style.cpp:86 HistoryServiceMsgRadius()`
+  = `(msgServicePadding.top + msgServiceFont->height + msgServicePadding.bottom) / 2`
+  —— 半径**等于整条高度的一半**，两端永远是半圆；
+- `msgServiceFont = semiboldFont`（14px 半粗），`msgServicePadding(12,3,12,4)`、
+  `msgServiceMargin(10,10,10,2)`（这两项原本就对）。
+
+改动：`fontSize 13 → 14`、`borderRadius 12 → 999`（交由框架按半高裁剪成真胶囊）。
+
+验收（真机 MateBook Pro，density 1.6125，日期分隔条「11月13日」）：
+
+| 项 | 实测 |
+|---|---|
+| 胶囊高度 | 35px = **21.7vp**（文字高 14vp + 上 3 + 下 4 量级 ✓） |
+| 两端是否半圆 | 顶行左端 x=1839、中线 x=1822 → 内缩 17px，**≈ 半高 17.5px** ✓ 真胶囊 |
+| 宽度 | 文字 128px + 左右 padding 各 12vp ✓ |
+| 文字 | 14vp 半粗，居中 ✓ |
+
+遗留：服务消息**多行**时官方会按每行宽度做「圆角/内凹/平直」三种侧边形态
+（`PaintComplexBubble` 的 `SideStyle::Inverted`），我们目前整条统一胶囊；三行以上才看得出来，
+当前语料没有这种长服务消息，等有真实数据再补。

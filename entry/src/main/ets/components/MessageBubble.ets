@@ -708,21 +708,24 @@ export struct MessageBubble {
   }
 
   /**
-   * 服务消息（F28）：居中灰底圆角提示条（tdesktop history 服务消息形态）。
-   * 官方参数：msgServicePadding(12,3,12,4) / msgServiceMargin(10,10,10,2) / BubbleSmall 圆角。
+   * 服务消息（F28）：居中提示条（tdesktop history 服务消息形态）。
+   * 官方参数：msgServicePadding(12,3,12,4) / msgServiceMargin(10,10,10,2) /
+   * msgServiceFont = semiboldFont（14）/ 圆角 = minMessageHeight/2 —— 即**整条胶囊**
+   * （HistoryServiceMsgRadius = (padding.top + fontHeight + padding.bottom) / 2），
+   * 所以这里给一个远大于高度的半径，由框架裁成半高胶囊。
    */
   @Builder
   serviceMessage() {
     Row() {
       Text(this.model.serviceText)
-        .fontSize(13)
+        .fontSize(14)
         .fontWeight(FontWeight.Medium)
         .fontColor(ChatUi.TEXT_SECONDARY)
         .textAlign(TextAlign.Center)
         .maxLines(3)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .padding({ left: 12, right: 12, top: 3, bottom: 4 })
-        .borderRadius(12)
+        .borderRadius(999)
         .backgroundColor('#1FFFFFFF')
     }
     .width('100%')
