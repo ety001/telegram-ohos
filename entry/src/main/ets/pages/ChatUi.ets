@@ -239,6 +239,10 @@ export class ChatUi {
  * 移动端（sm）形态暂不对齐，维持既有视觉。
  */
 export class ChatMetrics {
+  /** 消息气泡最大宽：tdesktop chat.style msgMaxWidth 430 */
+  static readonly MSG_MAX_WIDTH: number = 430;
+  /** 气泡内正文可用宽：430 - msgPadding 左右各 11 */
+  static readonly MSG_TEXT_MAX_WIDTH: number = 408;
   // ---------------- 会话列表行（defaultDialogRow） ----------------
   /** 行高 dialogsRowHeight = 62 */
   static readonly ROW_HEIGHT: number = 62;

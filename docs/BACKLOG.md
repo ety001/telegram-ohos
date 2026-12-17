@@ -88,3 +88,8 @@
 已修复（F33，见 `docs/todo/F33-bubble-text-float.md`）：文本气泡长消息时**时间被画到气泡外**
 （真实溢出 bug）→ 改为两分支：短消息同行、长消息正文满宽 408vp + 时间单独右对齐一行。
 官方"浮在末行"仍差一行高度（ArkUI 不提供行分割信息）。
+
+## 附：质量清扫（F34）
+
+见 `docs/todo/F34-quality-sweep.md`：清理过期注释、`msgMaxWidth` 收敛为常量、TgsCache 加 60 条 LRU、
+文本量测缓存键加固、TgsStickerView 入口守卫。定时器清理、catch 覆盖率均复核过（无问题/无误报处理）。

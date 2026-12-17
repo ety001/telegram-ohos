@@ -64,6 +64,11 @@ export struct TgsStickerView {
   }
 
   private load(): void {
+    // 路径/尺寸缺失时直接判失败，避免建出空 taskpool 动画白跑 CPU
+    if (this.fileId === 0 || this.tgsPath.length === 0 || this.displaySize <= 0) {
+      this.onFailed();
+      return;
+    }
     const cached: string = TgsCache.getCached(this.fileId);
     if (cached.length > 0) {
       this.play(cached);

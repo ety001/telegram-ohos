@@ -33,7 +33,7 @@ import { WebPageModel } from '../core/WebPageModel';
 import { AlbumItem, AlbumCell, albumCells } from '../core/AlbumModel';
 import { VideoNoteModel } from '../core/VideoNoteModel';
 import { InlineKeyboardModel, BotButton, BotButtonKind } from '../core/InlineKeyboardModel';
-import { ChatUi } from '../pages/ChatUi';
+import {ChatUi, ChatMetrics } from '../pages/ChatUi';
 import { MediaKind } from '../core/MessageContent';
 import { RichSegment } from '../core/RichText';
 import { FileDownloadStore, DownloadPriority } from '../core/FileDownloadStore';
@@ -42,11 +42,12 @@ import { AudioPlayerController, AudioSnapshot, AudioState } from '../core/AudioP
 import { MessageStore } from '../core/MessageStore';
 import { TdType } from '../core/TdConstants';
 import { PlayIcon, PauseIcon } from './Icons';
-/** 气泡尾巴是否绘制：ArkUI Path 裁剪问题未解决前停用（见 tailOverlay TODO）。
+/** 气泡尾巴是否绘制（F25：已用 rawfile SVG + overlay 方案落地，见 tailOverlay）。
  *  尾巴不画时不能把尾侧底角归零，否则自己发的消息右下角是直角、像被切掉。 */
 const TAIL_RENDERED: boolean = true;
-/** 正文可用宽度：msgMaxWidth 430 - msgPadding 左右各 11 */
-const TEXT_MAX_WIDTH: number = 408;
+/** 气泡尺寸统一取自 ChatMetrics（官方 msgMaxWidth 430 / 内边距后 408） */
+const TEXT_MAX_WIDTH: number = ChatMetrics.MSG_TEXT_MAX_WIDTH;
+const MSG_MAX_WIDTH: number = ChatMetrics.MSG_MAX_WIDTH;
 const TAG: string = 'MessageBubble';
 /** 网页预览卡片尺寸（官方受 msgMaxWidth 430 约束，这里取 280 的紧凑卡片宽） */
 const WEB_CARD_WIDTH: number = 280;
@@ -2145,7 +2146,7 @@ export struct MessageBubble {
       }
     }
     // tdesktop chat.style：msgMaxWidth 430 / msgPadding margins(11,8,11,8)
-    .constraintSize({ maxWidth: 430 })
+    .constraintSize({ maxWidth: MSG_MAX_WIDTH })
     .padding({ left: 11, right: 11, top: 8, bottom: 8 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
@@ -2167,7 +2168,7 @@ export struct MessageBubble {
    * 深色半透明底 + 强调色文字，行/列 4vp 间隙，圆角 8，高 36。
    *
    * 宽度：官方跟随消息宽度；ArkUI 里拿不到父级可用宽度，用「最大列数 × 120 + 间隙」
-   * 估算并 clamp 到 [160, 430]（单列短按钮不至于铺满整屏）。
+   * 估算并 clamp 到 [160, MSG_MAX_WIDTH]（单列短按钮不至于铺满整屏）。
    */
   @Builder
   inlineKeyboard() {
@@ -2220,7 +2221,7 @@ export struct MessageBubble {
       }
     }
     const width: number = cols * 120 + (cols - 1) * 4;
-    return width < 160 ? 160 : (width > 430 ? 430 : width);
+    return width < 160 ? 160 : (width > MSG_MAX_WIDTH ? MSG_MAX_WIDTH : width);
   }
 
   private keyboardRows(): Array<Array<BotButton>> {
@@ -2271,11 +2272,11 @@ export struct MessageBubble {
       }
       .margin({ top: 4 })
     }
-    // 不写 width('100%')：会让气泡撑到父级最大宽度（实测 860vp，远超 430 上限），
+    // 不写 width('100%')：会让气泡撑到父级最大宽度（实测 860vp，远超 MSG_MAX_WIDTH），
     // 由 alignItems 决定占位块与状态行的左右对齐即可
     .alignItems(this.model.isOutgoing ? HorizontalAlign.End : HorizontalAlign.Start)
     // 与其它气泡一致的容器样式（底色/圆角/内距/描边/宽度上限）
-    .constraintSize({ maxWidth: 430 })
+    .constraintSize({ maxWidth: MSG_MAX_WIDTH })
     .padding({ left: 11, right: 11, top: 8, bottom: 8 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
@@ -2893,7 +2894,7 @@ export struct MessageBubble {
         .padding({ top: 2 })
       }
     }
-    // 投票气泡定宽 330vp（官方 msgMaxWidth 430 上限内；ArkTS 无文本实测宽度，
+    // 投票气泡定宽 330vp（官方 msgMaxWidth 上限内；ArkTS 无文本实测宽度，
     // 若用百分比会塌成 0 或溢出窗口，故取接近官方观感的固定宽）
     .width(330)
     .padding({ left: 11, right: 11, top: 8, bottom: 8 })
@@ -2911,7 +2912,10 @@ export struct MessageBubble {
 
   private textInline(): boolean {
     const text: string = this.model.text;
-    const key: string = `${text.length}_${this.model.timeText}_${this.model.edited}`;
+    // 键要能区分"同长度的不同文本"（编辑后长度可能不变）：带上首末字符
+    const head: number = text.charCodeAt(0);
+    const tail: number = text.charCodeAt(text.length - 1);
+    const key: string = `${text.length}_${head}_${tail}_${this.model.timeText}_${this.model.edited}`;
     if (key === this.textInlineCacheKey) {
       return this.textInlineCacheValue;
     }
@@ -3034,7 +3038,7 @@ export struct MessageBubble {
       }
     }
     // tdesktop chat.style：msgMaxWidth 430 / msgPadding margins(11,8,11,8)
-    .constraintSize({ maxWidth: 430 })
+    .constraintSize({ maxWidth: MSG_MAX_WIDTH })
     .padding({ left: 11, right: 11, top: 8, bottom: 8 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)

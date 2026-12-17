@@ -12,6 +12,9 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 const TAG: string = 'TgsCache';
 const LOG_DOMAIN: number = 0x0012;
 
+/** 进程内 JSON 缓存上限：贴纸集很大时不至于无限吃内存（超出按插入顺序淘汰最旧） */
+const MAX_JSON_ENTRIES: number = 60;
+
 export class TgsCache {
   /** fileId → 解压后的 lottie JSON 文本（进程内缓存，避免重复解析大 JSON） */
   private static readonly jsonByFileId: Map<number, string> = new Map();
@@ -56,6 +59,14 @@ export class TgsCache {
         return '';
       }
       TgsCache.jsonByFileId.set(fileId, json);
+      // 简易 LRU：Map 保持插入顺序，超限从最旧开始丢（被丢的再进视口会重新解压）
+      while (TgsCache.jsonByFileId.size > MAX_JSON_ENTRIES) {
+        const oldest: number | undefined = TgsCache.jsonByFileId.keys().next().value;
+        if (oldest === undefined) {
+          break;
+        }
+        TgsCache.jsonByFileId.delete(oldest);
+      }
       hilog.info(LOG_DOMAIN, TAG, 'tgs inflated: id=%{public}d json=%{public}d', fileId, json.length);
       return json;
     } catch (err) {
