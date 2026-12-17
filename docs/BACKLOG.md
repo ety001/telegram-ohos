@@ -64,7 +64,7 @@
 | F25 | 气泡尾巴 | `[ ]` | `TAIL_RENDERED=false`（ArkUI Path 在 overlay/Stack 内被缩放裁剪） |
 | F26 | 在线点尺寸对齐 | `[x]` | 完成：10vp 实心 + 2vp 间隙，右贴头像右缘/下内缩 2vp（对齐 `dialogs.style` 的 size/stroke/skip）；去掉导致半悬的 markAnchor。出现动画未做，见 `docs/todo/F26-online-dot.md` |
 | F27 | 存量 Path 图标重画 | `[ ]` | Path commands 渲染约为声明 2/3；需改 Polygon(vp)（SendIcon 等） |
-| F28 | 服务消息居中样式 | `[ ]` | 加入/改名等服务消息未居中化 |
+| F28 | 服务消息居中样式 | `[x]` | 完成：建群/改名/加人/置顶/主题等 20+ 服务类型 → 居中灰底圆角提示条（`MessageContent.isServiceContent/serviceTextOf` + `MessageBubble.serviceMessage`），见 `docs/todo/F28-service-messages.md` |
 | F29 | 语音发送波形 | `[ ]` | `sendVoiceNote` 不带 waveform（需 AVDemuxer→PCM→100 样本→5bit→base64） |
 | F30 | 翻译完善 | `[ ]` | tone 参数、目标语言选择器、按选中片段翻译 |
 | F31 | 举报说明填写 | `[ ]` | `reportChatResultTextRequired` 且 `is_optional=false` 时仅提示「暂不支持」 |

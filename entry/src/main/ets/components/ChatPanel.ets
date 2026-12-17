@@ -2651,6 +2651,8 @@ export struct ChatPanel {
     // M7-D1：reactions 投影（interaction_info.reactions.messageReactions.reactions，
     // 仅 reactionTypeEmoji 类型；customEmoji v1 跳过）
     ChatPanel.attachReactions(bubble, message);
+    // 服务消息（F28）：居中提示条，跳过媒体/文本投影
+    bubble.serviceText = MessageContent.serviceTextOf(message);
     // 内联键盘（F12）：仅已确认的消息（本地占位 id ≤ 0 时 markup 尚未落库）
     if (bubble.messageId > 0) {
       bubble.botKeyboard = InlineKeyboardModel.of(message);

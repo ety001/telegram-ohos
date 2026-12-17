@@ -22,6 +22,7 @@ import { PollModel, PollOptionModel, finalizePoll } from './PollModel';
 import { LocationModel, ContactModel } from './PlaceModel';
 import { WebPageModel } from './WebPageModel';
 import { ChatListStore } from './ChatListStore';
+import { UserStore } from './UserStore';
 
 /** photoSize 投影（保留原 file 对象引用：FileDownloadStore.trackFile 需要完整 local 状态做种子） */
 export class PhotoSizeInfo {
@@ -142,6 +143,149 @@ export class MessageContent {
   static readonly PHOTO_MAX_WIDTH: number = 1080;
 
   /** content['@type'] → 媒体分支；文本/未知类型返回 NONE */
+  /** 服务消息类型集合（F28）：居中提示条，不进气泡/头像布局 */
+  private static readonly SERVICE_TYPES: Set<string> = new Set<string>([
+    'messageBasicGroupChatCreate',
+    'messageSupergroupChatCreate',
+    'messageChatChangeTitle',
+    'messageChatChangePhoto',
+    'messageChatDeletePhoto',
+    'messageChatAddMembers',
+    'messageChatJoinByLink',
+    'messageChatJoinByRequest',
+    'messageChatDeleteMember',
+    'messageChatUpgradeTo',
+    'messageChatUpgradeFrom',
+    'messagePinMessage',
+    'messageChatSetMessageAutoDeleteTime',
+    'messageChatSetTheme',
+    'messageContactRegistered',
+    'messageCustomServiceAction',
+    'messageScreenshotTaken',
+    'messageChatHasProtectedContentDisable',
+    'messageChatHasProtectedContentEnable',
+    'messageChatSetBackground',
+    'messageChatDeleteBackground',
+    'messageChatSetTtl',
+    'messageExpiredPhoto',
+    'messageExpiredVideo',
+    'messageExpiredVideoNote',
+    'messageExpiredVoiceNote'
+  ]);
+
+  static isServiceContent(content: Record<string, Object> | null): boolean {
+    if (content === null) {
+      return false;
+    }
+    const typeObj: Object | undefined = content[TdField.TYPE];
+    return typeof typeObj === 'string' && MessageContent.SERVICE_TYPES.has(typeObj as string);
+  }
+
+  /**
+   * 服务消息文案（F28）：与 tdesktop history 服务消息语义对齐的中文短句。
+   * 拿不到用户/标题时退化为不含专名的通用句式（**不要**显示成「不支持的消息」）。
+   */
+  static serviceTextOf(message: Record<string, Object>): string {
+    const content: Record<string, Object> | null = MessageContent.asRecord(message[TdField.CONTENT]);
+    if (content === null) {
+      return '';
+    }
+    const type: string = MessageContent.readString(content, TdField.TYPE);
+    if (!MessageContent.SERVICE_TYPES.has(type)) {
+      return ''; // 非服务消息：绝不能落到「服务消息」兜底，否则所有消息都会变居中提示条
+    }
+    const title: string = MessageContent.readString(content, 'title');
+    const users: UserStore = UserStore.getInstance();
+    if (type === 'messageBasicGroupChatCreate') {
+      return title.length > 0 ? `群组「${title}」已创建` : '群组已创建';
+    }
+    if (type === 'messageSupergroupChatCreate') {
+      return title.length > 0 ? `「${title}」已创建` : '群组已创建';
+    }
+    if (type === 'messageChatChangeTitle') {
+      return title.length > 0 ? `群组名称已改为「${title}」` : '群组名称已修改';
+    }
+    if (type === 'messageChatChangePhoto') {
+      return '群组头像已更新';
+    }
+    if (type === 'messageChatDeletePhoto') {
+      return '群组头像已移除';
+    }
+    if (type === 'messageChatAddMembers') {
+      const ids: Array<number> = MessageContent.numberArrayOf(content, 'member_user_ids');
+      if (ids.length === 1) {
+        return `${users.displayName(ids[0])} 加入了群组`;
+      }
+      if (ids.length > 1) {
+        return `${users.displayName(ids[0])} 等 ${ids.length} 人加入了群组`;
+      }
+      return '成员加入了群组';
+    }
+    if (type === 'messageChatJoinByLink') {
+      return '通过邀请链接加入';
+    }
+    if (type === 'messageChatJoinByRequest') {
+      return '通过申请加入';
+    }
+    if (type === 'messageChatDeleteMember') {
+      const userId: number = MessageContent.readNumber(content, 'user_id');
+      return userId !== 0 ? `${users.displayName(userId)} 离开了群组` : '成员离开了群组';
+    }
+    if (type === 'messageChatUpgradeTo' || type === 'messageChatUpgradeFrom') {
+      return '群组已升级为超级群组';
+    }
+    if (type === 'messagePinMessage') {
+      return '已置顶一条消息';
+    }
+    if (type === 'messageChatSetMessageAutoDeleteTime') {
+      const secs: number = MessageContent.readNumber(content, 'message_auto_delete_time');
+      if (secs <= 0) {
+        return '已关闭自动删除消息';
+      }
+      return secs >= 86400 ? '已开启自动删除消息（1 天）' : '已开启自动删除消息';
+    }
+    if (type === 'messageChatSetTheme') {
+      const name: string = MessageContent.readString(content, 'theme_name');
+      return name.length > 0 ? `聊天主题已改为「${name}」` : '聊天主题已恢复默认';
+    }
+    if (type === 'messageContactRegistered') {
+      return '联系人已加入 Telegram';
+    }
+    if (type === 'messageCustomServiceAction') {
+      const text: string = MessageContent.readString(content, 'text');
+      return text.length > 0 ? text : '服务消息';
+    }
+    if (type === 'messageScreenshotTaken') {
+      return '截图已创建';
+    }
+    if (type === 'messageChatHasProtectedContentDisable') {
+      return '已关闭禁止保存内容';
+    }
+    if (type === 'messageChatHasProtectedContentEnable') {
+      return '已开启禁止保存内容';
+    }
+    if (type === 'messageExpiredPhoto' || type === 'messageExpiredVideo' ||
+      type === 'messageExpiredVideoNote' || type === 'messageExpiredVoiceNote') {
+      return '消息已过期';
+    }
+    return '服务消息';
+  }
+
+  private static numberArrayOf(content: Record<string, Object>, key: string): Array<number> {
+    const arrObj: Object | undefined = content[key];
+    const out: Array<number> = [];
+    if (Array.isArray(arrObj)) {
+      const arr: Array<Object> = arrObj as Array<Object>;
+      for (let i = 0; i < arr.length; i++) {
+        const v: Object = arr[i];
+        if (typeof v === 'number') {
+          out.push(v as number);
+        }
+      }
+    }
+    return out;
+  }
+
   /**
    * messageUnsupported：TDLib 无法解析的内容（收到的未知类型消息，或**发送失败后被服务端
    * 降级的消息**——圆形视频发送失败实测就变成这个）。字段全空，类型信息不可恢复，
