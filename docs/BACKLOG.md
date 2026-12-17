@@ -52,7 +52,7 @@
 | ID | 项 | 状态 | 现状与阻塞 |
 |---|---|---|---|
 | F20 | 浅色主题切换 | `[ ]` | 固定深色（ChatUi 硬编码 token） |
-| F21 | 缓存 / 数据存储统计与清理 | `[ ]` | 无 |
+| F21 | 缓存 / 数据存储统计与清理 | `[x]` | 完成：`FileStats` 递归统计 + 设置页「存储占用」区块（数据库/媒体/应用缓存分项）+ 清除缓存（二次确认，不动数据库）；截图 ph1c/pk1c，见 `docs/todo/F21-storage-stats.md` |
 | F22 | 草稿跨重启持久化 | `[x]` | 完成：落盘 `filesDir/drafts.json`（preferences 的 put/flush 在本机不 resolve）；修启动期误清 + 空文本回写抹除；顺带修复「聊天输入栏被挤出窗口」（根容器 Stack→Column+overlay、layoutWeight 撑满）。见 `docs/todo/F22-draft-persistence.md` |
 | F23 | 编辑可用性精确判定 | `[~]` | 已接 `getMessageProperties.can_be_edited`（三态 editState + 缓存 + 异步补查，失败回退 48h 估算）；菜单长按注入在本机不生效，交互未验证，见 `docs/todo/F23-editable.md` §2/§3 |
 | F24 | 手机端保活实测（>24h） | `[ ]` | PC 免 ACL；手机端需系统 ACL（被拒，已确定性处理，待实测口径确认） |

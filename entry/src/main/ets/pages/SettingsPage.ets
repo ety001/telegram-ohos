@@ -16,6 +16,8 @@ import { StaticMapProvider } from '../core/StaticMapProvider';
 import { TdClient } from '../tdlib/TdClient';
 import { TdReq, TdField, ErrorType } from '../core/TdConstants';
 import { BackIcon } from '../components/Icons';
+import { FileStats, StorageUsage } from '../core/FileStats';
+import { common } from '@kit.AbilityKit';
 
 /** 应用版本（与 AppScope/app.json5 versionName 同步维护） */
 const APP_VERSION: string = '0.3.0';
@@ -27,6 +29,10 @@ struct SettingsPage {
   @State tdlibVersion: string = '';
   /** 高德静态地图 Key（F06：为空 = 位置气泡用灰底卡片） */
   @State mapKey: string = '';
+  /** F21：存储占用（数据库 / 媒体 / 应用缓存） */
+  @State usage: StorageUsage = new StorageUsage();
+  @State usageLoading: boolean = true;
+  @State clearing: boolean = false;
 
   aboutToAppear(): void {
     ConfigStore.getNotifyPreview()
@@ -42,6 +48,60 @@ struct SettingsPage {
       .catch((): void => {
       });
     this.probeTdlibVersion();
+    this.refreshUsage();
+  }
+
+  /** F21：统计三个目录占用（同步递归，量级可控；放在 setTimeout 让页面先画出骨架） */
+  private refreshUsage(): void {
+    this.usageLoading = true;
+    setTimeout((): void => {
+      const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const filesDir: string = ctx.filesDir;
+      const next: StorageUsage = new StorageUsage();
+      next.db = FileStats.measure(`${filesDir}/tdlib/db`);
+      next.media = FileStats.measure(`${filesDir}/tdlib/files`);
+      next.cache = FileStats.measure(ctx.cacheDir);
+      this.usage = next;
+      this.usageLoading = false;
+    }, 30);
+  }
+
+  /** F21：清除可重新获取的缓存（媒体 + 应用缓存；不动数据库） */
+  private clearCaches(): void {
+    this.getUIContext().showAlertDialog({
+      title: '清除缓存',
+      message: '将删除已下载的媒体文件与应用临时缓存（消息数据库保留）。' +
+        '清除后图片/视频会在打开时重新下载。',
+      autoCancel: true,
+      primaryButton: {
+        value: '取消',
+        action: (): void => {
+        }
+      },
+      secondaryButton: {
+        value: '清除',
+        fontColor: ChatUi.BUBBLE_ERROR,
+        action: (): void => {
+          this.clearing = true;
+          const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+          const filesDir: string = ctx.filesDir;
+          setTimeout((): void => {
+            const media: number = FileStats.clear(`${filesDir}/tdlib/files`);
+            const cache: number = FileStats.clear(ctx.cacheDir);
+            this.clearing = false;
+            this.refreshUsage();
+            this.showToast(`已清除 ${media + cache} 个文件`);
+          }, 30);
+        }
+      }
+    });
+  }
+
+  private showToast(message: string): void {
+    try {
+      this.getUIContext().getPromptAction().showToast({ message: message, duration: 2000 });
+    } catch (err) {
+    }
   }
 
   build() {
@@ -152,6 +212,87 @@ struct SettingsPage {
             router.pushUrl({ url: 'pages/ProxyPage' }).catch((): void => {
             });
           })
+        }
+
+        // 存储占用与清理（F21）
+        ListItem() {
+          Column({ space: 8 }) {
+            Row() {
+              Text('存储占用')
+                .fontSize(15)
+                .fontColor(ChatUi.TEXT_PRIMARY)
+                .layoutWeight(1)
+              if (this.usageLoading) {
+                LoadingProgress()
+                  .width(16)
+                  .height(16)
+                  .color(ChatUi.TEXT_SECONDARY)
+              } else {
+                Text(FileStats.format(this.usage.db.bytes + this.usage.media.bytes + this.usage.cache.bytes))
+                  .fontSize(13)
+                  .fontColor(ChatUi.TEXT_SECONDARY)
+              }
+            }
+            .width('100%')
+            if (!this.usageLoading) {
+              Row() {
+                Text(`消息数据库 · ${this.usage.db.files} 个文件`)
+                  .fontSize(12)
+                  .fontColor(ChatUi.TEXT_SECONDARY)
+                  .layoutWeight(1)
+                Text(FileStats.format(this.usage.db.bytes))
+                  .fontSize(12)
+                  .fontColor(ChatUi.TEXT_SECONDARY)
+              }
+              .width('100%')
+              Row() {
+                Text(`媒体缓存 · ${this.usage.media.files} 个文件`)
+                  .fontSize(12)
+                  .fontColor(ChatUi.TEXT_SECONDARY)
+                  .layoutWeight(1)
+                Text(FileStats.format(this.usage.media.bytes))
+                  .fontSize(12)
+                  .fontColor(ChatUi.TEXT_SECONDARY)
+              }
+              .width('100%')
+              Row() {
+                Text(`应用缓存 · ${this.usage.cache.files} 个文件`)
+                  .fontSize(12)
+                  .fontColor(ChatUi.TEXT_SECONDARY)
+                  .layoutWeight(1)
+                Text(FileStats.format(this.usage.cache.bytes))
+                  .fontSize(12)
+                  .fontColor(ChatUi.TEXT_SECONDARY)
+              }
+              .width('100%')
+            }
+            Row() {
+              Text(this.clearing ? '清除中…' : '清除缓存')
+                .fontSize(14)
+                .fontColor(this.clearing ? ChatUi.TEXT_SECONDARY : ChatUi.BUBBLE_ERROR)
+                .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+                .borderRadius(16)
+                .backgroundColor(ChatUi.SEARCH_BG)
+                .enabled(!this.clearing)
+                .onClick((): void => {
+                  if (this.clearing) {
+                    return;
+                  }
+                  this.clearCaches();
+                })
+              Blank()
+              Text('重新统计')
+                .fontSize(13)
+                .fontColor(ChatUi.ACCENT)
+                .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+                .onClick((): void => {
+                  this.refreshUsage();
+                })
+            }
+            .width('100%')
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 14, bottom: 14 })
         }
 
         // 登出
