@@ -77,6 +77,11 @@ class DocActionState {
 export class MessageBubbleModel {
   messageId: number = 0;
   isOutgoing: boolean = false;
+  /**
+   * F23 编辑可用性三态：0 = 未知（用 48h 兜底估算）/ 1 = 服务端允许 / 2 = 服务端不允许。
+   * 由 ChatPanel 用 `MessageStore.canEditOf()` 填充，未知时异步补查。
+   */
+  editState: number = 0;
   text: string = '';
   /** M5 富文本：messageText 的 entities 样式切片（空 = 纯文本走原 Text 路径） */
   segments: Array<RichSegment> = [];
@@ -1212,12 +1217,21 @@ export struct MessageBubble {
     });
   }
 
-  /** 编辑可用性：自己发的 + 48h 编辑窗内 + 有可编辑文本（正文或 caption） */
+  /**
+   * 编辑可用性：自己发的 + 有可编辑文本（正文或 caption）+ 服务端 can_be_edited。
+   * 属性未取回时退化为 48h 估算（免费/付费账号窗口不同，估算只作过渡）。
+   */
   private editable(): boolean {
     if (!this.model.isOutgoing || this.model.messageId <= 0) {
       return false;
     }
     if (this.copyableText().length === 0) {
+      return false;
+    }
+    if (this.model.editState === 1) {
+      return true;
+    }
+    if (this.model.editState === 2) {
       return false;
     }
     const ageSeconds: number = Math.floor(Date.now() / 1000) - this.model.dateSeconds;

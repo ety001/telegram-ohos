@@ -99,6 +99,13 @@ export class MessageStore {
   private static instance: MessageStore | null = null;
 
   private caches: Map<number, ChatMessageCache> = new Map();
+  /**
+   * F23：消息属性缓存 `chatId:messageId → can_be_edited`。
+   * 编辑可用性以 TDLib `getMessageProperties` 为准（免费/付费账号编辑窗口不同，客户端 48h 估算不准）；
+   * 查询是异步 IPC，气泡先用旧的 48h 估算兜底，属性回来后再刷新一次投影。
+   */
+  private canEditCache: Map<string, boolean> = new Map();
+  private canEditInflight: Set<string> = new Set();
   /** LRU 顺序（队首最新激活）；超限淘汰队尾 */
   private recentChatIds: Array<number> = [];
   private observers: Array<MessageStoreObserver> = [];
@@ -1747,6 +1754,50 @@ export class MessageStore {
         result.url = typeof urlObj === 'string' ? urlObj : '';
         result.showAlert = answer['show_alert'] === true;
         return result;
+      });
+  }
+
+  /** F23：缓存里的编辑可用性（null = 还没查过，调用方用兜底估算） */
+  canEditOf(chatId: number, messageId: number): boolean | null {
+    const key: string = `${chatId}:${messageId}`;
+    const hit: boolean | undefined = this.canEditCache.get(key);
+    return hit === undefined ? null : hit;
+  }
+
+  /**
+   * F23：拉取消息属性刷新 can_be_edited（同一 message 只发一次请求）。
+   * 失败静默（保持兜底估算），不阻塞气泡渲染。
+   */
+  fetchCanEdit(chatId: number, messageId: number): void {
+    if (chatId === 0 || messageId <= 0 || !this.started) {
+      return;
+    }
+    const key: string = `${chatId}:${messageId}`;
+    if (this.canEditCache.has(key) || this.canEditInflight.has(key)) {
+      return;
+    }
+    this.canEditInflight.add(key);
+    this.requestRecord(TdReq.GET_MESSAGE_PROPERTIES, (extra: string): Record<string, Object> => {
+      const request: Record<string, Object> = {
+        ['@type']: TdReq.GET_MESSAGE_PROPERTIES,
+        'chat_id': chatId,
+        'message_id': messageId,
+        'only_local': false
+      };
+      request[TdField.EXTRA] = extra;
+      return request;
+    }, `getMessageProperties: chat=${`${chatId}`} id=${`${messageId}`}`)
+      .then((props: Record<string, Object>): void => {
+        this.canEditInflight.delete(key);
+        const flag: Object | undefined = props[TdField.CAN_BE_EDITED];
+        if (typeof flag !== 'boolean') {
+          return;
+        }
+        this.canEditCache.set(key, flag as boolean);
+        this.notifyChanged(chatId);
+      })
+      .catch((): void => {
+        this.canEditInflight.delete(key);
       });
   }
 
