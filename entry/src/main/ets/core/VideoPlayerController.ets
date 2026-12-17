@@ -42,6 +42,12 @@ export class VideoPlayerController {
   private listener: PlayerStateListener | null = null;
   /** release 已发起标记：迟到的异步回调不再驱动状态机 */
   private releasing: boolean = false;
+  /**
+   * 当前倍速（F32）。用户选择后跨「暂停/seek/重开」保持；
+   * AVPlayer 的 setPlaybackRate 只能在 prepared/playing/paused/completed 调用，
+   * 所以换片时要在 prepared 态补设一次。
+   */
+  private rate: number = 1;
 
   setStateListener(listener: PlayerStateListener): void {
     this.listener = listener;
@@ -134,6 +140,38 @@ export class VideoPlayerController {
     }
   }
 
+  /**
+   * 设置倍速（F32）：setPlaybackRate(rate)，API 26 取值 [0.125, 8.0]。
+   * 状态门禁与官方一致（prepared/playing/paused/completed），其它态只记录，
+   * 待 prepared 时自动补设（见 onStateChanged）。
+   */
+  setRate(rate: number): void {
+    this.rate = rate;
+    const player: media.AVPlayer | null = this.player;
+    if (player === null || this.releasing) {
+      return;
+    }
+    if (this.state === PlayerState.PREPARING || this.state === PlayerState.IDLE ||
+      this.state === PlayerState.ERROR) {
+      hilog.info(LOG_DOMAIN, TAG, 'setRate deferred: state=%{public}s rate=%{public}s', this.state, `${rate}`);
+      return;
+    }
+    try {
+      player.setPlaybackRate(rate);
+      hilog.info(LOG_DOMAIN, TAG, 'setRate ok rate=%{public}s', `${rate}`);
+      player.on('playbackRateDone', (rateValue: number): void => {
+        hilog.info(LOG_DOMAIN, TAG, 'playbackRateDone rate=%{public}s', `${rateValue}`);
+      });
+    } catch (err) {
+      const e: BusinessError = err as BusinessError;
+      hilog.warn(LOG_DOMAIN, TAG, 'setRate failed: code=%{public}d msg=%{public}s', e.code, e.message);
+    }
+  }
+
+  getRate(): number {
+    return this.rate;
+  }
+
   /** 播放/暂停切换（prepared/playing/paused/completed 态可用） */
   toggle(): void {
     const player: media.AVPlayer | null = this.player;
@@ -200,6 +238,16 @@ export class VideoPlayerController {
       });
     } else if (state === 'prepared') {
       this.applySurfaceIfReady(); // 晚到 surface：官方允许 prepared 态重设
+      if (this.rate !== 1) {
+        // F32：换片/重开后沿用上次倍速（setPlaybackRate 只能 prepared 之后调）
+        try {
+          player.setPlaybackRate(this.rate);
+          hilog.info(LOG_DOMAIN, TAG, 'setRate reapply on prepared rate=%{public}s', `${this.rate}`);
+        } catch (err) {
+          const e: BusinessError = err as BusinessError;
+          hilog.warn(LOG_DOMAIN, TAG, 'setRate reapply failed: code=%{public}d', e.code);
+        }
+      }
       player.play().catch((err: BusinessError): void => {
         hilog.error(LOG_DOMAIN, TAG, 'play failed: code=%{public}d', err.code);
         this.setState(PlayerState.ERROR);

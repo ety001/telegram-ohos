@@ -113,6 +113,24 @@ if (ss !== null && ss[TdField.TYPE] === TdSendingState.FAILED) {
 （灰底块 + 类型/不支持文案 + 红感叹号 + 可读的失败原因），并把 `messageUnsupported` 也算进占位分支。
 判定方法：在失败分支临时打一行 `ctype` 日志，一眼就能看出是不是被降级了。
 
+## 七之二、`dumpLayout` 里"节点根本不存在"= 被挤出容器
+
+控件"看不见"有两类：绘制问题（节点在布局树里、只是透明/被遮挡）和**布局问题（节点压根没被
+排进可视区，dumpLayout 里查不到）**。后者一眼就能定性，比截图猜快得多：
+
+```
+hdc shell "uitest dumpLayout -p /data/local/tmp/l.json" && hdc file recv ... 
+# 在 json 里搜目标文本/按钮，若完全没有该节点 → 布局溢出，不是样式问题
+```
+
+本工程实测案例（F32）：全屏播放器的 `XComponent(SURFACE)` 用 `height('100%')` / `layoutWeight(1)`
+时，surface 会把自身撑到**窗口高度**并带着父容器一起变高，把排在后面的控制区顶出窗口
+（视频区 1222vp、控制区 y=1702、窗口底 1724 → 整条控制栏消失）。
+
+规避：**XComponent 所在容器不要用百分比高度或 layoutWeight**，改用
+`.onAreaChange` 拿父容器高度后显式算 `height(父高 - 顶栏 - 控制区)`（`<=0` 时给占位值），
+控制区回到正常 Column 纵向排列。
+
 ## 八、收尾清单（对应 AGENTS.md 的归档铁律）
 
 1. 结论与坑写进 `docs/todo/Fxx-*.md`（含失败尝试矩阵、未解决项的"下一步查什么"）。

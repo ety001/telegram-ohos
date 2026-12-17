@@ -68,7 +68,7 @@
 | F29 | 语音发送波形 | `[ ]` | `sendVoiceNote` 不带 waveform（需 AVDemuxer→PCM→100 样本→5bit→base64） |
 | F30 | 翻译完善 | `[ ]` | tone 参数、目标语言选择器、按选中片段翻译 |
 | F31 | 举报说明填写 | `[ ]` | `reportChatResultTextRequired` 且 `is_optional=false` 时仅提示「暂不支持」 |
-| F32 | 视频播放倍速 | `[ ]` | 播放器仅 seek，无 0.5x–2x 倍速 |
+| F32 | 视频播放倍速 | `[x]` | 完成：底部 `1×` 按钮 + 深色菜单 0.5/1/1.5/2（`setPlaybackRate`，`playbackRateDone` 实测生效）；顺带修掉播放器控制区被 XComponent 高度撑出窗口的既有缺陷，见 `docs/todo/F32-video-playback-rate.md` §5 |
 
 ## 变更记录
 
