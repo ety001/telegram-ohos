@@ -1464,7 +1464,7 @@ export class MessageStore {
    * 文本翻译（1.8.63 translateText）：返回 formattedText 原始对象（text 字段为译文）。
    * tone 必填，无语调传空串。
    */
-  translateText(text: string, toLanguageCode: string): Promise<Record<string, Object>> {
+  translateText(text: string, toLanguageCode: string, tone: string = ''): Promise<Record<string, Object>> {
     const formatted: Record<string, Object> = {
       ['@type']: TdInputMessage.FORMATTED_TEXT,
       'text': text,
@@ -1475,7 +1475,9 @@ export class MessageStore {
         ['@type']: TdReq.TRANSLATE_TEXT,
         'text': formatted,
         'to_language_code': toLanguageCode,
-        'tone': ''
+        // tone：官方语义为「语气」（正式/随意等），空串 = 默认语气。
+        // 客户端暂不暴露 UI（取值集合未在 1.8.63 schema 注释中给出，避免传错值被服务端拒）
+        'tone': tone
       };
       request[TdField.EXTRA] = extra;
       return request;

@@ -89,6 +89,15 @@ class SearchHit {
 /** 底部弹层模式（单 bindSheet 共用） */
 const REPORT_SHEET_MODE: string = 'report';
 const TRANSLATE_SHEET_MODE: string = 'translate';
+/** F30：目标语言预设（码, 显示名）——对齐 tdesktop 翻译「常用目标语言」的精简集 */
+const TRANSLATE_LANGS: Array<Array<string>> = [
+  ['zh', '中文'],
+  ['en', 'English'],
+  ['ja', '日本語'],
+  ['ko', '한국어'],
+  ['ru', 'Русский'],
+  ['es', 'Español']
+];
 const POLL_SHEET_MODE: string = 'createPoll';
 const CONTACT_SHEET_MODE: string = 'sendContact';
 /** F31：举报说明填写弹层（reportChatResultTextRequired 且 is_optional=false） */
@@ -182,6 +191,12 @@ export struct ChatPanel {
   @State pollSending: boolean = false;
   // 翻译（translateText）：结果底部弹层（原消息仍在屏上，面板只放译文）
   @State translateResult: string = '';
+  /** F30：目标语言（BCP-47 语言码；切换即重译） */
+  @State translateTargetLang: string = '';
+  /** F30：待译原文（切目标语言时复用，不必回查消息） */
+  private translateSourceText: string = '';
+  /** F30：翻译失败原因（面板内展示 + 可重试；不再直接关面板丢上下文） */
+  @State translateError: string = '';
   @State translateSourceLabel: string = '';
   @State translatePending: boolean = false;
   // 多选批量（M7-D3）：selectionMode 下气泡点击切换选中；底栏批量转发/删除
@@ -660,13 +675,56 @@ export struct ChatPanel {
         .fontSize(16)
         .fontWeight(FontWeight.Medium)
         .fontColor(ChatUi.TEXT_PRIMARY)
-        .margin({ top: 12, bottom: 8 })
+        .margin({ top: 12, bottom: 6 })
+      // F30：目标语言切换（点选即重译；当前语言高亮）
+      Scroll() {
+        Row({ space: 8 }) {
+          ForEach(TRANSLATE_LANGS, (pair: Array<string>) => {
+            Text(pair[1])
+              .fontSize(13)
+              .fontColor(pair[0] === this.translateTargetLang ? '#FFFFFF' : ChatUi.TEXT_PRIMARY)
+              .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+              .borderRadius(14)
+              .backgroundColor(pair[0] === this.translateTargetLang ? ChatUi.ACCENT : ChatUi.SEARCH_BG)
+              .onClick((): void => {
+                if (pair[0] === this.translateTargetLang) {
+                  return;
+                }
+                this.requestTranslation(pair[0]);
+              })
+          }, (pair: Array<string>) => pair[0])
+        }
+        .padding({ left: 16, right: 16 })
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .width('100%')
+      .margin({ bottom: 6 })
       if (this.translatePending) {
         LoadingProgress()
           .width(36)
           .height(36)
           .color(ChatUi.ACCENT)
           .margin({ top: 24 })
+      } else if (this.translateError.length > 0) {
+        Column({ space: 10 }) {
+          Text(this.translateError)
+            .fontSize(14)
+            .fontColor(ChatUi.BUBBLE_ERROR)
+          Text('重试')
+            .fontSize(14)
+            .fontColor(ChatUi.ACCENT)
+            .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+            .borderRadius(16)
+            .backgroundColor(ChatUi.SEARCH_BG)
+            .onClick((): void => {
+              this.requestTranslation(this.translateTargetLang);
+            })
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
       } else {
         Scroll() {
           Text(this.translateResult)
@@ -704,6 +762,41 @@ export struct ChatPanel {
     .width('100%')
     .height('100%')
     .backgroundColor(ChatUi.LIST_BG)
+  }
+
+  /** F30：按指定目标语言重译当前原文（切语言 / 首次翻译共用） */
+  private requestTranslation(lang: string): void {
+    if (this.translateSourceText.length === 0) {
+      return;
+    }
+    this.translateTargetLang = lang;
+    this.translateSourceLabel = `翻译为 ${this.translateLangLabel(lang)}`;
+    this.translateResult = '';
+    this.translateError = '';
+    this.translatePending = true;
+    MessageStore.getInstance().translateText(this.translateSourceText, lang)
+      .then((result: Record<string, Object>): void => {
+        const textObj: Object | undefined = result['text'];
+        this.translateResult = typeof textObj === 'string' ? textObj as string : '';
+        this.translatePending = false;
+        if (this.translateResult.length === 0) {
+          this.translateError = '翻译失败';
+        }
+      })
+      .catch((reason: string): void => {
+        this.translatePending = false;
+        this.translateError = reason.length > 0 ? reason : '翻译失败';
+      });
+  }
+
+  /** F30：语言码 → 显示名（未在预设里时用大写语言码） */
+  private translateLangLabel(code: string): string {
+    for (const pair of TRANSLATE_LANGS) {
+      if (pair[0] === code) {
+        return pair[1];
+      }
+    }
+    return code.toUpperCase();
   }
 
   /** 举报原因列表弹层（标题 + 原因项；点选 → reportChat 二次调用） */
@@ -2322,27 +2415,11 @@ export struct ChatPanel {
     if (text.length === 0) {
       return;
     }
-    const lang: string = this.systemLanguageCode();
-    this.translateSourceLabel = `翻译为 ${lang.toUpperCase()}`;
-    this.translateResult = '';
-    this.translatePending = true;
+    const lang: string = this.translateTargetLang.length > 0 ? this.translateTargetLang : this.systemLanguageCode();
+    this.translateSourceText = text;
     this.sheetMode = TRANSLATE_SHEET_MODE;
     this.sheetVisible = true;
-    MessageStore.getInstance().translateText(text, lang)
-      .then((result: Record<string, Object>): void => {
-        const textObj: Object | undefined = result['text'];
-        this.translateResult = typeof textObj === 'string' ? textObj as string : '';
-        this.translatePending = false;
-        if (this.translateResult.length === 0) {
-          this.sheetVisible = false;
-          this.showToast('翻译失败');
-        }
-      })
-      .catch((reason: string): void => {
-        this.translatePending = false;
-        this.sheetVisible = false;
-        this.showToast(reason.length > 0 ? reason : '翻译失败');
-      });
+    this.requestTranslation(lang);
   }
 
   /** 目标语言：取系统语言主标签（zh-Hans → zh；失败回退 en） */
