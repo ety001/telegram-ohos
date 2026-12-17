@@ -46,11 +46,26 @@ rawfile 打包、启动时落 cacheDir（`hdc file send` 推沙盒被拒）。
 | 5 | 真实贴纸集端到端 | ⚠️ 本环境无网络拉贴纸集，未验 |
 | 6 | webm 动画贴纸 | ❌ 平台无 webm 解封装，保持静态缩略图（见 §1） |
 
-## 4 遗留
+## 4 收尾：视口播放 + 角标（同日补做）
+
+- `TgsStickerView` 增 `@Prop @Watch('onPlayingChanged') playing`：变化时 `item.play()/pause()`；
+  `autoplay` 按挂载时的 `playing` 决定（滚出视口新建的贴纸不会白跑一帧）。
+- `stickerBubble` 外包一层 `Column` + `.onVisibleAreaChange([0.0, 0.5], ...)`，
+  `ratio > 0.2` 才算在视口内（`@State stickerTgsInViewport`）→ 列表滚动时自动暂停/续播。
+- 「动效」角标改为 `!this.shouldPlayTgs()` 才挂——tgs 本体就绪并走动画时不显示。
+
+### 验收（设置页临时探针 + 合成 tgs，验证后已删）
+
+| # | 验收项 | 结果 |
+|---|---|---|
+| 1 | `onVisibleAreaChange` 挂载即回调 | ✅ `TgsProbe2: visible=true ratio=...` |
+| 2 | 置 `playing=false` → lottie 暂停 | ✅ 日志 `animation pause: …, playing` → `animation is paused` |
+| 3 | 暂停后画面冻结 | ✅ 间隔 2s 两帧 md5 完全相同（57efc54437） |
+| 4 | 置 `playing=true` → 续播 | ✅ 两帧 md5 不同（ecc1ac… → dd7092…），与暂停帧也不同 |
+
+## 5 遗留
 
 - webm 动画贴纸：需自研 EBML 解析 + `OH_VideoDecoder(VP9)` + Surface/Canvas 送帧，独立任务。
-- 未做贴纸「动效」角标在动画播放时隐藏（现在 tgs 播放时角标仍显示？——`stickerFormat !== webp`
-  就会挂角标，播放态应改为不挂；下一轮顺手修）。
 - lottie 3.0.0-rc 版本；上游若出正式版需回归（API 面未变，替换依赖即可）。
-- 未做动画暂停/只播可见项（滚动出屏仍继续跑；lottie 支持 pause，需要该贴纸在视口内才播放，
-  属性能优化）。
+- 未做「已有动画实例复用池」：大量贴纸同时出现在一屏时每个都独立 Canvas + taskpool 动画，
+  内存/CPU 需真实贴纸集压测（服务端可达后再量化）。

@@ -119,6 +119,11 @@ print('ink %.1f x %.1f vp' % ((max(xs)-min(xs)+1)/1.6125, (max(ys)-min(ys)+1)/1.
 正确姿势：只在 `Canvas.onReady(() => { this.load(); })` 里加载；`aboutToDisappear` 里
 `animation.destroy()`（列表滚动的贴纸会反复创建，不销毁必泄漏）。
 
+**按视口启停**：外层包一层 `Column().onVisibleAreaChange([0.0, 0.5], cb)`，把 `ratio > 0.2`
+落到 `@Prop @Watch('onPlayingChanged') playing`，回调里 `item.play()/pause()`；
+`loadAnimation` 的 `autoplay` 用挂载时的 `playing` 值（滚出视口新建的实例不该白跑）。
+验证手法：暂停后间隔 2s 截两帧，**md5 必须完全相同**；续播后两帧必须不同。
+
 ## 八、检查清单
 
 - [ ] 系统符号库里确实没有对应图标（而不是没查）？
