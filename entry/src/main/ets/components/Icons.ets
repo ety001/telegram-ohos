@@ -67,10 +67,14 @@ export struct SendIcon {
 
   build() {
     Stack() {
-      Path()
-        .width(this.iconSize)
-        .height(this.iconSize)
-        .commands('M1.5 2.5 L18.5 9.5 L1.5 16.5 L4.6 9.5 Z')
+      // 官方 20×20 纸飞机轮廓，按 iconSize 等比换算成 vp 多边形（Path 单位不可靠，见文件头教训）
+      Polygon({ width: this.iconSize, height: this.iconSize })
+        .points([
+          [this.iconSize * 0.075, this.iconSize * 0.125],
+          [this.iconSize * 0.925, this.iconSize * 0.475],
+          [this.iconSize * 0.075, this.iconSize * 0.825],
+          [this.iconSize * 0.23, this.iconSize * 0.475]
+        ])
         .fill(this.iconColor)
     }
     .width(this.iconSize)
@@ -137,14 +141,17 @@ export struct BackIcon {
 
   build() {
     Stack() {
-      Path()
-        .width(this.iconSize * 0.6)
-        .height(this.iconSize)
-        .commands(`M${this.iconSize * 0.55} ${this.iconSize * 0.06} L${this.iconSize * 0.1} ${this.iconSize * 0.5} L${this.iconSize * 0.55} ${this.iconSize * 0.94}`)
+      Polyline({ width: this.iconSize, height: this.iconSize })
+        .points([
+          [this.iconSize * 0.55, this.iconSize * 0.06],
+          [this.iconSize * 0.1, this.iconSize * 0.5],
+          [this.iconSize * 0.55, this.iconSize * 0.94]
+        ])
         .fillOpacity(0)
         .stroke(this.iconColor)
         .strokeWidth(this.lineWidth)
         .strokeLineCap(LineCapStyle.Round)
+        .strokeLineJoin(LineJoinStyle.Round)
     }
     .width(this.iconSize)
     .height(this.iconSize)
@@ -161,14 +168,28 @@ export struct DownIcon {
 
   build() {
     Stack() {
-      Path()
-        .width(this.iconSize * 0.6)
-        .height(this.iconSize)
-        .commands(`M${this.iconSize * 0.3} ${this.iconSize * 0.08} L${this.iconSize * 0.3} ${this.iconSize * 0.82} M${this.iconSize * 0.08} ${this.iconSize * 0.6} L${this.iconSize * 0.3} ${this.iconSize * 0.86} L${this.iconSize * 0.52} ${this.iconSize * 0.6}`)
+      // 竖线
+      Polyline({ width: this.iconSize, height: this.iconSize })
+        .points([
+          [this.iconSize * 0.3, this.iconSize * 0.08],
+          [this.iconSize * 0.3, this.iconSize * 0.84]
+        ])
         .fillOpacity(0)
         .stroke(this.iconColor)
         .strokeWidth(this.lineWidth)
         .strokeLineCap(LineCapStyle.Round)
+      // 箭头折线
+      Polyline({ width: this.iconSize, height: this.iconSize })
+        .points([
+          [this.iconSize * 0.08, this.iconSize * 0.6],
+          [this.iconSize * 0.3, this.iconSize * 0.86],
+          [this.iconSize * 0.52, this.iconSize * 0.6]
+        ])
+        .fillOpacity(0)
+        .stroke(this.iconColor)
+        .strokeWidth(this.lineWidth)
+        .strokeLineCap(LineCapStyle.Round)
+        .strokeLineJoin(LineJoinStyle.Round)
     }
     .width(this.iconSize)
     .height(this.iconSize)
