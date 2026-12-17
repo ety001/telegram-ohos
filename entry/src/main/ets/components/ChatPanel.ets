@@ -90,7 +90,9 @@ class SearchHit {
 const REPORT_SHEET_MODE: string = 'report';
 const TRANSLATE_SHEET_MODE: string = 'translate';
 const POLL_SHEET_MODE: string = 'createPoll';
-const CONTACT_SHEET_MODE: string = 'sendContact'; // F05：创建投票表单（与举报/译文共用 bindSheet）
+const CONTACT_SHEET_MODE: string = 'sendContact';
+/** F31：举报说明填写弹层（reportChatResultTextRequired 且 is_optional=false） */
+const REPORT_TEXT_SHEET_MODE: string = 'reportText'; // F05：创建投票表单（与举报/译文共用 bindSheet）
 
 /** 举报原因项（reportOption：id 为 bytes，JSON 下即 base64 串） */
 class ReportOptionItem {
@@ -164,6 +166,9 @@ export struct ChatPanel {
   /** 会话不可举报（TDLib "Chat can't be reported" 后置位，隐藏菜单项） */
   @State reportBlocked: boolean = false;
   private reportPendingOptionId: string = '';
+  /** F31：举报说明输入（TextRequired 且必填时弹层里的文本） */
+  @State reportTextInput: string = '';
+  @State reportTextPending: boolean = false;
   // 发送联系人（F06）：姓名 + 号码 → sendMessage(inputMessageContact)
   @State contactFirstName: string = '';
   @State contactLastName: string = '';
@@ -637,6 +642,8 @@ export struct ChatPanel {
   sheetContent() {
     if (this.sheetMode === REPORT_SHEET_MODE) {
       this.reportSheet()
+    } else if (this.sheetMode === REPORT_TEXT_SHEET_MODE) {
+      this.reportTextSheet()
     } else if (this.sheetMode === TRANSLATE_SHEET_MODE) {
       this.translateSheet()
     } else if (this.sheetMode === POLL_SHEET_MODE) {
@@ -727,6 +734,68 @@ export struct ChatPanel {
       .width('100%')
       .layoutWeight(1)
       .scrollBar(BarState.Off)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(ChatUi.LIST_BG)
+  }
+
+  /**
+   * 举报说明弹层（F31）：reportChatResultTextRequired 且 is_optional=false 时使用。
+   * 提交后带 option_id + text 再调一次 reportChat；空文本禁用提交。
+   */
+  @Builder
+  reportTextSheet() {
+    Column() {
+      Text(this.reportTitle.length > 0 ? this.reportTitle : '请填写举报说明')
+        .fontSize(16)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(ChatUi.TEXT_PRIMARY)
+        .margin({ top: 12, bottom: 10 })
+      TextArea({ text: this.reportTextInput, placeholder: '请说明举报原因（必填）' })
+        .width('90%')
+        .height(120)
+        .fontSize(14)
+        .fontColor(ChatUi.TEXT_PRIMARY)
+        .placeholderColor(ChatUi.TEXT_SECONDARY)
+        .backgroundColor(ChatUi.SEARCH_BG)
+        .borderRadius(10)
+        .padding(10)
+        .onChange((value: string): void => {
+          this.reportTextInput = value;
+        })
+      Row({ space: 10 }) {
+        Text('取消')
+          .fontSize(15)
+          .fontColor(ChatUi.TEXT_PRIMARY)
+          .height(38)
+          .padding({ left: 18, right: 18 })
+          .borderRadius(19)
+          .backgroundColor(ChatUi.SEARCH_BG)
+          .textAlign(TextAlign.Center)
+          .onClick((): void => {
+            this.sheetVisible = false;
+          })
+        Text(this.reportTextPending ? '提交中…' : '提交')
+          .fontSize(15)
+          .fontColor('#FFFFFF')
+          .height(38)
+          .padding({ left: 22, right: 22 })
+          .borderRadius(19)
+          .backgroundColor(this.reportTextInput.trim().length === 0 || this.reportTextPending ?
+            '#4D6F9E' : ChatUi.ACCENT)
+          .textAlign(TextAlign.Center)
+          .enabled(this.reportTextInput.trim().length > 0 && !this.reportTextPending)
+          .onClick((): void => {
+            if (this.reportTextInput.trim().length === 0 || this.reportTextPending) {
+              return;
+            }
+            this.reportTextPending = true;
+            this.requestReport(this.reportPendingOptionId, this.reportTextInput.trim());
+          })
+      }
+      .margin({ top: 16, bottom: 16 })
+      .justifyContent(FlexAlign.Center)
     }
     .width('100%')
     .height('100%')
@@ -2142,9 +2211,9 @@ export struct ChatPanel {
   }
 
   /** reportChat 二次调用；optionId 为空 = 首调取原因列表 */
-  private requestReport(optionId: string): void {
+  private requestReport(optionId: string, text: string = ''): void {
     const ids: Array<number> = [this.reportMessageId];
-    MessageStore.getInstance().reportChat(this.chatId, ids, optionId, '')
+    MessageStore.getInstance().reportChat(this.chatId, ids, optionId, text)
       .then((result: Record<string, Object>): void => {
         const typeObj: Object | undefined = result['@type'];
         const type: string = typeof typeObj === 'string' ? typeObj : '';
@@ -2162,11 +2231,15 @@ export struct ChatPanel {
           if (optional) {
             this.requestReport(optId); // 说明可空：带 option_id 直接提交
           } else {
-            this.sheetVisible = false;
-            this.showToast('该举报原因需要填写说明，暂不支持');
+            // F31：必填说明 → 弹输入层（官方 tdesktop 同为「填写举报说明」弹窗）
+            this.reportPendingOptionId = optId;
+            this.reportTextInput = '';
+            this.sheetMode = REPORT_TEXT_SHEET_MODE;
+            this.sheetVisible = true;
           }
         } else if (type === 'reportChatResultOk') {
           this.sheetVisible = false;
+          this.reportTextPending = false;
           this.showToast('感谢举报');
         } else {
           this.sheetVisible = false;
@@ -2174,6 +2247,7 @@ export struct ChatPanel {
         }
       })
       .catch((reason: string): void => {
+        this.reportTextPending = false;
         if (reason.includes('report')) {
           this.reportBlocked = true;
           this.sheetVisible = false;
