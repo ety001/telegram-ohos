@@ -37,9 +37,43 @@ TDLib 的「归档」不是会话属性，而是**另一个 chat list**：`chatL
 | 6 | 菜单「归档」真实生效 | ⚠️ 本环境写请求超时；且长按/右键注入不触发菜单（同 F23） |
 | 7 | 取消归档回主列表 | ⚠️ 同上（走 `addChatToList(chatListMain)`，逻辑对称） |
 
-## 4 遗留
+## 4 会话文件夹（下半，2106eb5 之后）
 
-- **会话文件夹（chat folders）未做**：`listKey` 已预留 `folder:<id>`，但还缺
-  `updateChatFolders` 路由、文件夹 tab 栏、`getChats(chatListFolder)` 分页切换。
+### 4.1 事实
+
+- 文件夹由 `updateChatFolders{chat_folders:[chatFolderInfo{id,title,icon…}], …}` 下发，
+  **登录后 TDLib 主动推**，无 getChatFolders 请求；`chat_folders` 不含「全部」，
+  官方「全部」= 主列表（folder_id 0 的语义只存在于 chat list 层面）。
+- 每个会话的 `chat.positions` 里，文件夹成员是一条 `chatPosition{list: chatListFolder{folder_id}, order}`，
+  与主列表 position 并存 → `order==0` 表示"不在该文件夹"。
+- 首次进入某文件夹需 `getChats{chat_list: chatListFolder, limit}` 触发拉取；之后靠 updateChatPosition 增量。
+
+### 4.2 实现
+
+- `ChatListStore`：`folders: ChatFolder[]`、`folderChatIds: Map<number, number[]>`、
+  `activeFolderId`、`getActiveIds()`（0 → orderedIds）、`setActiveFolder(id)`（首次发 getChats）、
+  `requestFolderChats(id)`；`insertIntoList` 认 `folder:<id>` 桶；`handleChatPosition` 接受 folder 列表。
+- **`rebuildOrdered` 改为全量重建**：遍历所有 chat 的 positions 收集 main/archive/folder 三路，
+  文件夹桶每次整体替换（旧实现只对已存在的桶排序，新桶只能靠 insert 路径建 → 注入/离线场景为空桶）。
+- `ChatListDataSource.rebuild` 改读 `store.getActiveIds()`（唯一入口，搜索仍在当前列表内过滤）。
+- UI：搜索框下方 `folderTabs()`（「全部」+ 各文件夹，选中态主色字 + 3vp 圆角下划线，
+  宽度按标题长度 layoutWeight 1/2），`@State folders/activeFolderId` 由 `syncFolders()` 同步；
+  有文件夹且非搜索态才显示。
+
+### 4.3 验收（注入，测试账号本身无文件夹）
+
+| # | 验收项 | 结果 |
+|---|---|---|
+| 1 | 有文件夹时搜索框下方出现 tab 栏「全部/工作/未读」 | ✅ tf1f.png |
+| 2 | 点「工作」→ 只显示注入的 2 个会话，下划线移到工作 | ✅ tg1c/th1c.png |
+| 3 | 点「未读」→ 只显示 1 个会话 | ✅ ti1c.png |
+| 4 | 点「全部」→ 恢复完整列表 | ✅ tj1c.png |
+| 5 | 无文件夹（真实账号）时不显示 tab 栏（回归） | ✅ tk1c.png |
+| 6 | 真实 `getChats(folder)` 端到端 | ⚠️ 本环境 getChats/写请求全部超时 |
+
+## 5 遗留
+
 - 归档入口是列表上方固定行，官方是列表内首行并随滚动（小偏差）。
 - 归档会话的未读角标未在入口行聚合显示（官方显示总数）。
+- 文件夹：未做 tab 上的未读角标；未做 `updateChatFolders` 里的 icon/`has_my_invite_links`；
+  未做文件夹内分页 `loadMore`（当前 loadMore 仍只发 main）；真实文件夹需账号建文件夹才能验证。

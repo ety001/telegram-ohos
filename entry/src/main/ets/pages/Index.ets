@@ -19,7 +19,7 @@ import { window } from '@kit.ArkUI';
 import { TdClient } from '../tdlib/TdClient';
 import { AuthService, AppAuthState, AuthStateObserver } from '../core/AuthService';
 import { AuthStateType, TdReq, TdUpdate, TdField, TdType } from '../core/TdConstants';
-import { ChatListStore, ChatListObserver } from '../core/ChatListStore';
+import { ChatListStore, ChatListObserver, ChatFolder } from '../core/ChatListStore';
 import { MessageStore } from '../core/MessageStore';
 import { FileDownloadStore } from '../core/FileDownloadStore';
 import { NotificationService, ChatRouteObserver } from '../core/NotificationService';
@@ -127,6 +127,10 @@ struct Index {
   @State archivedRows: Array<ChatRowModel> = [];
   /** 归档会话数（@State：if 条件要用它触发重建，不能直接调仓库 getter） */
   @State archivedCount: number = 0;
+  /** F15 会话文件夹 tab（空 = 不显示 tab 栏） */
+  @State folders: Array<ChatFolder> = [];
+  /** 当前文件夹（0 = 全部） */
+  @State activeFolderId: number = 0;
 
   // LazyForEach 数据源（非 @State：内部经 onDataReloaded 自通知）
   private dataSource: ChatListDataSource = new ChatListDataSource();
@@ -149,6 +153,7 @@ struct Index {
   private readonly listObserver: ChatListObserver = (): void => {
     this.refreshVisibleCount();
     this.archivedCount = ChatListStore.getInstance().archivedCount();
+    this.syncFolders();
     if (this.archivedOpen) {
       this.reloadArchived();
     }
@@ -613,6 +618,11 @@ struct Index {
           })
       }
 
+      // F15：文件夹 tab 栏（有文件夹且未在搜索时显示）
+      if (this.folders.length > 0 && this.searchText.length === 0) {
+        this.folderTabs()
+      }
+
       // F15：有归档会话时在列表上方给入口（搜索中不显示，避免与结果混排）
       if (this.searchText.length === 0 && this.archivedCount > 0) {
         this.archivedEntryRow()
@@ -696,6 +706,48 @@ struct Index {
       return ChatUi.LIST_ROW_HOVER;
     }
     return Color.Transparent;
+  }
+
+  /** F15 文件夹 tab 栏（搜索框下方；「全部」+ 自定义文件夹，选中态下划线 + 高亮字） */
+  @Builder
+  folderTabs() {
+    Row({ space: 0 }) {
+      this.folderTab(0, '全部')
+      ForEach(this.folders, (folder: ChatFolder) => {
+        this.folderTab(folder.id, folder.title.length > 0 ? folder.title : `文件夹${folder.id}`)
+      }, (folder: ChatFolder) => `folder_${folder.id}`)
+    }
+    .width('100%')
+    .height(38)
+    .padding({ left: 6, right: 6 })
+    .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  folderTab(folderId: number, label: string) {
+    Column() {
+      Blank()
+      Text(label)
+        .fontSize(14)
+        .fontWeight(this.activeFolderId === folderId ? FontWeight.Medium : FontWeight.Normal)
+        .fontColor(this.activeFolderId === folderId ? ChatUi.ACCENT : ChatUi.TEXT_SECONDARY)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+      Blank()
+      // 选中下划线（官方为 3 高的圆角条，宽度贴合文字）
+      Row()
+        .height(3)
+        .width('100%')
+        .borderRadius(1.5)
+        .backgroundColor(this.activeFolderId === folderId ? ChatUi.ACCENT : Color.Transparent)
+    }
+    .layoutWeight(label.length > 6 ? 2 : 1)
+    .height(38)
+    .padding({ left: 6, right: 6 })
+    .onClick((): void => {
+      ChatListStore.getInstance().setActiveFolder(folderId);
+      this.syncFolders();
+    })
   }
 
   /** F15 归档入口行（有归档会话时置于列表上方，官方为列表首行） */
@@ -936,6 +988,13 @@ struct Index {
         });
     };
     return handlers;
+  }
+
+  /** F15：文件夹 tab 与当前选择同步到 @State（getter 不参与脏检查，必须落状态） */
+  private syncFolders(): void {
+    const store: ChatListStore = ChatListStore.getInstance();
+    this.folders = store.getFolders().slice();
+    this.activeFolderId = store.getActiveFolderId();
   }
 
   /** F15：重建归档面板行模型 */

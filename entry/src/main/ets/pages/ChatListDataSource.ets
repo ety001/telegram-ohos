@@ -114,7 +114,8 @@ export class ChatListDataSource implements IDataSource {
   private rebuild(): void {
     const store: ChatListStore = ChatListStore.getInstance();
     const ids: Array<number> = [];
-    for (const chatId of store.getOrderedIds()) {
+    // F15：文件夹模式下可见会话来自当前激活列表（getActiveIds 统一入口）
+    for (const chatId of store.getActiveIds()) {
       if (this.keyword.length === 0) {
         ids.push(chatId);
         continue;
