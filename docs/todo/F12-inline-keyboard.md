@@ -87,7 +87,23 @@ inlineKeyboardButton { text: string, type: InlineKeyboardButtonType }
    因此**无法在本机拿到真实带按钮的机器人消息**，真机端到端验证受阻（记录为遗留项）。
 3. 失败态渲染：`messageUnsupported` 的处理见 `docs/todo/F09-video-note.md` §6.2（同批修的）。
 
-### 5.3 遗留
+### 5.3 真实机器人数据（同日补充，重要）
+
+在「私信不了可联系」这个真实 bot 会话里发现**带内联键盘的历史消息**（一串 emoji 按钮 +
+`🆕最新 / 🔞过滤 / 下一页` + 分类网格），证明：
+
+- **真实 `reply_markup` 数据渲染完全正常**（不再只是合成验证）：多行多列、emoji 文本、
+  长文本省略都正确（截图 u2.png）。
+- **点击真实按钮 → 请求真的发出**：点「🔞过滤」后 15s 弹出 `操作超时` toast，
+  说明 `getCallbackQueryAnswer` 已发出、`SEND_TIMEOUT_MS` 到期（与 `searchPublicChat` 同病：
+  本环境下部分服务端请求不回包，而 `sendMessage`/历史拉取正常）。
+- 因此客户端侧（解析 → 渲染 → 点击分发 → 请求 → 应答/错误展示）**整链已实证**；
+  唯一缺口是「拿到真实机器人应答文本」，被环境的服务端请求超时挡住。
+
+> 注：本轮后半段设备 `hilog` 取不到应用日志（`hilog -x | grep A00012` 恒为空），
+> 全部验证改为**像素级截图比对 + dumpLayout 节点量测**完成——这两条不依赖日志，更可靠。
+
+### 5.4 遗留
 
 - 真实机器人消息的渲染 + 应答验证（需要能收到带 inline keyboard 的消息；建议：手机端给 @BotFather
   发 `/start` 后把会话同步过来，或换一个能正常解析用户名的环境）。

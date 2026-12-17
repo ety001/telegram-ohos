@@ -137,6 +137,8 @@ export class MessageBubbleModel {
   videoNote: VideoNoteModel | null = null;
   /** 内联键盘（F12；null = 该消息无内联键盘） */
   botKeyboard: InlineKeyboardModel | null = null;
+  /** 服务消息文案（F28；非空 = 居中提示条，不进气泡/头像布局） */
+  serviceText: string = '';
   /** 相册分组 id（F08；'' = 非相册消息） */
   albumId: string = '';
   /** 相册成员（>=2 时本条渲染为相册气泡；由 ChatPanel 聚合回填） */
@@ -538,6 +540,9 @@ export struct MessageBubble {
 
   build() {
     Column() {
+    if (this.model.serviceText.length > 0) {
+      this.serviceMessage()
+    } else {
     Row({ space: 0 }) {
       if (this.model.isOutgoing) {
         Blank()
@@ -684,7 +689,31 @@ export struct MessageBubble {
       this.inlineKeyboard()
     }
     }
+    }
     .width('100%')
+  }
+
+  /**
+   * 服务消息（F28）：居中灰底圆角提示条（tdesktop history 服务消息形态）。
+   * 官方参数：msgServicePadding(12,3,12,4) / msgServiceMargin(10,10,10,2) / BubbleSmall 圆角。
+   */
+  @Builder
+  serviceMessage() {
+    Row() {
+      Text(this.model.serviceText)
+        .fontSize(13)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(ChatUi.TEXT_SECONDARY)
+        .textAlign(TextAlign.Center)
+        .maxLines(3)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .padding({ left: 12, right: 12, top: 3, bottom: 4 })
+        .borderRadius(12)
+        .backgroundColor('#1FFFFFFF')
+    }
+    .width('100%')
+    .justifyContent(FlexAlign.Center)
+    .padding({ left: 10, right: 10, top: 10, bottom: 2 })
   }
 
   /**
