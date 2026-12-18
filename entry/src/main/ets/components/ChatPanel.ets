@@ -37,7 +37,7 @@ import { DraftStore } from '../core/DraftStore';
 import { ChatListStore, ChatListObserver } from '../core/ChatListStore';
 import { UserStore } from '../core/UserStore';
 import { AuthService, AppAuthState } from '../core/AuthService';
-import { picker } from '@kit.CoreFileKit';
+import { picker, fileUri } from '@kit.CoreFileKit';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { i18n } from '@kit.LocalizationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -57,7 +57,6 @@ import { InputPanel, PanelKind } from './InputPanel';
 import { StickerStore } from '../core/StickerStore';
 import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter } from '../core/TdUpdateRouter';
-import { fileUri } from '@kit.CoreFileKit';
 
 /** 全屏媒体覆盖层类型（'' = 关闭） */
 class OverlayKind {

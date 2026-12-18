@@ -25,6 +25,7 @@ import { SymbolGlyphModifier } from '@kit.ArkUI';
 import { util } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { TgsStickerView } from './TgsStickerView';
+import { CustomEmojiStore } from '../core/CustomEmojiStore';
 import { PollView } from './PollView';
 import { PollModel } from '../core/PollModel';
 import { LocationModel, ContactModel } from '../core/PlaceModel';
@@ -412,6 +413,11 @@ export struct MessageBubble {
   @State stickerTgsFailed: boolean = false;
   /** TGS 是否在视口内（决定播放/暂停） */
   @State stickerTgsInViewport: boolean = false;
+  /** F10：自定义表情图片就绪计数（变化即重建，让 ImageSpan 生效） */
+  @State emojiRev: number = 0;
+  private readonly emojiObserver: () => void = (): void => {
+    this.emojiRev += 1;
+  };
   @State stickerThumbReady: boolean = false;
   @State animReady: boolean = false;
   @State animThumbReady: boolean = false;
@@ -492,6 +498,9 @@ export struct MessageBubble {
   aboutToAppear(): void {
     const store: FileDownloadStore = FileDownloadStore.getInstance();
     store.addObserver(this.fileObserver);
+    // F10：本消息带自定义表情 → 批量取贴纸（无则空转）
+    CustomEmojiStore.getInstance().addObserver(this.emojiObserver);
+    this.ensureCustomEmoji();
     AudioPlayerController.getInstance().addObserver(this.audioObserver);
     this.refreshPhotoState();
     this.refreshThumbState();
@@ -555,6 +564,7 @@ export struct MessageBubble {
   }
 
   aboutToDisappear(): void {
+    CustomEmojiStore.getInstance().removeObserver(this.emojiObserver);
     FileDownloadStore.getInstance().removeObserver(this.fileObserver);
     AudioPlayerController.getInstance().removeObserver(this.audioObserver);
   }
@@ -2906,6 +2916,24 @@ export struct MessageBubble {
 
   // ---------------- 文本 / 占位气泡（原路径） ----------------
 
+  /** 收集本消息正文/标题里的自定义表情 id 并确保有图 */
+  private ensureCustomEmoji(): void {
+    const ids: Array<number> = [];
+    for (const segment of this.model.segments) {
+      if (segment.emojiId !== 0) {
+        ids.push(segment.emojiId);
+      }
+    }
+    for (const segment of this.model.captionSegments) {
+      if (segment.emojiId !== 0) {
+        ids.push(segment.emojiId);
+      }
+    }
+    if (ids.length > 0) {
+      CustomEmojiStore.getInstance().ensure(ids);
+    }
+  }
+
   /** 正文是否与时间同行：单行且留出时间位仍放得下（量测缓存，避免每帧测量） */
   private textInlineCacheKey: string = '';
   private textInlineCacheValue: boolean = false;
@@ -3073,6 +3101,15 @@ export struct MessageBubble {
     if (this.hasRichStyle(segments)) {
       Text() {
         ForEach(segments, (segment: RichSegment) => {
+          if (segment.emojiId !== 0 && CustomEmojiStore.getInstance().imageUri(segment.emojiId).length > 0) {
+            // F10：自定义表情——有图就画图（行内图随字号缩放），没图保留原字符
+            ImageSpan(CustomEmojiStore.getInstance().imageUri(segment.emojiId))
+              .width(Math.round(lineHeight * 1.1))
+              .height(Math.round(lineHeight * 1.1))
+              .objectFit(ImageFit.Contain)
+              .verticalAlign(ImageSpanAlignment.CENTER)
+              .borderRadius(2)
+          } else {
           Span(segment.text)
             .fontWeight(segment.bold ? FontWeight.Bold : FontWeight.Normal)
             .fontStyle(segment.italic ? FontStyle.Italic : FontStyle.Normal)
@@ -3089,7 +3126,9 @@ export struct MessageBubble {
                 this.openExternalLink(segment.url);
               }
             })
-        }, (segment: RichSegment, index: number) => `${index}_${segment.text.length}_${segment.url.length}`)
+          }
+        }, (segment: RichSegment, index: number) =>
+        `${index}_${segment.text.length}_${segment.url.length}_${segment.emojiId}_${this.emojiRev}`)
       }
       .fontSize(fontSize)
       .lineHeight(lineHeight)
