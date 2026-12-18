@@ -45,7 +45,7 @@
 | F16 | 多账号切换 | `[ ]` | 无 |
 | F17 | QR 码登录 | `[ ]` | 仅手机号 + 验证码 + 2FA |
 | F18 | 群/频道管理（成员、订阅、退出） | `[~]` | 群信息页：getSupergroupFullInfo/getSupergroupMembers/getBasicGroupFullInfo 请求链 + 概览/简介/成员列表/角色标 + 退出二次确认（bindContentCover 居中）。菜单「查看群组/频道」分流到该页，私聊仍走资料页。实测：注入渲染 / 真实请求往返（假 supergroup_id）/ error 回复正确判失败 / 退出发 leaveChat 并返回。下半：成员分页（offset=成员数，滚到底自动拉，实测 offset=50）+ 群头像链路（photo→大图/小图/minithumb→首字母）；加入/订阅未做（无法判定已加入）。真实群未验，见 `docs/todo/F18-group-info.md` |
-| F19 | 论坛话题（forum topics） | `[ ]` | 无 |
+| F19 | 论坛话题（forum topics） | `[~]` | P0 服务端链路全绿（探针实证已删净）：megagroup→toggleSupergroupIsForum→getForumTopics→createForumTopic→sendMessage(topic_id)→searchChatMessages(topic_id) 全通。关键发现：锁定版 TDLib `createNewSupergroupChat(is_forum:true)` 有缺陷（megagroup 标志恒 false，建成广播频道），绕法=先建 megagroup 再 toggle；话题内消息走 searchChatMessages 非 getChatHistory。测试群 F19 forum v2 留作素材。UI 未开工。见 `docs/todo/F19-forum-topics.md` §3 |
 
 ## 四、设置 / 系统
 
