@@ -49,3 +49,36 @@ description: 从 telegram-desktop 源码取真实样式实值并核对我们 Ark
 | 气泡尾巴 | 图标 `bubble_tail@2x` = 6×10vp，内下角对齐气泡外下角 | SVG + overlay ✓ |
 | 服务消息 | `msgServicePadding(12,3,12,4)` / `msgServiceMargin(10,10,10,2)` / `semibold 14` / **胶囊(半高)** | ✓（F28） |
 | 发送按钮 | `historySendSize size(44,46)`，图标位 (10,11) | 44×44 居中（近似，未逐 px 核） |
+
+## 五、列表/设置类页面的骨架约定（F35）
+
+用户反馈"对齐不行、分组不合理、每项效果不一致"时，先量化再动手：用
+`hdc shell uitest dumpLayout -p /data/local/tmp/x.json` 抓同类节点的 `bounds`，
+把**左缘 x** 和**行高**列出来，参差会立刻暴露（F35 实测发现 14 vs 16 两种左缩进、10/12/14 三种行 padding）。
+
+统一骨架（一页一页照着套，别再手改行内 padding）：
+
+```
+Scroll → Column(padding left/right 12)
+  ├ sectionHeader  13 号次级色；padding {left:16,right:16,top:20,bottom:8}
+  └ Card           bg LIST_BG, radius 12, clip(true), width('100%')  ← 不带 margin
+      ├ 单行行      height 52，内容垂直居中，卡内 padding left/right 16
+      ├ divider     0.5vp DIVIDER，左缩进 16（不与文字左缘错开）
+      └ 两行行      constraintSize(minHeight 52) + padding top/bottom 10
+```
+
+- 屏幕左缘 = 12（卡外）+ 16（卡内）= 28vp；**分组标题与行标题同左缘**（标题用同样的 left:16）；
+- 破坏性动作（登出/删除）用**整宽按钮**：高 46、`borderRadius 12`、底色红色 16% 叠加、文字居中
+  15 号 Medium —— 纯红字整行可点会被用户读成超链接；
+- 同组内所有行共用卡底，**不要给单个行挂 `backgroundColor`**（一挂就成"补丁"）。
+
+### 两个必踩的通用坑
+
+1. **`width('100%')` + `margin({left,right})` → 右侧溢出被父件裁掉**。
+   100% 指父内容区宽度，margin 不参与内容区计算 → 实占 100%+24。
+   症状：卡片右缘贴屏幕、右侧箭头/数值/开关位置异常。
+   正解：左右留白提到父容器 `padding`，子项只写 `width('100%')`。
+2. **`ChatUi.SEARCH_BG` 当按钮底色不跨主题**：深色 `#242F3D` 在 `#17212B` 卡上可见，
+   浅色 `#F1F1F1` 在 `#FFFFFF` 卡上几乎不可见 → 按钮"退化成纯文字"。
+   要跨主题就用**与底色无关的淡色叠加**：危险 `#2AEF5959`、主色 `#265288C1`；
+   自检方法：浅色主题下截图看按钮边界是否还存在。
