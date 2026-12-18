@@ -269,3 +269,22 @@ ffmpeg -f concat -safe 0 -i list.txt -c:a aac -b:a 128k probe.m4a
 
 素材进设备的方法：**rawfile 打包 + 启动时 `getRawFileContentSync` 写到 filesDir**。
 `hdc file send` 直接推 `/data/app/el2/100/base/<bundle>/haps/entry/files/` 会被拒（sandbox）。
+
+## 十六、注入打不进输入框/浮钮时的判别与替代（F36）
+
+注入族补充结论（F36 实测，二轮均复现）：
+
+| 动作 | 实测结论 |
+|---|---|
+| `uiInput click` 点 TextArea | **不聚焦**（dump `focused` 恒 false）→ `uiInput text` / `uinput -K -t` 键入全部落空 |
+| `uiInput click/swipe` 点 List 的 overlay 按钮（如回底钮） | 不触发 onClick；同一代码路径**程序化调用生效** → 判别为注入 hit-test 送不到 overlay 节点 |
+
+判别套路（区分「工具限制」还是「真 bug」）：把 UI 事件走的**同一函数**用临时钩子程序化调一次——
+生效 = 工具限制（人工操作预期正常）；不生效 = 应用缺陷。别把注入无效直接记成应用 bug。
+
+输入类验证的替代：注入进不去 TextArea 时，钩子 `applyProgrammaticInput(text)` +
+延时 `sendCurrent()`——被测对象（发送管线/状态机/连通性）不受影响，只是绕过 IME。
+滚动类验证替代见 §三（scrollToIndex 钩子）。
+
+钩子纪律：一律 `// TODO-REMOVE-<Fxx>` 标记 + 收尾 `grep -rn TODO-REMOVE entry/src/main/ets/` 门禁零残留；
+`git diff` 应只剩文档。

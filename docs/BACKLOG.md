@@ -70,6 +70,7 @@
 | F31 | 举报说明填写 | `[x]` | 完成：必填说明时弹「举报说明」输入层（空文本禁用提交、提交中防重），带 option_id+text 再调 reportChat；环境服务端超时导致三态未跑通，见 `docs/todo/F31-report-text.md` |
 | F32 | 视频播放倍速 | `[x]` | 完成：底部 `1×` 按钮 + 深色菜单 0.5/1/1.5/2（`setPlaybackRate`，`playbackRateDone` 实测生效）；顺带修掉播放器控制区被 XComponent 高度撑出窗口的既有缺陷，见 `docs/todo/F32-video-playback-rate.md` §5 |
 | F35 | 设置页视觉重构 | `[x]` | 分组骨架（外观与通知 / 位置 / 网络 / 存储 / 关于 / 账号）+ 卡内行模板（单行 52vp、两行 `minHeight 52` 内容居中、分隔线左缩进 16）+ 全行标题左缘统一 28vp（dumpLayout 实测 `x=559`）+ 登出改整宽红底按钮 + 去掉「浅色主题」单独底色。两个通用坑：`width('100%')`+`margin` 右侧溢出被裁（留白改父级 `padding`）；`SEARCH_BG` 当按钮底色在浅色白卡上不可见（改主题无关淡色叠加 `#2AEF5959`/`#265288C1`）。见 `docs/todo/F35-settings-redesign.md` |
+| F36 | 会话滚屏与发送 · 真机验证 | `[x]` | 纯验证零代码改动（临时钩子已删净）：滚屏全链路实证——首屏落底 / 上翻 loadOlder（hilog from=0 got=1 → from=67108864 got=15 → got=0 more=false 到底熔断）/ 回底钮现隐正确；发送实证——sendText→sendSettled ok=true（459ms），气泡单勾 ✓，本轮 TDLib connected 无超时。两个注入工具限制（非应用缺陷）：注入点击送不到列表 overlay 的回底钮（程序化同路径生效判别）；注入无法聚焦 TextArea（uiInput text 与 uinput -K 均无效），发送用钩子走真实管线。遗留：FAB 人工复核、首屏 got=1 的 TDLib 行为待查。见 `docs/todo/F36-chat-scroll-send.md` |
 
 ## 变更记录
 
