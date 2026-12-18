@@ -13,6 +13,8 @@ import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter, TdRouteHandler } from './TdUpdateRouter';
 import { TdField, ErrorType } from './TdConstants';
 import { ChatListObserver } from './ChatListStore';
+import { MessageContent } from '../core/MessageContent';
+import { TimeFormat } from './TimeFormat';
 
 const TAG: string = 'TopicListStore';
 const LOG_DOMAIN: number = 0x0012;
@@ -25,6 +27,10 @@ export class TopicRow {
   iconColor: number = 0;
   isGeneral: boolean = false;
   unreadCount: number = 0;
+  /** last_message 预览（与会话列表同一提取器） */
+  preview: string = '';
+  /** last_message 列表时间 */
+  timeText: string = '';
 }
 
 export class TopicListStore {
@@ -145,6 +151,15 @@ export class TopicListStore {
       }
       const unreadObj: Object | undefined = tp['unread_count'];
       row.unreadCount = typeof unreadObj === 'number' ? unreadObj as number : 0;
+      const lastMsgObj: Object | undefined = tp['last_message'];
+      if (typeof lastMsgObj === 'object' && lastMsgObj !== null && !Array.isArray(lastMsgObj)) {
+        const lastMsg: Record<string, Object> = lastMsgObj as Record<string, Object>;
+        row.preview = MessageContent.previewTextOf(lastMsg);
+        const dateObj: Object | undefined = lastMsg['date'];
+        if (typeof dateObj === 'number') {
+          row.timeText = TimeFormat.formatChatListTime(dateObj, Date.now());
+        }
+      }
       rows.push(row);
     }
     this.topics = rows;

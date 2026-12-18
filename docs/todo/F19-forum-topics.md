@@ -64,3 +64,37 @@ searchChatMessages(chat_id, topic_id, '',0,0,10) = foundChatMessages(total=1)
 
 **遗留**：话题 last_message 预览、未读数实时（updateForumTopic* 路由）、话题置顶/图标 emoji、
 md/lg 右栏内嵌、General 服务消息转"已创建"系统行样式。
+
+## 5 话题列表样式对齐 tdesktop（用户反馈"样式完全不对"返工）
+
+根因：首版 ForumTopicsPanel/ForumPage 用了 sys.color 临时样式（sys.color.font_primary/背景、
+56 高行、26 圆、文字‹ 返回、"话题"角标），与全 app 的 tdesktop Night 风格完全脱节。
+
+**tdesktop 事实**：`Data::ForumTopic` 就是 `Dialogs::Entry`（dialogs_entry.cpp/inner_widget 引用，
+dialogs_row.cpp 零提及）→ 话题列表=会话列表行骨架 defaultDialogRow，唯一差异是 46 槽内画
+话题色圆而非头像。因此直接复用 ChatMetrics 全套常量，不发明新值。
+
+| 官方符号 | 值 | 落地 | 实测（dump bounds ÷1.6125） |
+|---|---|---|---|
+| defaultDialogRow height | 62 | ChatMetrics.ROW_HEIGHT | 行距 100px=62 ✓ |
+| photoSize | 46 | ROW_AVATAR 槽画 Circle(fill=iconColor) | 圆 74px=46 ✓ |
+| padding.left + nameLeft | 10+12=68 | ROW_PAD_H+ROW_TEXT_SKIP | 文字列起点 624px≈68vp ✓ |
+| nameTop / textTop | 10 / 34 | ROW_NAME_TOP/ROW_TEXT_TOP | 标题 y495、预览 y531 ✓ |
+| dialogsUnread* | 19/9.5/5/12bold | BADGE_*（unread>0 才画） | 无未读场景未测 ⚠️ |
+| 话题图标色 forumTopicIcon.color | `c|0xFF000000` | Circle().fill | 实测 #70B9F0=0xFF6FB9F0 ✓ |
+| Night dialogsBg | #17212B | 页面背景 ChatUi.LIST_BG | 采样 #17212B ✓ |
+
+其余改动：TopicRow 增加 preview/timeText（last_message → MessageContent.previewTextOf +
+TimeFormat.formatChatListTime，与会话列表同源）；ForumPage 顶栏照抄 ChatPage 规格
+（54 高/padding(14,16)/BackIcon 20/标题 15 Medium）。非 General 话题名保留「# 」前缀（沿 §4 口径）。
+
+**已验证**：列表→ForumPage（两行话题，样式如上）→点 General→ChatPage{threadId:1}
+（hilog `history got=1` 仅服务消息，topic 过滤生效；probe 消息被正确排除）→Back 返回 ForumPage。
+返回键层级：Index→ForumPage→ChatPage→back→ForumPage ✓。
+
+**新疑点**：ChatPage{threadId} 在 md/lg 的 dump 里出现 `置顶` chip + 全宽预览文本（y≈494，
+顶栏之下第一行），来源不明——疑 ChatPage md/lg 分支自带列表列或置顶栏，与本切片无关，
+归入"md/lg 右栏内嵌"遗留一起查。
+
+**遗留（不变+新增）**：General 话题圆内白色 megaphone 图形未画（官方 General 图标细节未读
+data_forum_icons.cpp，暂纯色圆）；未读徽标实测、emoji 话题图标、updateForumTopic* 实时更新。
