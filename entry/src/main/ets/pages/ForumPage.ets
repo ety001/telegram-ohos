@@ -5,6 +5,8 @@
 import { router } from '@kit.ArkUI';
 import { ChatListStore } from '../core/ChatListStore';
 import { ForumTopicsPanel } from '../components/ForumTopicsPanel';
+import { ChatUi } from './ChatUi';
+import { BackIcon } from '../components/Icons';
 
 @Entry
 @Component
@@ -28,35 +30,32 @@ struct ForumPage {
 
   build() {
     Column() {
-      Row({ space: 8 }) {
-        Text('‹')
-          .fontSize(24)
-          .fontColor($r('sys.color.font_primary'))
+      // 顶部栏与 ChatPage 同规格：返回 + 群名（54 高 / padding 14,16 / 标题 15 Medium）
+      Row({ space: 12 }) {
+        BackIcon({ iconSize: 20, iconColor: ChatUi.TEXT_PRIMARY })
+          .width(32)
+          .height(32)
           .onClick((): void => {
             router.back();
           })
-          .padding({ left: 12, right: 4 })
         Text(this.chatTitle)
-          .fontSize(17)
-          .fontWeight(FontWeight.Bold)
-          .fontColor($r('sys.color.font_primary'))
-          .layoutWeight(1)
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(ChatUi.TEXT_PRIMARY)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-        Text('话题')
-          .fontSize(13)
-          .fontColor($r('sys.color.font_secondary'))
-          .padding({ right: 16 })
+          .layoutWeight(1)
       }
       .width('100%')
-      .height(52)
+      .height(54)
+      .padding({ left: 14, right: 16 })
 
       ForumTopicsPanel({ chatId: this.chatId })
         .layoutWeight(1)
     }
     .width('100%')
     .height('100%')
-    .backgroundColor($r('sys.color.background_primary'))
+    .backgroundColor(ChatUi.LIST_BG)
   }
 }
 
