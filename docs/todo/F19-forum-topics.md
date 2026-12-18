@@ -14,7 +14,7 @@ sendMessage(chat_id, topic_id:messageTopicForum{2}, inputMessageText) = message(
 searchChatMessages(chat_id, topic_id, '',0,0,10) = foundChatMessages(total=1)
 ```
 
-测试群：`F19 forum v2`（chat=-1005956602864，General + 验证话题A 两话题），留作后续 UI 验证素材。
+测试群：`F19 forum v2`（chat id 不入库，见沙盒 TDLib 库；General + 验证话题A 两话题），留作后续 UI 验证素材。
 
 ## 2 关键事实（锁定 commit 实测/源码核对）
 
