@@ -39,6 +39,8 @@ export class TdReq {
   static readonly LEAVE_CHAT: string = 'leaveChat';
   /** F18 群/频道信息 */
   static readonly GET_SUPERGROUP_FULL_INFO: string = 'getSupergroupFullInfo';
+  /** F10：自定义表情贴纸查询（一次可查多个 id） */
+  static readonly GET_CUSTOM_EMOJI_STICKERS: string = 'getCustomEmojiStickers';
   static readonly GET_SUPERGROUP_MEMBERS: string = 'getSupergroupMembers';
   static readonly GET_BASIC_GROUP_FULL_INFO: string = 'getBasicGroupFullInfo';
   static readonly VIEW_MESSAGES: string = 'viewMessages';
@@ -317,6 +319,8 @@ export class TdType {
  */
 export class TdTextEntityType {
   static readonly BOLD: string = 'textEntityTypeBold';
+  /** F10：自定义表情实体（entity 内带 custom_emoji_id） */
+  static readonly CUSTOM_EMOJI: string = 'textEntityTypeCustomEmoji';
   static readonly ITALIC: string = 'textEntityTypeItalic';
   static readonly UNDERLINE: string = 'textEntityTypeUnderline';
   static readonly STRIKETHROUGH: string = 'textEntityTypeStrikethrough';
@@ -340,6 +344,11 @@ export class TdTextEntityType {
 /** TDLib 通用字段名 */
 export class TdField {
   static readonly TYPE: string = '@type';
+  /**
+   * 子对象字段名（不是判别串）：textEntity.type / chat.type 等。
+   * 注意别与 TYPE('@type') 混用——写错会**静默**读不到实体（F10 实测踩过）。
+   */
+  static readonly ENTITY_TYPE: string = 'type';
   static readonly EXTRA: string = '@extra';
   static readonly CLIENT_ID: string = '@client_id';
   static readonly MESSAGE: string = 'message';

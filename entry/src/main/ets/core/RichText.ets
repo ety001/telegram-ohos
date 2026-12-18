@@ -29,11 +29,13 @@ export class RichSegment {
   link: boolean = false;
   /** 可点击打开的完整 URL（textUrl.url / 原文 URL entity 的文本本身）；空串 = 不可点击 */
   url: string = '';
+  /** F10 自定义表情 id（0 = 普通文本；UI 有贴纸时用 ImageSpan 替换该片段） */
+  emojiId: number = 0;
 
   /** 无任何样式（与纯文本等价，视图可走原 Text 路径） */
   isPlain(): boolean {
     return !this.bold && !this.italic && !this.underline && !this.strikethrough &&
-      !this.code && !this.link && this.url.length === 0;
+      !this.code && !this.link && this.url.length === 0 && this.emojiId === 0;
   }
 }
 
@@ -43,6 +45,8 @@ interface EntityRange {
   end: number;
   type: string;
   url: string;
+  /** F10：自定义表情 id（仅 textEntityTypeCustomEmoji 有） */
+  emojiId: number;
 }
 
 export class RichText {
@@ -120,7 +124,7 @@ export class RichText {
       if (segment.link) {
         flags += 32;
       }
-      fp += `_${flags}:${segment.url.length}`;
+      fp += `_${flags}:${segment.url.length}:${segment.emojiId}`;
     }
     return fp;
   }
@@ -146,7 +150,8 @@ export class RichText {
       if (end <= start) {
         continue;
       }
-      const typeObj: Record<string, Object> | null = RichText.asRecord(entity[TdField.TYPE]);
+      // textEntity{offset,length,type}：type 是**子对象**（键为 'type'），不是判别串 '@type'
+      const typeObj: Record<string, Object> | null = RichText.asRecord(entity[TdField.ENTITY_TYPE]);
       if (typeObj === null) {
         continue;
       }
@@ -154,7 +159,8 @@ export class RichText {
         start: start,
         end: end,
         type: RichText.readString(typeObj, TdField.TYPE),
-        url: RichText.readString(typeObj, TdField.URL)
+        url: RichText.readString(typeObj, TdField.URL),
+        emojiId: RichText.readNumber(typeObj, 'custom_emoji_id')
       };
       ranges.push(range);
     }
@@ -164,6 +170,10 @@ export class RichText {
   /** entity 类型 → 片段样式（未识别类型不施加样式） */
   private static applyType(segment: RichSegment, range: EntityRange, text: string): void {
     switch (range.type) {
+      case TdTextEntityType.CUSTOM_EMOJI:
+        // 片段文本是 emoji 的 fallback 字符；有贴纸就画图，没有就保留原字符
+        segment.emojiId = range.emojiId;
+        break;
       case TdTextEntityType.BOLD:
         segment.bold = true;
         break;
@@ -216,8 +226,10 @@ export class RichText {
   }
 
   private static sameStyle(a: RichSegment, b: RichSegment): boolean {
+    // emojiId 必须参与比较：否则自定义表情片段会被并入相邻纯文本，样式信息丢失（F10 实测）
     return a.bold === b.bold && a.italic === b.italic && a.underline === b.underline &&
-      a.strikethrough === b.strikethrough && a.code === b.code && a.link === b.link && a.url === b.url;
+      a.strikethrough === b.strikethrough && a.code === b.code && a.link === b.link &&
+      a.url === b.url && a.emojiId === b.emojiId;
   }
 
   private static readNumber(source: Record<string, Object>, field: string): number {
