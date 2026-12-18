@@ -44,7 +44,7 @@
 | F15 | 归档会话 + 会话文件夹 | `[~]` | 归档：chatListArchive 双列表（listKey 泛化 / insertIntoList / replacePosition 按列表比对）+ 列表入口行 + 归档面板 + 菜单归档项（sb1c/sc1c/sh1f/si1c）。文件夹：updateChatFolders 路由 + folder 桶 + getChats(folder) + tab 栏（注入实测 tf1f/tg1c/th1c/ti1c/tj1c，回归 tk1c）。真实归档/文件夹写请求与 getChats 受环境超时阻塞；文件夹角标/分页未做，见 `docs/todo/F15-archive-folders.md` |
 | F16 | 多账号切换 | `[ ]` | 无 |
 | F17 | QR 码登录 | `[ ]` | 仅手机号 + 验证码 + 2FA |
-| F18 | 群/频道管理（成员、订阅、退出） | `[ ]` | 无专门页面（退出可先并入 F04 菜单） |
+| F18 | 群/频道管理（成员、订阅、退出） | `[~]` | 群信息页：getSupergroupFullInfo/getSupergroupMembers/getBasicGroupFullInfo 请求链 + 概览/简介/成员列表/角色标 + 退出二次确认（bindContentCover 居中）。菜单「查看群组/频道」分流到该页，私聊仍走资料页。实测：注入渲染 / 真实请求往返（假 supergroup_id）/ error 回复正确判失败 / 退出发 leaveChat 并返回。真实群未验（无群会话），成员分页与加入未做，见 `docs/todo/F18-group-info.md` |
 | F19 | 论坛话题（forum topics） | `[ ]` | 无 |
 
 ## 四、设置 / 系统

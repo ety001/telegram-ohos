@@ -983,7 +983,11 @@ struct Index {
       this.confirmLeaveChat(item);
     };
     handlers.onOpenProfile = (item: ChatRowModel): void => {
-      router.pushUrl({ url: 'pages/ProfilePage', params: { 'chatId': item.chatId } as Record<string, Object> })
+      // F18：群/频道进群信息页（成员/简介/退出），私聊仍进资料页
+      const isGroupLike: boolean = item.chatKind === 'group' || item.chatKind === 'channel' ||
+        item.chatKind === 'basicGroup';
+      const url: string = isGroupLike ? 'pages/GroupInfoPage' : 'pages/ProfilePage';
+      router.pushUrl({ url: url, params: { 'chatId': item.chatId } as Record<string, Object> })
         .catch((): void => {
         });
     };
