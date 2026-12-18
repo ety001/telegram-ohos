@@ -71,6 +71,7 @@
 | F32 | 视频播放倍速 | `[x]` | 完成：底部 `1×` 按钮 + 深色菜单 0.5/1/1.5/2（`setPlaybackRate`，`playbackRateDone` 实测生效）；顺带修掉播放器控制区被 XComponent 高度撑出窗口的既有缺陷，见 `docs/todo/F32-video-playback-rate.md` §5 |
 | F35 | 设置页视觉重构 | `[x]` | 分组骨架（外观与通知 / 位置 / 网络 / 存储 / 关于 / 账号）+ 卡内行模板（单行 52vp、两行 `minHeight 52` 内容居中、分隔线左缩进 16）+ 全行标题左缘统一 28vp（dumpLayout 实测 `x=559`）+ 登出改整宽红底按钮 + 去掉「浅色主题」单独底色。两个通用坑：`width('100%')`+`margin` 右侧溢出被裁（留白改父级 `padding`）；`SEARCH_BG` 当按钮底色在浅色白卡上不可见（改主题无关淡色叠加 `#2AEF5959`/`#265288C1`）。见 `docs/todo/F35-settings-redesign.md` |
 | F36 | 会话滚屏与发送 · 真机验证 | `[x]` | 纯验证零代码改动（临时钩子已删净）：滚屏全链路实证——首屏落底 / 上翻 loadOlder（hilog from=0 got=1 → from=67108864 got=15 → got=0 more=false 到底熔断）/ 回底钮现隐正确；发送实证——sendText→sendSettled ok=true（459ms），气泡单勾 ✓，本轮 TDLib connected 无超时。两个注入工具限制（非应用缺陷）：注入点击送不到列表 overlay 的回底钮（程序化同路径生效判别）；注入无法聚焦 TextArea（uiInput text 与 uinput -K 均无效），发送用钩子走真实管线。遗留：FAB 人工复核、首屏 got=1 的 TDLib 行为待查。见 `docs/todo/F36-chat-scroll-send.md` |
+| F37 | 富文本实体回归验收 | `[x]` | F10 修复的真机实证：合成 8 类实体消息逐段旗标全对（probe segs=15，b/i/s/u/c/l 边界正确）+ 链接着色像素实证（气泡区 138 个 ACCENT 蓝像素，富分支激活）+ 真实服务端 URL 消息解析通过（real segs=1 l1）。探针已删净。遗留：spoiler/block_quote 按普通文本兜底（功能缺口非回归）、粗斜等五类逐项像素区分未做。见 `docs/todo/F37-rich-text-regression.md` |
 
 ## 变更记录
 
