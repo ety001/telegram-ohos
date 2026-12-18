@@ -37,6 +37,10 @@ export class TdReq {
   static readonly TOGGLE_CHAT_IS_MARKED_AS_UNREAD: string = 'toggleChatIsMarkedAsUnread';
   static readonly DELETE_CHAT_HISTORY: string = 'deleteChatHistory';
   static readonly LEAVE_CHAT: string = 'leaveChat';
+  /** F18 群/频道信息 */
+  static readonly GET_SUPERGROUP_FULL_INFO: string = 'getSupergroupFullInfo';
+  static readonly GET_SUPERGROUP_MEMBERS: string = 'getSupergroupMembers';
+  static readonly GET_BASIC_GROUP_FULL_INFO: string = 'getBasicGroupFullInfo';
   static readonly VIEW_MESSAGES: string = 'viewMessages';
   static readonly OPEN_CHAT: string = 'openChat';
   static readonly CLOSE_CHAT: string = 'closeChat';

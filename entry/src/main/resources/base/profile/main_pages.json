@@ -9,6 +9,7 @@
     "pages/ChatPage",
     "pages/SettingsPage",
     "pages/MediaPage",
-    "pages/ProfilePage"
+    "pages/ProfilePage",
+    "pages/GroupInfoPage"
   ]
 }
