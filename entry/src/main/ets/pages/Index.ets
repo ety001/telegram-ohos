@@ -86,6 +86,7 @@ const PAGE_LOGIN: string = 'pages/LoginPage';
 const PAGE_VERIFY: string = 'pages/VerifyCodePage';
 const PAGE_PASSWORD: string = 'pages/PasswordPage';
 const PAGE_CHAT: string = 'pages/ChatPage';
+const PAGE_FORUM: string = 'pages/ForumPage';
 
 /**
  * 首页：响应式三栏 + 会话列表 + TDLib 连通状态 + 认证路由。
@@ -428,6 +429,14 @@ struct Index {
 
   private openChat(row: ChatRowModel): void {
     if (row.chatId === 0) {
+      return;
+    }
+    if (ChatListStore.getInstance().isForumChat(row.chatId)) {
+      // 论坛群（F19）：进话题列表页（sm/md-lg 统一推页；md-lg 右栏内嵌话题面板留待后续）
+      const params: Record<string, Object> = { 'chatId': row.chatId };
+      router.pushUrl({ url: PAGE_FORUM, params: params }).catch((err: Error): void => {
+        console.error(`route to forum failed: ${err.message}`);
+      });
       return;
     }
     if (this.breakpoint === Breakpoint.SM) {

@@ -44,3 +44,23 @@ searchChatMessages(chat_id, topic_id, '',0,0,10) = foundChatMessages(total=1)
 - TopicListPanel：话题列表页（forum 群点击进此页替代 ChatPanel）。
 - 点话题 → ChatPanel 复用，消息源切 searchChatMessages(topic_id)，发送带 topic_id。
 - 验收素材：`F19 forum v2` 群已在账号上。
+
+## 4 UI 切片（本轮落地）
+
+- ChatListStore：超群 is_forum 标志缓存（onNewChat 触发 getSupergroup，forumChatIds + notifyChanged）；`isForumChat(chatId)`。
+- Index.openChat：forum 群统一推 ForumPage（md/lg 右栏内嵌话题面板留待后续，属偏差）。
+- TopicListStore（新）：getForumTopics 首屏 + forumTopics 响应路由；更新流挂接留待后续（重进即重拉兜底）。
+- ForumTopicsPanel（新）：色块+话题名（General 加粗、其余 `# 名`）+未读徽标；点击推 ChatPage{threadId}。
+- ChatPage/ChatPanel：threadId 参数贯通；MessageStore.activateChat(chatId, threadId)——同群切话题缓存重置
+  （世代自增沿 stale 套路）；requestHistory 在 threadId>0 时走 searchChatMessages(topic_id)（响应同为
+  messages 数组，解析复用）；sendText 按 activeThreadId 附 topic_id。
+
+**真机实证**：列表行点击 → ForumPage（话题标题栏 + 2 话题渲染）→ 点 General →
+`history: from=0 got=1`（searchChatMessages 生效）+ 服务消息气泡「已创建」渲染。
+
+**疑点待查**：General 视图 dump 里多渲染一条「F19 topic send test」（属话题A）——history got=1 仅
+服务消息，多余气泡来源待查（疑 updateNewMessage 对 forum 群无 topic 区分、或 searchChatMessages
+本地缓存路径）。topic 内发送 UI 未测（注入无法聚焦输入框，沿 F36 判别惯例人工复核）。
+
+**遗留**：话题 last_message 预览、未读数实时（updateForumTopic* 路由）、话题置顶/图标 emoji、
+md/lg 右栏内嵌、General 服务消息转"已创建"系统行样式。

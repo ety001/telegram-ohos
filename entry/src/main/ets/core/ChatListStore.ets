@@ -83,7 +83,57 @@ export class ChatListStore {
 
   // 路由 handler 提为成员：重登录（reset→start）后重复 register 由 Router 去重，防双重分发
   private readonly onNewChat: TdRouteHandler = (update: Record<string, Object>): void => {
-    this.upsertChat(this.readRecord(update, TdField.CHAT));
+    const newChat: Record<string, Object> | null = this.readRecord(update, TdField.CHAT);
+    if (newChat !== null) {
+      this.upsertChat(newChat);
+      this.maybeFetchSupergroup(newChat);
+    }
+  };
+
+  /** F19：超群 is_forum 标志缓存（forum 群点击路由判定用） */
+  private forumChatIds: Set<number> = new Set();
+  private sgFetchStarted: Set<number> = new Set();
+
+  /** forum 群判定（标志未取到时 false——列表观察者刷新后重渲染） */
+  isForumChat(chatId: number): boolean {
+    return this.forumChatIds.has(chatId);
+  }
+
+  private maybeFetchSupergroup(chat: Record<string, Object>): void {
+    const typeObj: Object | undefined = chat['type'];
+    if (typeof typeObj !== 'object' || typeObj === null) {
+      return;
+    }
+    const ctype: Record<string, Object> = typeObj as Record<string, Object>;
+    const tObj: Object | undefined = ctype['@type'];
+    const t: string = typeof tObj === 'string' ? tObj as string : '';
+    if (t !== 'chatTypeSupergroup') {
+      return;
+    }
+    const sgObj: Object | undefined = ctype['supergroup_id'];
+    const sgId: number = typeof sgObj === 'number' ? sgObj as number : 0;
+    if (sgId === 0 || this.sgFetchStarted.has(sgId)) {
+      return;
+    }
+    const idObj: Object | undefined = chat['id'];
+    const chatId: number = typeof idObj === 'number' ? idObj as number : 0;
+    if (chatId === 0) {
+      return;
+    }
+    this.sgFetchStarted.add(sgId);
+    const request: Record<string, Object> = { ['@type']: 'getSupergroup', 'supergroup_id': sgId };
+    request['@extra'] = `sg_${sgId}`;
+    TdClient.getInstance().send(request);
+    TdUpdateRouter.getInstance().waitForExtra(`sg_${sgId}`, 15000)
+      .then((sg: Record<string, Object>): void => {
+        const v: Object | undefined = sg['is_forum'];
+        if (typeof v === 'boolean' && v && !this.forumChatIds.has(chatId)) {
+          this.forumChatIds.add(chatId);
+          this.notifyChanged();
+        }
+      })
+      .catch((): void => {
+      });
   };
 
   // getChat 的响应对象（防御路径：chats 结果引用了未收到的 chat 时逐个补拉）
