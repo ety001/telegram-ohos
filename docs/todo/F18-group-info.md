@@ -39,12 +39,31 @@ leaveChat{chat_id}                      → 退出（结果经 chat 列表位置
 | 6 | **error 回复不得当成功** | ✅ 首版把 error 当成功（打日志 `supergroup full: members=0` 还继续请求成员）；已加 `isErrorReply()` 判定 → 现在打 `supergroup full error` 并置 error 态 |
 | 7 | 真实群（取到成员/简介/退出后列表刷新） | ⚠️ 本环境无可访问群组，未端到端验证 |
 
+## 3.1 下半：成员分页 + 群头像（同日）
+
+- **成员分页**：快照加 `supergroupId / hasMore / loadingMore`；`loadMoreMembers(chatId)` 以
+  `offset = members.length` 追加请求（`MEMBERS_PAGE_SIZE = 50`）；
+  `hasMore = 本页满 50 且已取 < memberCount`；列表底部「加载更多成员」条目 `onAppear` 自动触发
+  （官方无限滚动），失败则保留可点重试。
+- **群头像**：`supergroupFullInfo.photo`（`chatPhoto{small,big,minithumbnail{data}}`）投影到快照，
+  页面 `avatarSrc()` 按 大图就绪 > 小图就绪 > minithumbnail(base64) 选源，都没有才用首字母色块；
+  下载与就绪刷新接 `FileDownloadStore` 观察者。
+- 未做 `joinChat`/订阅按钮：**判断"是否已加入"需要的字段（chatPermissions / member status）
+  没有真实群可对照，凭猜会做出错误按钮**，宁可先不做（见遗留）。
+
+| # | 验收项 | 结果 |
+|---|---|---|
+| 8 | 滚到底触发分页且 offset 正确 | ✅ 注入 50 人 + memberCount 1240 后拖到底：日志 `getSupergroupMembers: supergroup=778 offset=50` |
+| 9 | 分页失败不清空已有成员、底部保留重试 | ✅ error 回复 → `members error`，列表仍在、`hasMore` 未消费、「加载更多成员」可再点 |
+| 10 | 群头像链路（真实 photo 文件） | ⚠️ 无真实群头像文件，只验了"无 photo 时回退首字母色块"路径 |
+
 ## 4 遗留
 
 - **真实群未验**：需要账号加入任一公开群；进入后重点看 ①成员数是否等于 `member_count`
   ②成员列表是否 50 条 ③退出后列表是否消失。
-- **成员分页**：只取前 50（`limit:50`，无滚动加载更多）。
-- 未做：加入/订阅按钮（`joinChat`）、管理员操作（改标题/邀请/封禁）、频道订阅者分页
-  （`supergroupMembersFilterRecent` 对频道是同义，但官方频道用「订阅者」文案）。
-- 未做：群封面（`supergroupFullInfo.photo`）——现在用首字母色块；`getSupergroupFullInfo`
-  返回的 `photo` 是 `chatPhoto`，接上后可直接用现有 `ProfileAvatar` 逻辑。
+- ~~成员分页：只取前 50~~ → 已做（§3.1）。
+- 未做：加入/订阅按钮（`joinChat`）——**原因见 §3.1**：无法确定"是否已加入"；
+  管理员操作（改标题/邀请/封禁）同理需要真实权限位对照。
+- 频道文案：官方频道用「订阅者」，当前统一「成员」。
+- 群头像的 `minithumbnail.data` 是 base64，直接给 `Image('data:image/jpeg;base64,…')`；
+  真实群若有 GIF/动画头像需另判。

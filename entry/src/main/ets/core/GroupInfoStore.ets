@@ -19,6 +19,8 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 const TAG: string = 'GroupInfoStore';
 const LOG_DOMAIN: number = 0x0012;
 const REQUEST_TIMEOUT_MS: number = 8000;
+/** 成员分页大小（官方 getSupergroupMembers 单页上限同量级） */
+const MEMBERS_PAGE_SIZE: number = 50;
 
 /** 成员投影（UI 只需这些） */
 export class GroupMember {
@@ -37,6 +39,16 @@ export class GroupInfoSnapshot {
   memberCount: number = 0;
   description: string = '';
   members: Array<GroupMember> = [];
+  /** 是否还有更多成员（members.length < memberCount） */
+  hasMore: boolean = false;
+  /** 正在加载下一页（防重复触发） */
+  loadingMore: boolean = false;
+  /** 超级群 id（普通群为 0；成员分页用） */
+  supergroupId: number = 0;
+  /** 群头像（supergroupFullInfo.photo；0 = 无） */
+  photoFileId: number = 0;
+  photoSmallFileId: number = 0;
+  photoMini: string = '';
   /** idle / loading / ready / error */
   state: string = 'idle';
 }
@@ -130,6 +142,7 @@ export class GroupInfoStore {
     if (tag === TdType.CHAT_TYPE_SUPERGROUP) {
       snapshot.kind = type['is_channel'] === true ? 'channel' : 'group';
       const supergroupId: number = this.readNumber(type, 'supergroup_id');
+      snapshot.supergroupId = supergroupId;
       this.requestSupergroup(chatId, supergroupId);
       return;
     }
@@ -171,9 +184,10 @@ export class GroupInfoStore {
         snapshot.memberCount = this.readNumber(update, 'member_count');
         const descObj: Object | undefined = update['description'];
         snapshot.description = typeof descObj === 'string' ? descObj as string : '';
+        this.fillPhoto(snapshot, update['photo']);
         hilog.info(LOG_DOMAIN, TAG, 'supergroup full: chat=%{public}d members=%{public}d',
           chatId, snapshot.memberCount);
-        this.requestSupergroupMembers(chatId, supergroupId);
+        this.requestSupergroupMembers(chatId, supergroupId, 0);
       })
       .catch((reason: string): void => {
         hilog.warn(LOG_DOMAIN, TAG, 'supergroup full failed: chat=%{public}d %{public}s', chatId, reason);
@@ -183,7 +197,23 @@ export class GroupInfoStore {
     hilog.info(LOG_DOMAIN, TAG, 'getSupergroupFullInfo: supergroup=%{public}d', supergroupId);
   }
 
-  private requestSupergroupMembers(chatId: number, supergroupId: number): void {
+  /** 成员分页：offset=0 首屏；>0 追加（页面滚到底触发） */
+  loadMoreMembers(chatId: number): void {
+    const snapshot: GroupInfoSnapshot | undefined = this.snapshots.get(chatId);
+    if (snapshot === undefined || snapshot.loadingMore || !snapshot.hasMore) {
+      return;
+    }
+    // supergroupId 由快照携带（避免页面再查 chat）
+    if (snapshot.supergroupId === 0) {
+      return; // 普通群成员一次性给全，没有分页
+    }
+    snapshot.loadingMore = true;
+    this.notify(chatId);
+    this.requestSupergroupMembers(chatId, snapshot.supergroupId, snapshot.members.length, true);
+  }
+
+  private requestSupergroupMembers(chatId: number, supergroupId: number,
+    offset: number = 0, append: boolean = false): void {
     this.seq += 1;
     const extra: string = `sgMembers_${this.seq}`;
     const filter: Record<string, Object> = { ['@type']: 'supergroupMembersFilterRecent' };
@@ -191,7 +221,7 @@ export class GroupInfoStore {
       ['@type']: TdReq.GET_SUPERGROUP_MEMBERS,
       'supergroup_id': supergroupId,
       'filter': filter,
-      'offset': 0,
+      'offset': offset,
       'limit': 50
     };
     request[TdField.EXTRA] = extra;
@@ -205,10 +235,18 @@ export class GroupInfoStore {
           // 成员拉取失败但群信息已到手：仍算 ready（页面显示成员数 + 加载失败提示）
           hilog.warn(LOG_DOMAIN, TAG, 'members error: chat=%{public}d', chatId);
           snapshot.state = 'ready';
+          snapshot.loadingMore = false;
           this.notify(chatId);
           return;
         }
-        snapshot.members = this.projectMembers(update['members']);
+        const page: Array<GroupMember> = this.projectMembers(update['members']);
+        if (append) {
+          for (const member of page) {
+            snapshot.members.push(member);
+          }
+        } else {
+          snapshot.members = page;
+        }
         if (snapshot.memberCount <= 0) {
           snapshot.memberCount = snapshot.members.length;
           const totalObj: Object | undefined = update['total_count'];
@@ -216,6 +254,8 @@ export class GroupInfoStore {
             snapshot.memberCount = totalObj as number;
           }
         }
+        snapshot.loadingMore = false;
+        snapshot.hasMore = page.length >= MEMBERS_PAGE_SIZE && snapshot.members.length < snapshot.memberCount;
         snapshot.state = 'ready';
         hilog.info(LOG_DOMAIN, TAG, 'members: chat=%{public}d count=%{public}d',
           chatId, snapshot.members.length);
@@ -227,11 +267,13 @@ export class GroupInfoStore {
         hilog.warn(LOG_DOMAIN, TAG, 'members failed: chat=%{public}d %{public}s', chatId, reason);
         if (snapshot !== undefined) {
           snapshot.state = 'ready';
+          snapshot.loadingMore = false;
           this.notify(chatId);
         }
       });
     TdClient.getInstance().send(request);
-    hilog.info(LOG_DOMAIN, TAG, 'getSupergroupMembers: supergroup=%{public}d', supergroupId);
+    hilog.info(LOG_DOMAIN, TAG, 'getSupergroupMembers: supergroup=%{public}d offset=%{public}d',
+      supergroupId, offset);
   }
 
   private requestBasicGroup(chatId: number, basicGroupId: number): void {
@@ -289,6 +331,25 @@ export class GroupInfoStore {
     hilog.info(LOG_DOMAIN, TAG, 'leaveChat: chat=%{public}d', chatId);
     this.snapshots.delete(chatId);
     this.notify(chatId);
+  }
+
+  /** 群头像投影：supergroupFullInfo.photo 是 chatPhoto（small/large 两档 File） */
+  private fillPhoto(snapshot: GroupInfoSnapshot, raw: Object | undefined): void {
+    const photo: Record<string, Object> | null = this.asRecord(raw);
+    if (photo === null) {
+      return;
+    }
+    const small: Record<string, Object> | null = this.asRecord(photo['small']);
+    const big: Record<string, Object> | null = this.asRecord(photo['big']);
+    if (small !== null) {
+      snapshot.photoSmallFileId = this.readNumber(small, 'id');
+      snapshot.photoFileId = this.readNumber(small, 'id');
+    }
+    if (big !== null) {
+      snapshot.photoFileId = this.readNumber(big, 'id');
+    }
+    const mini: Record<string, Object> | null = this.asRecord(photo['minithumbnail']);
+    snapshot.photoMini = mini === null ? '' : this.readString(mini, 'data');
   }
 
   private projectMembers(raw: Object | undefined): Array<GroupMember> {

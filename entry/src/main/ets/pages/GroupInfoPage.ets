@@ -10,6 +10,7 @@ import { router } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { ChatUi, ChatMetrics } from './ChatUi';
 import { ChatListStore } from '../core/ChatListStore';
+import { FileDownloadStore, DownloadPriority } from '../core/FileDownloadStore';
 import { GroupInfoStore, GroupInfoSnapshot, GroupMember } from '../core/GroupInfoStore';
 import { BackIcon } from '../components/Icons';
 
@@ -24,6 +25,51 @@ struct GroupInfoPage {
   @State info: GroupInfoSnapshot = new GroupInfoSnapshot();
   @State leaveConfirming: boolean = false;
 
+  @State photoReady: boolean = false;
+  @State photoSmallReady: boolean = false;
+
+  /** 头像来源：大图就绪 > 小图就绪 > minithumbnail > 空（空则用首字母色块） */
+  private avatarSrc(): string {
+    const store: FileDownloadStore = FileDownloadStore.getInstance();
+    if (this.photoReady && this.info.photoFileId !== 0) {
+      const uri: string = store.getReadyUri(this.info.photoFileId);
+      if (uri.length > 0) {
+        return uri;
+      }
+    }
+    if (this.photoSmallReady && this.info.photoSmallFileId !== 0) {
+      const uri: string = store.getReadyUri(this.info.photoSmallFileId);
+      if (uri.length > 0) {
+        return uri;
+      }
+    }
+    return this.info.photoMini.length > 0 ? `data:image/jpeg;base64,${this.info.photoMini}` : '';
+  }
+
+  private readonly fileObserver: (fileId: number) => void = (fileId: number): void => {
+    const store: FileDownloadStore = FileDownloadStore.getInstance();
+    if (fileId === this.info.photoFileId && fileId !== 0) {
+      this.photoReady = store.isReady(fileId);
+    } else if (fileId === this.info.photoSmallFileId && fileId !== 0) {
+      this.photoSmallReady = store.isReady(fileId);
+    }
+  };
+
+  /** 群头像下载（大图优先，未就绪先用小图） */
+  private ensurePhoto(): void {
+    const store: FileDownloadStore = FileDownloadStore.getInstance();
+    const big: number = this.info.photoFileId;
+    const small: number = this.info.photoSmallFileId;
+    if (big !== 0 && !store.isReady(big) && !store.isFailed(big)) {
+      store.downloadFile(big, DownloadPriority.PHOTO, 0, 0);
+    }
+    if (small !== 0 && big === 0 && !store.isReady(small) && !store.isFailed(small)) {
+      store.downloadFile(small, DownloadPriority.THUMBNAIL, 0, 0);
+    }
+    this.photoReady = big !== 0 && store.isReady(big);
+    this.photoSmallReady = small !== 0 && store.isReady(small);
+  }
+
   private readonly observer: (chatId: number) => void = (chatId: number): void => {
     if (chatId !== this.chatId) {
       return;
@@ -37,8 +83,15 @@ struct GroupInfoPage {
     copy.memberCount = snapshot.memberCount;
     copy.description = snapshot.description;
     copy.members = snapshot.members;
+    copy.hasMore = snapshot.hasMore;
+    copy.loadingMore = snapshot.loadingMore;
+    copy.photoFileId = snapshot.photoFileId;
+    copy.photoSmallFileId = snapshot.photoSmallFileId;
+    copy.photoMini = snapshot.photoMini;
+    copy.supergroupId = snapshot.supergroupId;
     copy.state = snapshot.state;
     this.info = copy;
+    this.ensurePhoto();
   };
 
   aboutToAppear(): void {
@@ -51,11 +104,13 @@ struct GroupInfoPage {
       }
     }
     GroupInfoStore.getInstance().addObserver(this.observer);
+    FileDownloadStore.getInstance().addObserver(this.fileObserver);
     this.reload(false);
   }
 
   aboutToDisappear(): void {
     GroupInfoStore.getInstance().removeObserver(this.observer);
+    FileDownloadStore.getInstance().removeObserver(this.fileObserver);
   }
 
   private reload(force: boolean): void {
@@ -115,12 +170,20 @@ struct GroupInfoPage {
         ListItem() {
           Column() {
             Stack({ alignContent: Alignment.Center }) {
-              Circle({ width: 84, height: 84 })
-                .fill(ChatUi.avatarColor(this.chatId))
-              Text(this.initialOf(this.info.title))
-                .fontSize(34)
-                .fontWeight(FontWeight.Medium)
-                .fontColor('#FFFFFF')
+              if (this.avatarSrc().length > 0) {
+                Image(this.avatarSrc())
+                  .width(84)
+                  .height(84)
+                  .borderRadius(42)
+                  .objectFit(ImageFit.Cover)
+              } else {
+                Circle({ width: 84, height: 84 })
+                  .fill(ChatUi.avatarColor(this.chatId))
+                Text(this.initialOf(this.info.title))
+                  .fontSize(34)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor('#FFFFFF')
+              }
             }
             Text(this.info.title.length > 0 ? this.info.title : '—')
               .fontSize(19)
@@ -224,6 +287,25 @@ struct GroupInfoPage {
               .fontColor(ChatUi.TEXT_SECONDARY)
               .width('100%')
               .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+          }
+        }
+
+        // 成员分页：还有更多 → 滚到底自动拉下一页（点击兜底）
+        if (this.info.hasMore) {
+          ListItem() {
+            Text(this.info.loadingMore ? '正在加载…' : '加载更多成员')
+              .fontSize(14)
+              .fontColor(ChatUi.ACCENT)
+              .width('100%')
+              .textAlign(TextAlign.Center)
+              .padding({ top: 12, bottom: 12 })
+              .onClick((): void => {
+                GroupInfoStore.getInstance().loadMoreMembers(this.chatId);
+              })
+              .onAppear((): void => {
+                // 进入视口即请求下一页（官方无限滚动）
+                GroupInfoStore.getInstance().loadMoreMembers(this.chatId);
+              })
           }
         }
 
