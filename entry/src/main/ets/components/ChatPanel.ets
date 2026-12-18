@@ -124,6 +124,8 @@ export struct ChatPanel {
   /** theme revision (F20): rebuild colors when dark/light toggles */
   @StorageProp('uiThemeRev') private themeRev: number = 0;
   @Prop @Watch('onChatIdChanged') chatId: number = 0;
+  /** 论坛话题 id（0 = 普通）；变化随 chatId 的 @Watch 一起触发重激活 */
+  @Prop threadId: number = 0;
   @State entries: Array<ChatEntryModel> = [];
   @State inputText: string = '';
   @State loadingOlder: boolean = false;
@@ -367,7 +369,7 @@ export struct ChatPanel {
     // 恢复新会话本地草稿（M6-1；无草稿为空串）。守卫旧文本防 IME 回声（PR13 审计 P1-2）
     this.applyProgrammaticInput(DraftStore.getInstance().restore(this.chatId));
     if (this.chatId !== 0) {
-      MessageStore.getInstance().activateChat(this.chatId);
+      MessageStore.getInstance().activateChat(this.chatId, this.threadId);
       this.rebuild();
     }
   }

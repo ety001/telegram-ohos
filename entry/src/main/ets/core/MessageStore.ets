@@ -65,6 +65,8 @@ export type MessageStoreObserver = (chatId: number) => void;
 /** 单会话消息缓存（消息数组按时间升序：正数 server id 升序在前，本地/临时负数 id 按发送顺序居尾） */
 interface ChatMessageCache {
   chatId: number;
+  /** 论坛话题 id（0 = 非话题视图；同会话切换话题时缓存重置） */
+  threadId: number;
   messages: Array<Record<string, Object>>;
   /** 是否还有更旧消息可上翻 */
   hasMore: boolean;
@@ -111,6 +113,8 @@ export class MessageStore {
   private observers: Array<MessageStoreObserver> = [];
   private started: boolean = false;
   private activeChatId: number = 0;
+  /** 当前激活的话题 id（0 = 普通会话视图；sendText/requestHistory 依此路由） */
+  private activeThreadId: number = 0;
   private actionSeq: number = 0;
   private localIdSeq: number = 0;
   /** 缓存世代单调序列（createCache / stale 重置取号；见 ChatMessageCache.generation） */
@@ -663,11 +667,12 @@ export class MessageStore {
   // ---------------- 会话激活（ChatPanel 生命周期入口） ----------------
 
   /** 打开会话：LRU 提队 + openChat + 首屏拉取（已缓存则刷新合并，自愈 closeChat 期间的停更） */
-  activateChat(chatId: number): void {
+  activateChat(chatId: number, threadId: number = 0): void {
     if (chatId === 0 || !this.started) {
       return;
     }
     this.activeChatId = chatId;
+    this.activeThreadId = threadId;
     this.touchLru(chatId);
     let cache: ChatMessageCache | undefined = this.caches.get(chatId);
     if (cache === undefined) {
@@ -684,6 +689,16 @@ export class MessageStore {
       cache.hasMore = true;
       cache.loadingOlder = false;
       cache.stale = false;
+    }
+    if (cache.threadId !== threadId) {
+      // 同会话切换话题：消息集不同，整体重拉（世代自增作废在途响应，沿 stale 重置套路）
+      this.cacheGenerationSeq += 1;
+      cache.generation = this.cacheGenerationSeq;
+      cache.messages = [];
+      cache.oldestLoadedId = 0;
+      cache.hasMore = true;
+      cache.loadingOlder = false;
+      cache.threadId = threadId;
     }
     // openChat：supergroup/channel 的消息更新仅对已打开会话下发（td_api.tl openChat 注释）
     // 注：对象字面量键须为字符串字面量（ArkTS arkts-identifiers-as-prop-names，沿 M2 风格），
@@ -910,7 +925,7 @@ export class MessageStore {
         }
         hilog.warn(LOG_DOMAIN, TAG, 'getChatHistory timeout: chat=%{public}s', `${chatId}`);
       });
-    const request: Record<string, Object> = {
+    let request: Record<string, Object> = {
       ['@type']: TdReq.GET_CHAT_HISTORY,
       'chat_id': chatId,
       'from_message_id': fromMessageId,
@@ -918,6 +933,24 @@ export class MessageStore {
       'limit': PAGE_SIZE,
       'only_local': false
     };
+    const curCache: ChatMessageCache | undefined = this.caches.get(chatId);
+    if (curCache !== undefined && curCache.threadId > 0) {
+      // 话题视图（F19）：1.8.63 的 getChatHistory 无线程过滤，走 searchChatMessages(topic_id)
+      // （响应同为 messages 数组，解析/合并路径复用）
+      const topicId: Record<string, Object> = {
+        ['@type']: 'messageTopicForum',
+        'forum_topic_id': curCache.threadId
+      };
+      request = {
+        ['@type']: 'searchChatMessages',
+        'chat_id': chatId,
+        'topic_id': topicId,
+        'query': '',
+        'from_message_id': fromMessageId,
+        'offset': 0,
+        'limit': PAGE_SIZE
+      };
+    }
     request[TdField.EXTRA] = extra;
     TdClient.getInstance().send(request);
   }
@@ -1000,6 +1033,13 @@ export class MessageStore {
       'chat_id': chatId,
       'input_message_content': inputContent
     };
+    if (this.activeThreadId > 0 && chatId === this.activeChatId) {
+      const topicId: Record<string, Object> = {
+        ['@type']: 'messageTopicForum',
+        'forum_topic_id': this.activeThreadId
+      };
+      request['topic_id'] = topicId;
+    }
     if (replyId > 0) {
       request[TdField.REPLY_TO] = {
         '@type': TdType.INPUT_MESSAGE_REPLY_TO_MESSAGE,
@@ -2072,6 +2112,7 @@ export class MessageStore {
       hasMore: true,
       oldestLoadedId: 0,
       initialRequested: false,
+      threadId: 0,
       loadingOlder: false,
       lastReadOutboxId: 0,
       lastViewedMaxId: 0,

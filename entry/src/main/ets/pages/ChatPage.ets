@@ -29,6 +29,8 @@ struct ChatPage {
   /** theme revision (F20): rebuild colors when dark/light toggles */
   @StorageProp('uiThemeRev') private themeRev: number = 0;
   @State chatId: number = 0;
+  /** 论坛话题 id（0 = 普通会话，F19） */
+  @State threadId: number = 0;
   @State chatTitle: string = '';
   /** 会话内搜索开关（M6-5，@Link 传入 ChatPanel） */
   @State showSearch: boolean = false;
@@ -65,6 +67,10 @@ struct ChatPage {
       const idObj: Object | undefined = params['chatId'];
       if (typeof idObj === 'number') {
         this.chatId = idObj;
+      }
+      const tidObj: Object | undefined = params['threadId'];
+      if (typeof tidObj === 'number') {
+        this.threadId = tidObj;
       }
     }
     this.refreshTitle();
@@ -258,6 +264,7 @@ struct ChatPage {
       if (this.chatId !== 0) {
         ChatPanel({
           chatId: this.chatId,
+          threadId: this.threadId,
           showSearch: $showSearch,
           panelKind: $panelKind,
           jumpRequest: this.jumpRequest,
