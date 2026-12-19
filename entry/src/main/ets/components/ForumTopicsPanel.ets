@@ -12,6 +12,8 @@ import { ChatUi, ChatMetrics } from '../pages/ChatUi';
 @Component
 export struct ForumTopicsPanel {
   @Prop chatId: number = 0;
+  /** md/lg 右栏内嵌时由宿主接管话题点击（不传则 sm 页面内 router 推 ChatPage） */
+  onTopicSelected?: (topicId: number) => void;
   @State topics: Array<TopicRow> = [];
   private readonly storeObserver: ChatListObserver = (): void => {
     this.topics = TopicListStore.getInstance().getTopics();
@@ -119,6 +121,10 @@ export struct ForumTopicsPanel {
     .padding({ left: ChatMetrics.ROW_PAD_H, right: ChatMetrics.ROW_PAD_H })
     .alignItems(VerticalAlign.Top)
     .onClick((): void => {
+      if (this.onTopicSelected !== undefined) {
+        this.onTopicSelected(row.topicId);
+        return;
+      }
       const params: Record<string, Object> = {
         'chatId': this.chatId,
         'threadId': row.topicId

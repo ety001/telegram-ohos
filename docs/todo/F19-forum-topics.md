@@ -98,3 +98,28 @@ TimeFormat.formatChatListTime，与会话列表同源）；ForumPage 顶栏照�
 
 **遗留（不变+新增）**：General 话题圆内白色 megaphone 图形未画（官方 General 图标细节未读
 data_forum_icons.cpp，暂纯色圆）；未读徽标实测、emoji 话题图标、updateForumTopic* 实时更新。
+
+## 6 md/lg 右栏内嵌话题视图（用户反馈"点讨论组左栏消失"返工）
+
+tdesktop 事实：桌面端左栏会话列表常驻，打开 forum = 主区显示话题列表（ForumTopic 是
+Dialogs::Entry，话题视图与普通会话视图同层级切换）。首版实现 sm/md 统一 router 推
+ForumPage 全页 → md/lg 左栏被顶掉，不符合官方形态。
+
+落地（Index.md/lg）：
+- openChat forum 分支只在 sm 推页；md/lg 改 selectedChatId+selectedChatIsForum 内嵌。
+- chatArea 按 `selectedChatIsForum && selectedThreadId===0` 分支：话题列表视图 =
+  ForumTopicsPanel（onTopicSelected 回调置 selectedThreadId）；话题视图 = ChatPanel
+  （新增 threadId 传参）+ 顶栏返回键（selectedThreadId 归 0）+ 标题切话题名
+  （topicTitleOf()，列表未拉到回退群名）。
+- ChatPanel.@Prop threadId 补 @Watch('onChatIdChanged')（原注释声称随 chatId 一起
+  重激活但装饰器只挂在 chatId 上，本切片把注释变成事实）。
+- 置顶栏在话题列表视图隐藏（话题视图保留，同官方 per-chat pinned bar）。
+- 重置点三处补 selectedChatIsForum/selectedThreadId：登出、会话消失校验、
+  openNotificationChat md/lg 直达。
+
+真机验证（dumpLayout）：forum 行点击 → 左栏 3 行仍可见 + 右栏顶栏「群名」+ 两话题行；
+点 General → 右栏标题「General」+ 顶栏左移出现返回键 + hilog `history got=1`（topic
+过滤生效）；返回 → 话题列表恢复；点 ETY001 → 右栏切普通聊天（标题/状态/消息流齐全）。
+
+**§5 疑点关闭**：f19f dump 里「置顶 chip + 全宽预览」= chatArea 既有 pinned bar
+（chatPinnedId 非零正常渲染），非渲染异常。

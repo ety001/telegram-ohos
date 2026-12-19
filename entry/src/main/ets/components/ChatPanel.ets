@@ -125,7 +125,7 @@ export struct ChatPanel {
   @StorageProp('uiThemeRev') private themeRev: number = 0;
   @Prop @Watch('onChatIdChanged') chatId: number = 0;
   /** 论坛话题 id（0 = 普通）；变化随 chatId 的 @Watch 一起触发重激活 */
-  @Prop threadId: number = 0;
+  @Prop @Watch('onChatIdChanged') threadId: number = 0;
   @State entries: Array<ChatEntryModel> = [];
   @State inputText: string = '';
   @State loadingOlder: boolean = false;
