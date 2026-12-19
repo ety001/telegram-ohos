@@ -2031,6 +2031,13 @@ export class MessageStore {
       return; // 非缓存会话：不入库（重激活时重拉首屏补齐）
     }
     const id: number = this.readNumber(message, TdField.ID);
+    // F19：话题视图只收本话题消息——forum 群其他话题的新消息不得混入
+    // （修复「General 视图多渲染 1 条他话题消息」：updateNewMessage 无话题过滤）
+    if (cache.threadId > 0 && this.messageTopicId(message) !== cache.threadId) {
+      hilog.info(LOG_DOMAIN, TAG, 'drop topic msg: chat=%{public}s topic=%{public}d active=%{public}d',
+        `${chatId}`, this.messageTopicId(message), cache.threadId);
+      return;
+    }
     // 发送的临时消息先于 sendMessage 响应到达：先消费同文本未决占位，消除双气泡窗口
     if (id < 0 && message[TdField.IS_OUTGOING] === true) {
       this.consumePendingPlaceholder(chatId, this.extractText(message));
@@ -2048,6 +2055,10 @@ export class MessageStore {
     const chatId: number = this.readChatId(message);
     const cache: ChatMessageCache | undefined = this.caches.get(chatId);
     if (cache === undefined) {
+      return;
+    }
+    // F19：话题视图过滤（他话题的发送结果不入本话题缓存；占位随话题切换已整体重置）
+    if (cache.threadId > 0 && this.messageTopicId(message) !== cache.threadId) {
       return;
     }
     const oldId: number = this.readNumber(update, TdField.OLD_MESSAGE_ID);
@@ -2248,6 +2259,19 @@ export class MessageStore {
 
   private readRecord(source: Record<string, Object>, field: string): Record<string, Object> | null {
     return this.asRecord(source[field]);
+  }
+
+  /** 消息所属论坛话题 id（F19）：messageTopicForum → forum_topic_id；非话题消息为 0 */
+  private messageTopicId(message: Record<string, Object>): number {
+    const topic: Record<string, Object> | null = this.readRecord(message, 'topic_id');
+    if (topic === null) {
+      return 0;
+    }
+    const typeObj: Object | undefined = topic[TdField.TYPE];
+    if (typeObj !== 'messageTopicForum') {
+      return 0;
+    }
+    return this.readNumber(topic, 'forum_topic_id');
   }
 
   private asRecord(value: Object | undefined): Record<string, Object> | null {
