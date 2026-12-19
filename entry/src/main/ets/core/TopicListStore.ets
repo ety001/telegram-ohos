@@ -3,7 +3,12 @@
  *
  * 数据流：激活 forum 群时 getForumTopics 拉首屏（1.8.63 schema：
  * getForumTopics(chat_id, query, offset_date, offset_message_id, offset_forum_topic_id, limit)）；
- * 增量更新流（updateForumTopicInfo/updateForumTopic）路由挂接属后续切片——首版进入页面时全量重拉。
+ * 更新流（1.8.63 实测事件）：
+ * - updateForumTopicInfo{info}：新建/改名/图标/隐藏 → upsert 行（is_hidden 移除）；
+ * - updateForumTopic 不挂：该事件随读状态高频触达，重拉会自激成 1.5s 循环（实测），
+ *   未读/置顶实时留待读标记管线切片；进入列表时 activate 全量拉取校正；
+ * - updateNewMessage：本群新消息 → 防抖重拉（last_message 预览/时间/未读数刷新）。
+ * 删除话题无专门事件，靠任一次重拉校正。
  *
  * forumTopic.icon.color 为 0x6FB9F0/0xFFD67E/0xCB86DB/0x8EEE98/0xFF93B2/0xFB6F5F 之一，
  * 渲染前拼 0xFF 透明度。日志红线：话题名属会话上下文，仅打 id 与数量。
@@ -11,7 +16,7 @@
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter, TdRouteHandler } from './TdUpdateRouter';
-import { TdField, ErrorType } from './TdConstants';
+import { TdField, ErrorType, TdUpdate } from './TdConstants';
 import { ChatListObserver } from './ChatListStore';
 import { MessageContent } from '../core/MessageContent';
 import { TimeFormat } from './TimeFormat';
@@ -46,13 +51,39 @@ export class TopicListStore {
   private topics: Array<TopicRow> = [];
   private seq: number = 0;
   private observers: Array<ChatListObserver> = [];
+  /** 更新流防抖重拉在途标记（-1 = 无在途） */
+  private refreshTimer: number = -1;
 
   private readonly onTopicsResult: TdRouteHandler = (update: Record<string, Object>): void => {
     this.handleTopics(update);
   };
 
+  private readonly onTopicInfo: TdRouteHandler = (update: Record<string, Object>): void => {
+    this.handleTopicInfo(update);
+  };
+
+  private readonly onNewMessage: TdRouteHandler = (update: Record<string, Object>): void => {
+    this.handleNewMessage(update);
+  };
+
+  private readonly onSendSucceeded: TdRouteHandler = (update: Record<string, Object>): void => {
+    const msgObj: Object | undefined = update[TdField.MESSAGE];
+    if (typeof msgObj !== 'object' || msgObj === null) {
+      return;
+    }
+    const msg: Record<string, Object> = msgObj as Record<string, Object>;
+    const chatObj: Object | undefined = msg[TdField.CHAT_ID];
+    if (typeof chatObj !== 'number' || (chatObj as number) !== this.chatId) {
+      return;
+    }
+    this.scheduleRefresh();
+  };
+
   start(): void {
     TdUpdateRouter.getInstance().register('forumTopics', this.onTopicsResult);
+    TdUpdateRouter.getInstance().register('updateForumTopicInfo', this.onTopicInfo);
+    TdUpdateRouter.getInstance().register(TdUpdate.NEW_MESSAGE, this.onNewMessage);
+    TdUpdateRouter.getInstance().register(TdUpdate.MESSAGE_SEND_SUCCEEDED, this.onSendSucceeded);
   }
 
   addObserver(observer: ChatListObserver): void {
@@ -82,13 +113,121 @@ export class TopicListStore {
     return this.topics;
   }
 
-  /** 进入话题列表：切群必拉，同群重进重拉（首版无更新流，重进即刷新） */
+  /** 进入话题列表：切群必拉，同群重进重拉（更新流之外仍以进入时全量拉取为准） */
   activate(chatId: number): void {
     if (chatId === 0) {
       return;
     }
     this.chatId = chatId;
     this.requestTopics(chatId, 0, 0, 0);
+  }
+
+  /** 更新流防抖重拉（面板未挂观察者时不拉；同一窗口期只排一次） */
+  private scheduleRefresh(): void {
+    if (this.chatId === 0 || this.observers.length === 0 || this.refreshTimer >= 0) {
+      return;
+    }
+    this.refreshTimer = setTimeout((): void => {
+      this.refreshTimer = -1;
+      if (this.chatId !== 0) {
+        this.requestTopics(this.chatId, 0, 0, 0);
+      }
+    }, 1500);
+  }
+
+  /** updateForumTopicInfo：新建/改名/图标/隐藏 → 本群话题行 upsert */
+  private handleTopicInfo(update: Record<string, Object>): void {
+    const infoObj: Object | undefined = update['info'];
+    if (typeof infoObj !== 'object' || infoObj === null) {
+      return;
+    }
+    const info: Record<string, Object> = infoObj as Record<string, Object>;
+    const chatObj: Object | undefined = info['chat_id'];
+    if (typeof chatObj !== 'number' || (chatObj as number) !== this.chatId) {
+      return;
+    }
+    const tidObj: Object | undefined = info['forum_topic_id'];
+    const topicId: number = typeof tidObj === 'number' ? tidObj as number : 0;
+    if (topicId === 0) {
+      return;
+    }
+    const hidden: boolean = info['is_hidden'] === true;
+    let existing: TopicRow | undefined = undefined;
+    for (const t of this.topics) {
+      if (t.topicId === topicId) {
+        existing = t;
+        break;
+      }
+    }
+    if (hidden) {
+      if (existing !== undefined) {
+        this.topics = this.topics.filter((t: TopicRow): boolean => t.topicId !== topicId);
+        hilog.info(LOG_DOMAIN, TAG, 'topic hidden: id=%{public}d', topicId);
+        this.notifyChanged();
+      }
+      return;
+    }
+    if (existing === undefined) {
+      // 新建话题：插到 General 之后（General 恒在首位）
+      const row: TopicRow = new TopicRow();
+      row.topicId = topicId;
+      this.applyInfo(row, info);
+      const next: Array<TopicRow> = [];
+      let inserted: boolean = false;
+      for (const t of this.topics) {
+        next.push(t);
+        if (!inserted && t.isGeneral) {
+          next.push(row);
+          inserted = true;
+        }
+      }
+      if (!inserted) {
+        next.unshift(row);
+      }
+      this.topics = next;
+      hilog.info(LOG_DOMAIN, TAG, 'topic added: id=%{public}d total=%{public}d', topicId, next.length);
+    } else {
+      this.applyInfo(existing, info);
+      hilog.info(LOG_DOMAIN, TAG, 'topic info: id=%{public}d', topicId);
+    }
+    this.notifyChanged();
+  }
+
+  /** forumTopicInfo → 行字段（name/icon/is_general） */
+  private applyInfo(row: TopicRow, info: Record<string, Object>): void {
+    const nameObj: Object | undefined = info['name'];
+    row.name = typeof nameObj === 'string' ? nameObj as string : '';
+    const genObj: Object | undefined = info['is_general'];
+    row.isGeneral = typeof genObj === 'boolean' ? genObj as boolean : false;
+    const iconObj: Object | undefined = info['icon'];
+    if (typeof iconObj === 'object' && iconObj !== null) {
+      const icon: Record<string, Object> = iconObj as Record<string, Object>;
+      const cObj: Object | undefined = icon['color'];
+      const c: number = typeof cObj === 'number' ? cObj as number : 0;
+      row.iconColor = c === 0 ? 0xFF6FB9F0 : (c | 0xFF000000);
+    }
+  }
+
+  /**
+   * updateNewMessage：本群新消息 → 防抖重拉（last_message 预览/时间/未读）。
+   * 发送中的临时消息（sending_state 非空）先跳过——此时服务端还没落库，
+   * 立即重拉会拿到旧 last_message（实测差一条）；确认后由 updateMessageSendSucceeded 补拉。
+   */
+  private handleNewMessage(update: Record<string, Object>): void {
+    const msgObj: Object | undefined = update[TdField.MESSAGE];
+    if (typeof msgObj !== 'object' || msgObj === null) {
+      return;
+    }
+    const msg: Record<string, Object> = msgObj as Record<string, Object>;
+    const chatObj: Object | undefined = msg[TdField.CHAT_ID];
+    if (typeof chatObj !== 'number' || (chatObj as number) !== this.chatId) {
+      return;
+    }
+    const stateObj: Object | undefined = msg['sending_state'];
+    if (typeof stateObj === 'object' && stateObj !== null) {
+      return;
+    }
+    this.scheduleRefresh();
   }
 
   private requestTopics(chatId: number, offsetDate: number, offsetMsgId: number, offsetTopicId: number): void {

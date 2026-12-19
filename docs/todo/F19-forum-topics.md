@@ -123,3 +123,32 @@ ForumPage 全页 → md/lg 左栏被顶掉，不符合官方形态。
 
 **§5 疑点关闭**：f19f dump 里「置顶 chip + 全宽预览」= chatArea 既有 pinned bar
 （chatPinnedId 非零正常渲染），非渲染异常。
+
+## 7 更新流挂接 + General 混入修复（本切片）
+
+**General 多渲染根因（§4 疑点关闭）**：MessageStore.handleNewMessage 无话题过滤，
+updateNewMessage 把 forum 群任意话题的新消息插进当前缓存的激活话题视图。
+
+修复与挂接：
+1. MessageStore.messageTopicId(message)：message.topic_id（messageTopicForum →
+   forum_topic_id）解析；handleNewMessage/handleSendSettled 缓存 threadId>0 时丢弃
+   他话题消息（hilog `drop topic msg: chat.. topic.. active..`）。
+2. TopicListStore.start() 挂四路由：forumTopics 响应、updateForumTopicInfo（新建/改名/
+   图标/隐藏 → upsert，is_hidden 移除，General 恒排首位）、updateNewMessage 与
+   updateMessageSendSucceeded（本群消息 → 防抖 1.5s 重拉，刷新 last_message 预览/时间/未读）。
+3. **踩坑一（自激循环）**：updateForumTopic 随读状态高频触达，挂上防抖重拉会变成
+   每 1.5s 无限重拉（hilog 实证）。不挂此事件；unread 实时留待读标记管线切片，
+   进入列表 activate 全量校正。删除话题无事件，同靠重拉校正（is_hidden 除外）。
+4. **踩坑二（临时消息抢跑）**：updateNewMessage 对发送中的临时消息（sending_state
+   非空）也先触发本地回声，立即重拉拿到旧 last_message（实测预览差一条）。
+   pending 跳过，确认后由 updateMessageSendSucceeded 补拉。
+
+**真机实证**（定向探针向话题 A 发消息，验证后探针已删净）：
+- General 视图（threadId=1）时两发话题 A 消息 → hilog `drop topic msg topic=2 active=1`
+  ×2，右栏无气泡（仅服务消息）；
+- 话题列表视图静置，探针消息到达 → 1.5~2.5s 后 topic 行预览变为新文本（send-succeeded
+  路径），无循环日志；
+- 新建/改名路径：每次进列表 updateForumTopicInfo 先于首拉到达，`topic added: id=.. total=..`。
+
+**遗留**：unread 徽标实时（依赖读标记管线）、话题 emoji 图标（icon.custom_emoji_id 未读）、
+General 圆内 megaphone 图形、删除话题后列表缩短的即时性（无事件，重进校正）。
