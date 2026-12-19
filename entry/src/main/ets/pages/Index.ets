@@ -36,6 +36,8 @@ import { showClearHistoryConfirm, showDeleteChatConfirm, showLeaveConfirm } from
 import { ChatUi, ChatRowModel, ChatMetrics } from './ChatUi';
 import { ChatListDataSource } from './ChatListDataSource';
 import { ChatPanel } from '../components/ChatPanel';
+import { ForumTopicsPanel } from '../components/ForumTopicsPanel';
+import { TopicListStore, TopicRow } from '../core/TopicListStore';
 import { ChatAvatar } from '../components/ChatAvatar';
 import { SymbolIcon, MoreIcon } from '../components/Icons';
 
@@ -120,6 +122,10 @@ struct Index {
   @State visibleCount: number = 0;
   @State selectedChatId: number = 0;
   @State selectedChatTitle: string = '';
+  /** F19：选中会话是否为 forum 群（md/lg 右栏内嵌话题列表，左栏列表不隐藏） */
+  @State selectedChatIsForum: boolean = false;
+  /** F19：forum 话题视图当前话题 id（0 = 话题列表本身） */
+  @State selectedThreadId: number = 0;
   // 行胶囊高亮态（md/lg）：悬停 / 按压（tweb hover/active 填充灰）
   @State hoveredChatId: number = 0;
   @State pressedChatId: number = 0;
@@ -218,6 +224,8 @@ struct Index {
       StickerStore.getInstance().reset();
       this.selectedChatId = 0;
       this.selectedChatTitle = '';
+      this.selectedChatIsForum = false;
+      this.selectedThreadId = 0;
       this.chatStatusLine = '';
       this.chatPanelKind = '';
       this.chatSearchOpen = false;
@@ -309,6 +317,8 @@ struct Index {
         !ChatListStore.getInstance().getArchivedIds().includes(this.selectedChatId)) {
         this.selectedChatId = 0;
         this.selectedChatTitle = '';
+        this.selectedChatIsForum = false;
+        this.selectedThreadId = 0;
         this.chatStatusLine = '';
         return;
       }
@@ -432,13 +442,26 @@ struct Index {
       return;
     }
     if (ChatListStore.getInstance().isForumChat(row.chatId)) {
-      // 论坛群（F19）：进话题列表页（sm/md-lg 统一推页；md-lg 右栏内嵌话题面板留待后续）
-      const params: Record<string, Object> = { 'chatId': row.chatId };
-      router.pushUrl({ url: PAGE_FORUM, params: params }).catch((err: Error): void => {
-        console.error(`route to forum failed: ${err.message}`);
-      });
+      if (this.breakpoint === Breakpoint.SM) {
+        // sm：单栏栈页（ForumPage）
+        const params: Record<string, Object> = { 'chatId': row.chatId };
+        router.pushUrl({ url: PAGE_FORUM, params: params }).catch((err: Error): void => {
+          console.error(`route to forum failed: ${err.message}`);
+        });
+        return;
+      }
+      // md/lg：右栏内嵌话题列表（tdesktop：Data::ForumTopic 就是 Dialogs::Entry，
+      // 打开 forum = 主区显示话题列表，左栏会话列表常驻不隐藏）
+      this.selectedChatId = row.chatId;
+      this.selectedChatTitle = ChatListStore.getInstance().getTitle(row.chatId);
+      this.selectedChatIsForum = true;
+      this.selectedThreadId = 0;
+      this.refreshChatStatus();
+      this.refreshChatPinned();
       return;
     }
+    this.selectedChatIsForum = false;
+    this.selectedThreadId = 0;
     if (this.breakpoint === Breakpoint.SM) {
       const params: Record<string, Object> = { 'chatId': row.chatId };
       router.pushUrl({ url: PAGE_CHAT, params: params }).catch((err: Error): void => {
@@ -489,6 +512,8 @@ struct Index {
     }
     this.selectedChatId = chatId;
     this.selectedChatTitle = ChatListStore.getInstance().getTitle(chatId);
+    this.selectedChatIsForum = ChatListStore.getInstance().isForumChat(chatId);
+    this.selectedThreadId = 0;
     this.refreshChatStatus();
     this.refreshChatPinned();
   }
@@ -1057,6 +1082,17 @@ struct Index {
   }
 
   /** 顶栏未实现功能提示（通话/视频/会话菜单占位，避免点了没反应） */
+  /** F19：当前话题标题（话题列表未拉到时回退群名） */
+  private topicTitleOf(): string {
+    const topics: Array<TopicRow> = TopicListStore.getInstance().getTopics();
+    for (const t of topics) {
+      if (t.topicId === this.selectedThreadId) {
+        return t.name;
+      }
+    }
+    return this.selectedChatTitle;
+  }
+
   private toastNotImplemented(name: string): void {
     promptAction.showToast({ message: `${name}暂未实现`, duration: 1500 });
   }
@@ -1067,8 +1103,18 @@ struct Index {
     Column() {
       if (this.selectedChatId !== 0) {
         Row() {
+          // F19：forum 话题视图返回话题列表（话题列表视图本身不显示返回键）
+          if (this.selectedChatIsForum && this.selectedThreadId > 0) {
+            BackIcon({ iconSize: 20, iconColor: ChatUi.TEXT_PRIMARY })
+              .width(32)
+              .height(32)
+              .margin({ right: 6 })
+              .onClick((): void => {
+                this.selectedThreadId = 0;
+              })
+          }
           Column({ space: 1 }) {
-            Text(this.selectedChatTitle)
+            Text(this.selectedChatIsForum && this.selectedThreadId > 0 ? this.topicTitleOf() : this.selectedChatTitle)
               .fontSize(14)
               .fontWeight(FontWeight.Medium)
               .fontColor(ChatUi.TEXT_PRIMARY)
@@ -1139,7 +1185,7 @@ struct Index {
         .alignItems(VerticalAlign.Center)
         .backgroundColor(ChatUi.LIST_BG)
 
-        if (this.chatPinnedId !== 0) {
+        if (this.chatPinnedId !== 0 && !(this.selectedChatIsForum && this.selectedThreadId === 0)) {
           Row({ space: 8 }) {
             Text('置顶')
               .fontSize(11)
@@ -1162,8 +1208,19 @@ struct Index {
           })
         }
 
-        ChatPanel({
-          chatId: this.selectedChatId,
+        if (this.selectedChatIsForum && this.selectedThreadId === 0) {
+          // F19：forum 话题列表（右栏内嵌，tdesktop 同构——话题列表就是主区内容）
+          ForumTopicsPanel({
+            chatId: this.selectedChatId,
+            onTopicSelected: (topicId: number): void => {
+              this.selectedThreadId = topicId;
+            }
+          })
+            .layoutWeight(1)
+        } else {
+          ChatPanel({
+            chatId: this.selectedChatId,
+            threadId: this.selectedThreadId,
           showSearch: $chatSearchOpen,
           panelKind: $chatPanelKind,
           jumpRequest: this.chatJumpRequest,
@@ -1175,6 +1232,7 @@ struct Index {
             this.refreshChatPinned();
           }
         })
+        }
       } else {
         Column() {
           Blank()
