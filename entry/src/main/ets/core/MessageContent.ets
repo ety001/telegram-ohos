@@ -16,7 +16,6 @@
  * M3-notifications 增补 previewTextOf/contentPlaceholderOf：单行预览提取下沉 core，
  * 会话列表行（ChatUi）与本地通知正文（NotificationService）共用一份。
  */
-import { hilog } from '@kit.PerformanceAnalysisKit';
 import { TdField, TdMessageContent, TdType } from './TdConstants';
 import { PollModel, PollOptionModel, finalizePoll } from './PollModel';
 import { LocationModel, ContactModel } from './PlaceModel';
@@ -25,7 +24,7 @@ import { ChatListStore } from './ChatListStore';
 import { UserStore } from './UserStore';
 
 /** photoSize 投影（保留原 file 对象引用：FileDownloadStore.trackFile 需要完整 local 状态做种子） */
-export class PhotoSizeInfo {
+class PhotoSizeInfo {
   fileId: number = 0;
   width: number = 0;
   height: number = 0;

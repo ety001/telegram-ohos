@@ -1081,7 +1081,6 @@ struct Index {
     showDeleteChatConfirm(this.getUIContext(), item);
   }
 
-  /** 顶栏未实现功能提示（通话/视频/会话菜单占位，避免点了没反应） */
   /** F19：当前话题标题（话题列表未拉到时回退群名） */
   private topicTitleOf(): string {
     const topics: Array<TopicRow> = TopicListStore.getInstance().getTopics();
@@ -1093,6 +1092,7 @@ struct Index {
     return this.selectedChatTitle;
   }
 
+  /** 顶栏未实现功能提示（通话/视频通话，避免点了没反应；会话菜单已由 ChatTopMenu 实现） */
   private toastNotImplemented(name: string): void {
     promptAction.showToast({ message: `${name}暂未实现`, duration: 1500 });
   }

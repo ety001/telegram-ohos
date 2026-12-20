@@ -9,17 +9,15 @@
  * 日志红线：资料内容不落日志。
  */
 import { router } from '@kit.ArkUI';
-import { common } from '@kit.AbilityKit';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { ChatUi } from './ChatUi';
 import { ChatListStore } from '../core/ChatListStore';
 import { UserStore } from '../core/UserStore';
-import { StickerCell } from '../components/StickerCell';
 import { BackIcon } from '../components/Icons';
 import { FileDownloadStore, DownloadPriority } from '../core/FileDownloadStore';
 import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter } from '../core/TdUpdateRouter';
-import { TdReq, TdField, TdType } from '../core/TdConstants';
+import { TdReq, TdField } from '../core/TdConstants';
 
 @Component
 struct ProfileAvatar {

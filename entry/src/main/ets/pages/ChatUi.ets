@@ -280,7 +280,6 @@ export class ChatMetrics {
   /** 列表列最小宽 columnMinimalWidthLeft = 260 */
   static readonly LIST_MIN_WIDTH: number = 260;
   /** 单栏折叠阈值：columnMinimalWidthLeft + columnMinimalWidthMain = 260 + 380 */
-  static readonly ONE_COLUMN_MAX: number = 640;
   /** 行不设胶囊圆角（桌面端行底色铺满整行） */
   static readonly ROW_PILL_RADIUS: number = 0;
   /** 列表两侧无留白（桌面端行/搜索框贴列边） */

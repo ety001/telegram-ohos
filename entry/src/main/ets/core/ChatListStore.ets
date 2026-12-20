@@ -1230,9 +1230,6 @@ export class ChatListStore {
     return null;
   }
 
-  private readMainOrder(chat: Record<string, Object>): number {
-    return this.readOrderIn(chat, 'main');
-  }
 
   /** 某列表里的 order（0 = 不在该列表） */
   private readOrderIn(chat: Record<string, Object>, key: string): number {

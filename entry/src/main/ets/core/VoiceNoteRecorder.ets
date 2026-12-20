@@ -23,12 +23,11 @@ export class VoiceRecording {
   durationSec: number = 0;
 }
 
-export type VoiceRecorderListener = (state: string, durationSec: number) => void;
+type VoiceRecorderListener = (state: string, durationSec: number) => void;
 
 /** recorder 状态：idle / requesting / recording / processing */
 export class VoiceRecorderState {
   static readonly IDLE: string = 'idle';
-  static readonly REQUESTING: string = 'requesting';
   static readonly RECORDING: string = 'recording';
   static readonly PROCESSING: string = 'processing';
 }

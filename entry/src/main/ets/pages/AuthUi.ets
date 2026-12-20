@@ -2,7 +2,6 @@
  * 登录流程页共享样式常量（M2）。
  */
 export class AuthUi {
-  static readonly BG: string = '#17212B'; // windowBg
   static readonly CARD_BG: string = '#232E3C'; // windowBgOver
   static readonly INPUT_BG: string = '#182533'; // msgInBg（输入框凹底）
   static readonly ACCENT: string = '#5288C1'; // windowBgActive（对齐 tdesktop Night）

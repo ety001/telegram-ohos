@@ -10,7 +10,7 @@
  */
 import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter } from '../core/TdUpdateRouter';
-import { TdUpdate, TdReq, TdField, TdType, ErrorType } from './TdConstants';
+import { TdReq, TdField, TdType, ErrorType } from './TdConstants';
 import { FileDownloadStore, DownloadPriority } from './FileDownloadStore';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
@@ -31,7 +31,7 @@ class EmojiEntry {
   requested: boolean = false;
 }
 
-export type CustomEmojiObserver = () => void;
+type CustomEmojiObserver = () => void;
 
 export class CustomEmojiStore {
   private static instance: CustomEmojiStore | null = null;

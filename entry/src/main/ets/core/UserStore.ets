@@ -15,7 +15,7 @@
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter, TdRouteHandler } from './TdUpdateRouter';
-import { TdReq, TdUpdate, TdField, TdType, ErrorType } from './TdConstants';
+import { TdReq, TdUpdate, TdField, TdType } from './TdConstants';
 
 const TAG: string = 'UserStore';
 const LOG_DOMAIN: number = 0x0012;

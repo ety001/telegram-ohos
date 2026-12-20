@@ -43,14 +43,14 @@ import { i18n } from '@kit.LocalizationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { KeyCode } from '@kit.InputKit';
 import { promptAction } from '@kit.ArkUI';
-import { abilityAccessCtrl, Permissions, common as abilityCommon } from '@kit.AbilityKit';
+import { abilityAccessCtrl, Permissions } from '@kit.AbilityKit';
 import { geoLocationManager } from '@kit.LocationKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { common } from '@kit.AbilityKit';
 import { VideoPlayCover } from './MediaOverlays';
 import { MediaViewer, ViewerPhoto } from './MediaViewer';
 import { ForwardPicker } from './ForwardPicker';
-import { PlusIcon, SendIcon, CloseIcon, DownIcon, CalendarIcon, SymbolIcon } from './Icons';
+import { SendIcon, CloseIcon, DownIcon, CalendarIcon, SymbolIcon } from './Icons';
 import { VoiceNoteRecorder, VoiceRecorderState, VoiceRecording } from '../core/VoiceNoteRecorder';
 import { VoiceWaveform } from '../core/VoiceWaveform';
 import { InputPanel, PanelKind } from './InputPanel';
@@ -135,7 +135,6 @@ export struct ChatPanel {
   @State firstPagePending: boolean = false;
   // 全屏媒体覆盖层（图片预览 / 视频播放；bindContentCover 挂根布局）
   @State overlayKind: string = OverlayKind.NONE;
-  @State overlayImageSrc: string = '';
   // 查看器清单（M7-B1）：会话当前窗口内全部照片 + 定位下标
   @State viewerPhotos: Array<ViewerPhoto> = [];
   @State viewerStartIndex: number = 0;
@@ -228,7 +227,6 @@ export struct ChatPanel {
   private scroller: Scroller = new Scroller();
   /** 已 activate 的会话 id（@Watch 换会话时先 deactivate，@Watch 回调不提供旧值故自记） */
   private activatedChatId: number = 0;
-  private firstVisibleIndex: number = 0;
   /**
    * 受控 TextArea 回声守卫（PR13 审计 P1-2）：程序化改写 inputText（发送清空/切会话恢复）后，
    * IME 组合态可能携旧值再触发一次 onChange 回填。改写前把「即将被替换的旧文本」记入守卫字段，
@@ -482,7 +480,6 @@ export struct ChatPanel {
           this.loadOlder();
         })
         .onScrollIndex((first: number, last: number): void => {
-          this.firstVisibleIndex = first;
           // 浮动回底钮（M7-E）：非底部时可见
           this.showScrollDown = last < this.entries.length - 1;
         })
@@ -526,7 +523,6 @@ export struct ChatPanel {
       }
       if (this.panelKind !== PanelKind.NONE) {
         InputPanel({
-          panelKind: $panelKind,
           onEmojiPick: (emoji: string): void => {
             this.applyProgrammaticInput(this.inputText + emoji);
           },
@@ -1184,7 +1180,7 @@ export struct ChatPanel {
 
   /**
    * 打开照片查看器（M7-B1）：从当前 entries 组装照片清单（mediaKind==PHOTO 且有选中档或
-   * mini），定位到点击消息。PhotoPreview 单图链路退役（overlayImageSrc 保留供 VIDEO 标题等）。
+   * mini），定位到点击消息（全屏查看器为 MediaViewer/MediaOverlays，PhotoPreview 已退役删除）。
    */
   private openPhotoPreview(messageId: number): void {
     const photos: Array<ViewerPhoto> = new Array<ViewerPhoto>();
@@ -3163,14 +3159,6 @@ export struct ChatPanel {
       String.fromCodePoint(codePoint).toUpperCase();
   }
 
-  private indexOfKey(entries: Array<ChatEntryModel>, key: string): number {
-    for (let i: number = 0; i < entries.length; i++) {
-      if (entries[i].key === key) {
-        return i;
-      }
-    }
-    return -1;
-  }
 
   /** messageText 纯文本提取（content.text.text；视图渲染用切片见 extractSegments） */
   private static extractText(message: Record<string, Object>): string {

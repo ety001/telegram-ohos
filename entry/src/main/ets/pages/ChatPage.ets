@@ -11,7 +11,6 @@ import { router } from '@kit.ArkUI';
 import { ChatListStore, ChatListObserver } from '../core/ChatListStore';
 import { UserStore } from '../core/UserStore';
 import { MessageContent } from '../core/MessageContent';
-import { MessageStore } from '../core/MessageStore';
 import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter } from '../core/TdUpdateRouter';
 import { TdReq, TdField, TdType } from '../core/TdConstants';

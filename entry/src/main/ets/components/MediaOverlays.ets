@@ -1,7 +1,7 @@
 /**
  * 全屏媒体覆盖层（M3-media）：ChatPanel bindContentCover 挂载。
  *
- * - PhotoPreview：图片全屏预览。ImageFit.Contain + PinchGesture 双指缩放（1~5x，简版：
+ * - （PhotoPreview 单图预览已退役删除，图片全屏走 MediaViewer）
  *   无平移/双击/惯性，复杂手势 M5）；点击背景或右上角关闭。
  * - VideoPlayCover：视频全屏播放。XComponent(SURFACE) 提供 surfaceId，VideoPlayerController
  *   驱动 AVPlayer（fd:// 沙盒文件）；控制条：关闭 / 播放暂停 / 时长。
@@ -30,62 +30,6 @@ class VideoSurfaceController extends XComponentController {
   }
 }
 
-/** 预览图源（data URI 或应用沙盒 file URI，均直接喂 Image） */
-@Component
-export struct PhotoPreview {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
-  src: string = '';
-  onClose: () => void = (): void => {
-  };
-  @State previewScale: number = 1;
-  private baseScale: number = 1;
-
-  build() {
-    Stack({ alignContent: Alignment.TopEnd }) {
-      // 图片层：等比完整显示 + pinch 缩放（简版：仅缩放不平移）
-      Image(this.src)
-        .objectFit(ImageFit.Contain)
-        .width('100%')
-        .height('100%')
-        .scale({ x: this.previewScale, y: this.previewScale })
-        .gesture(
-          PinchGesture({ fingers: 2, distance: 3 })
-            .onActionStart((): void => {
-              this.baseScale = this.previewScale;
-            })
-            .onActionUpdate((event: GestureEvent): void => {
-              const next: number = this.baseScale * event.scale;
-              this.previewScale = Math.min(5, Math.max(1, next));
-            })
-            .onActionEnd((): void => {
-              if (this.previewScale < 1.02) {
-                this.previewScale = 1; // 近似回弹到 1x（避免残留 1.00x 附近微缩放）
-              }
-            })
-        )
-        .onClick((): void => {
-          this.onClose();
-        })
-
-      Text('×')
-        .fontSize(24)
-        .fontColor('#FFFFFF')
-        .width(40)
-        .height(40)
-        .textAlign(TextAlign.Center)
-        .borderRadius(20)
-        .backgroundColor('#66000000')
-        .margin({ top: 34, right: 16 })
-        .onClick((): void => {
-          this.onClose();
-        })
-    }
-    .width('100%')
-    .height('100%')
-    .backgroundColor('#E6000000')
-  }
-}
 
 /** 视频播放覆盖层：XComponent 渲染 + AVPlayer 控制 */
 @Component

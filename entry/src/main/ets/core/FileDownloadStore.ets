@@ -46,7 +46,7 @@ export class DownloadPriority {
 }
 
 /** 下载条目状态 */
-export class DownloadState {
+class DownloadState {
   /** 已入表但未发起下载也非 TDLib 进行中（trackFile 种子且 local 未激活） */
   static readonly IDLE: string = 'idle';
   static readonly ACTIVE: string = 'active';
@@ -65,7 +65,7 @@ interface DownloadEntry {
   tdDriven: boolean;
 }
 
-export type FileDownloadObserver = (fileId: number) => void;
+type FileDownloadObserver = (fileId: number) => void;
 
 export class FileDownloadStore {
   private static instance: FileDownloadStore | null = null;

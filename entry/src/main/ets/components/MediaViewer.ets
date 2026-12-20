@@ -7,7 +7,6 @@
  *   ChatPanel 复用消息确认链）；转发跨 overlay 协调挂 B2 后（计划 §5B.1）。
  * 日志红线：不落图片路径/消息内容。
  */
-import { ChatUi } from '../pages/ChatUi';
 import { FileDownloadStore, DownloadPriority } from '../core/FileDownloadStore';
 import { MediaSaver, SaveResult } from '../core/MediaSaver';
 import { common } from '@kit.AbilityKit';

@@ -15,7 +15,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 const TAG: string = 'FileStats';
 const LOG_DOMAIN: number = 0x0012;
 
-export class DirUsage {
+class DirUsage {
   bytes: number = 0;
   files: number = 0;
 }

@@ -12,7 +12,7 @@ const TAG: string = 'VoiceWaveform';
 const LOG_DOMAIN: number = 0x0012;
 
 /** 官方语音消息波形段数（tdesktop/TDLib 文档一致） */
-export const WAVEFORM_BUCKETS: number = 100;
+const WAVEFORM_BUCKETS: number = 100;
 
 export class VoiceWaveform {
   /**

@@ -14,7 +14,7 @@ const TAG: string = 'ThemeStore';
 const LOG_DOMAIN: number = 0x0012;
 const FILE_NAME: string = 'theme.json';
 
-export class ThemeMode {
+class ThemeMode {
   static readonly DARK: string = 'dark';
   static readonly LIGHT: string = 'light';
 }

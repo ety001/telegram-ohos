@@ -11,7 +11,7 @@
  */
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { TdClient } from '../tdlib/TdClient';
-import { TdUpdateRouter, TdRouteHandler } from './TdUpdateRouter';
+import { TdUpdateRouter } from './TdUpdateRouter';
 import { TdReq, TdField, TdType, ErrorType } from './TdConstants';
 
 const TAG: string = 'StickerStore';
@@ -21,7 +21,7 @@ const STICKER_TIMEOUT_MS: number = 20000;
 const SET_CACHE_LIMIT: number = 4;
 // 注意：TDLib JSON 接口 int64 序列化为字符串（tl_json.h JsonString）——set_id 全链 string
 
-export type StickerStoreObserver = () => void;
+type StickerStoreObserver = () => void;
 
 export class StickerStore {
   private static instance: StickerStore | null = null;

@@ -40,7 +40,7 @@ export class AudioSnapshot {
   speed: number = 1;
 }
 
-export type AudioObserver = (snapshot: AudioSnapshot) => void;
+type AudioObserver = (snapshot: AudioSnapshot) => void;
 
 /** 倍速循环档位（1.0 → 1.25 → 2.0；API 26 无 1.5 档） */
 const SPEED_STEPS: Array<media.PlaybackSpeed> = [

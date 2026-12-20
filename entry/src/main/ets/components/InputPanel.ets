@@ -1,8 +1,9 @@
 /**
  * 输入面板（M7-A）：挂在输入区上方的可展开面板（表情/贴纸/GIF 三 tab）。
  *
- * A1 范围：骨架 + 表情 tab（精选 unicode 集分类网格，点击经 onEmojiPick 回调插入输入框）；
- * 贴纸/GIF tab 占位（A2/A3 批次启用，禁用态文案）。官方交互语义：
+ * 三个 tab 均已启用：表情（精选 unicode 集分类网格，点击经 onEmojiPick 插入输入框）/
+ * 贴纸（StickerStore 异步拉取，点击 onStickerPick 发送）/ GIF（贴纸集内动图，onGifPick 发送）。
+ * 官方交互语义：
  * - 开关按钮在输入框右端，输入空显示笑脸、非空切换发送钮（ChatPanel 负责）；
  * - 面板高度 ~300vp，展开时收起键盘。
  */
@@ -10,7 +11,6 @@ import { ChatUi } from '../pages/ChatUi';
 import { EmojiData, EmojiCategory } from './EmojiData';
 import { StickerStore } from '../core/StickerStore';
 import { TdType } from '../core/TdConstants';
-import { FileDownloadStore, DownloadPriority } from '../core/FileDownloadStore';
 import { CloseIcon } from './Icons';
 import { StickerCell } from './StickerCell';
 
@@ -29,7 +29,6 @@ export struct InputPanel {
   /** theme revision (F20): rebuild colors when dark/light toggles */
   @StorageProp('uiThemeRev') private themeRev: number = 0;
   /** 当前面板类型（由 ChatPanel @Link 传入控制显隐） */
-  @Link panelKind: string;
   /** emoji 选中回调（ChatPanel：插入输入框） */
   onEmojiPick: (emoji: string) => void = (emoji: string): void => {
   };
@@ -48,7 +47,7 @@ export struct InputPanel {
 
   build() {
     Column() {
-      // tab 行：表情 / 贴纸 / GIF（贴纸/GIF 为 A2/A3 占位禁用）
+      // tab 行：表情 / 贴纸 / GIF（三 tab 均可用）
       Row({ space: 4 }) {
         this.tabButton('表情', PanelKind.EMOJI, true)
         this.tabButton('贴纸', PanelKind.STICKER, true)

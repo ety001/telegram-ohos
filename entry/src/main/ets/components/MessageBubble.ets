@@ -33,7 +33,7 @@ import { StaticMapProvider } from '../core/StaticMapProvider';
 import { WebPageModel } from '../core/WebPageModel';
 import { AlbumItem, AlbumCell, albumCells } from '../core/AlbumModel';
 import { VideoNoteModel } from '../core/VideoNoteModel';
-import { InlineKeyboardModel, BotButton, BotButtonKind } from '../core/InlineKeyboardModel';
+import { InlineKeyboardModel, BotButton } from '../core/InlineKeyboardModel';
 import {ChatUi, ChatMetrics } from '../pages/ChatUi';
 import { MediaKind } from '../core/MessageContent';
 import { RichSegment } from '../core/RichText';

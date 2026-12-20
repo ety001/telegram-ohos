@@ -3,7 +3,6 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { BusinessError, deviceInfo } from '@kit.BasicServicesKit';
 import { ConfigStore } from '../core/ConfigStore';
-import { TgsCache } from '../core/TgsCache';
 import { DraftStore } from '../core/DraftStore';
 import { ThemeStore } from '../core/ThemeStore';
 import { StaticMapProvider } from '../core/StaticMapProvider';

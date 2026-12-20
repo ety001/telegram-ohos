@@ -8,7 +8,7 @@
  */
 import { router } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { ChatUi, ChatMetrics } from './ChatUi';
+import { ChatUi } from './ChatUi';
 import { ChatListStore } from '../core/ChatListStore';
 import { FileDownloadStore, DownloadPriority } from '../core/FileDownloadStore';
 import { GroupInfoStore, GroupInfoSnapshot, GroupMember } from '../core/GroupInfoStore';

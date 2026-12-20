@@ -32,7 +32,7 @@ export class PlayerState {
   static readonly RELEASED: string = 'released';
 }
 
-export type PlayerStateListener = (state: string) => void;
+type PlayerStateListener = (state: string) => void;
 
 export class VideoPlayerController {
   private player: media.AVPlayer | null = null;

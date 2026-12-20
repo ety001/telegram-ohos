@@ -15,7 +15,7 @@ const TAG: string = 'TdClient';
 const LOG_DOMAIN: number = 0x0011;
 
 /** TDLib 更新回调：参数为已 JSON.parse 的更新对象，按 @type 字段区分与分发 */
-export type TdUpdateHandler = TdRouteHandler;
+type TdUpdateHandler = TdRouteHandler;
 
 export class TdClient {
   private static instance: TdClient | null = null;

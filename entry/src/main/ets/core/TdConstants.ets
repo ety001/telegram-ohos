@@ -10,7 +10,6 @@ export class TdReq {
   static readonly RESEND_AUTHENTICATION_CODE: string = 'resendAuthenticationCode';
   static readonly CHECK_AUTHENTICATION_CODE: string = 'checkAuthenticationCode';
   static readonly CHECK_AUTHENTICATION_PASSWORD: string = 'checkAuthenticationPassword';
-  static readonly REQUEST_QR_CODE_AUTHENTICATION: string = 'requestQrCodeAuthentication';
   static readonly LOG_OUT: string = 'logOut';
   static readonly ADD_PROXY: string = 'addProxy';
   static readonly TEST_PROXY: string = 'testProxy';
@@ -29,8 +28,6 @@ export class TdReq {
   // 主题/回复分别是 topic_id:MessageTopic 与 reply_to:InputMessageReplyTo 对象，纯文本发送可整体缺省）
   static readonly SEND_MESSAGE: string = 'sendMessage';
   // 附件发送（1.8.63 schema）
-  static readonly SEND_PHOTO: string = 'sendPhoto';
-  static readonly SEND_DOCUMENT: string = 'sendDocument';
   // 1.8.63 schema：getChatHistory(chat_id, from_message_id, offset, limit, only_local) 返回 messages
   static readonly GET_CHAT_HISTORY: string = 'getChatHistory';
   // 会话菜单（F04）：未读标记 / 清空历史 / 退出群
@@ -128,7 +125,6 @@ export class TdReq {
 
 export class TdUpdate {
   static readonly AUTHORIZATION_STATE: string = 'updateAuthorizationState';
-  static readonly OPTION: string = 'updateOption';
   // 会话列表（TDLib 契约：updateNewChat 保证先于该 chat 出现在 getChats 结果中）
   static readonly NEW_CHAT: string = 'updateNewChat';
   static readonly CHAT_POSITION: string = 'updateChatPosition';
@@ -262,7 +258,6 @@ export class TdMessageSource {
 export class TdType {
   static readonly INPUT_MESSAGE_REPLY_TO_MESSAGE: string = 'inputMessageReplyToMessage';
   static readonly MESSAGE_REPLY_TO_MESSAGE: string = 'messageReplyToMessage';
-  static readonly MESSAGE_ORIGIN_USER: string = 'messageOriginUser';
   static readonly MESSAGE_ORIGIN_HIDDEN_USER: string = 'messageOriginHiddenUser';
   static readonly MESSAGE_ORIGIN_CHANNEL: string = 'messageOriginChannel';
   static readonly MESSAGE_ORIGIN_CHAT: string = 'messageOriginChat';
@@ -270,7 +265,6 @@ export class TdType {
   static readonly CHAT_TYPE_PRIVATE: string = 'chatTypePrivate';
   static readonly CHAT_TYPE_BASIC_GROUP: string = 'chatTypeBasicGroup';
   static readonly CHAT_TYPE_SUPERGROUP: string = 'chatTypeSupergroup';
-  static readonly CHAT_TYPE_SECRET: string = 'chatTypeSecret';
   static readonly USER_STATUS_ONLINE: string = 'userStatusOnline';
   // 1.8.63 schema：user.type = userTypeRegular/userTypeDeleted/userTypeBot/userTypeUnknown
   static readonly USER_TYPE_BOT: string = 'userTypeBot';
@@ -280,7 +274,6 @@ export class TdType {
   static readonly MESSAGE_SENDER_CHAT: string = 'messageSenderChat';
   // reactions（M7-D1；ReactionType 判别与 chat 可用集判别）
   static readonly REACTION_TYPE_EMOJI: string = 'reactionTypeEmoji';
-  static readonly CHAT_AVAILABLE_ALL: string = 'chatAvailableReactionsAll';
   static readonly CHAT_AVAILABLE_SOME: string = 'chatAvailableReactionsSome';
   // 会话内搜索（M6-5；foundChatMessages 结果对象 / 过滤器空集）
   static readonly FOUND_CHAT_MESSAGES: string = 'foundChatMessages';
@@ -292,11 +285,9 @@ export class TdType {
   static readonly RESULT_STICKERS: string = 'stickers';
   // @mention 补全（M7-A3；chatMembersFilterMention 专用可提及成员查询）
   // 投票（F05；1.8.63 poll.type 判别 + 发送侧 inputMessagePoll）
-  static readonly POLL_TYPE_REGULAR: string = 'pollTypeRegular';
   static readonly POLL_TYPE_QUIZ: string = 'pollTypeQuiz';
   // 发送侧 poll 类型（inputMessagePoll.type；与读取侧 pollType* 是不同类名）
   static readonly INPUT_POLL_TYPE_REGULAR: string = 'inputPollTypeRegular';
-  static readonly INPUT_POLL_TYPE_QUIZ: string = 'inputPollTypeQuiz';
   static readonly CHAT_MEMBERS_FILTER_MENTION: string = 'chatMembersFilterMention';
   static readonly RESULT_CHAT_MEMBERS: string = 'chatMembers';
   // 共享媒体区（M7-B2；SearchMessagesFilter 子类型 + foundChatMessages 游标）
@@ -305,7 +296,6 @@ export class TdType {
   static readonly FILTER_DOCUMENT: string = 'searchMessagesFilterDocument';
   static readonly FILTER_URL: string = 'searchMessagesFilterUrl';
   static readonly FILTER_PINNED: string = 'searchMessagesFilterPinned'; // 会话置顶消息查询（1.8.63 无 pinned_message_id 字段，经此过滤器获取）
-  static readonly FILTER_EMPTY: string = 'searchMessagesFilterEmpty';
   // 贴纸格式（M6-7；sticker.format:StickerFormat 判别——webp 静态可直渲，tgs/webm 动效挂 M7）
   static readonly STICKER_FORMAT_WEBP: string = 'stickerFormatWebp';
   static readonly STICKER_FORMAT_TGS: string = 'stickerFormatTgs';
@@ -350,11 +340,8 @@ export class TdField {
    */
   static readonly ENTITY_TYPE: string = 'type';
   static readonly EXTRA: string = '@extra';
-  static readonly CLIENT_ID: string = '@client_id';
   static readonly MESSAGE: string = 'message';
-  static readonly VERSION: string = 'version';
   static readonly VALUE: string = 'value';
-  static readonly NAME: string = 'name';
   static readonly ERROR: string = 'error';
   // chat / update 通用字段
   static readonly ID: string = 'id';
@@ -362,7 +349,6 @@ export class TdField {
   static readonly TITLE: string = 'title';
   static readonly PHOTO: string = 'photo';
   static readonly CHAT: string = 'chat';
-  static readonly CHAT_LIST: string = 'chat_list';
   static readonly LIST: string = 'list';
   static readonly POSITION: string = 'position';
   static readonly POSITIONS: string = 'positions';
@@ -375,7 +361,6 @@ export class TdField {
   static readonly DATE: string = 'date';
   static readonly CONTENT: string = 'content';
   static readonly TEXT: string = 'text';
-  static readonly LIMIT: string = 'limit';
   // 富文本 entities（M5；formattedText.entities，offset/length 均按 UTF-16 code unit 计）
   // 注：OFFSET 复用下方 downloadFile 请求的既有同名常量（字段名同为 'offset'）
   static readonly ENTITIES: string = 'entities';
@@ -409,11 +394,8 @@ export class TdField {
   static readonly FORMAT: string = 'format';
   static readonly EMOJI: string = 'emoji';
   // 贴纸面板（M7-A2；stickerSetInfo/StickerSets/StickerSet 结构字段）
-  static readonly SET_ID: string = 'set_id';
   static readonly SETS: string = 'sets';
-  static readonly COVERS: string = 'covers';
   static readonly STICKERS: string = 'stickers';
-  static readonly STICKER_TYPE: string = 'sticker_type';
   // @mention（M7-A3；chatMembers/user.usernames 结构字段）
   static readonly MEMBERS: string = 'members';
   static readonly MEMBER_ID: string = 'member_id';
@@ -424,12 +406,7 @@ export class TdField {
   static readonly TOTAL_COUNT: string = 'total_count';
   static readonly IS_CHOSEN: string = 'is_chosen';
   static readonly AVAILABLE_REACTIONS: string = 'available_reactions';
-  static readonly MAX_REACTION_COUNT: string = 'max_reaction_count';
-  static readonly IS_BIG: string = 'is_big';
-  static readonly UPDATE_RECENT_REACTIONS: string = 'update_recent_reactions';
   static readonly REACTION_TYPE: string = 'reaction_type';
-  static readonly DISABLE_NOTIFICATION: string = 'disable_notification';
-  static readonly ONLY_FOR_SELF: string = 'only_for_self';
   static readonly USERNAMES: string = 'usernames';
   static readonly ACTIVE_USERNAMES: string = 'active_usernames';
   static readonly FIRST_NAME: string = 'first_name';
@@ -442,15 +419,9 @@ export class TdField {
   static readonly SENDING_STATE: string = 'sending_state';
   static readonly IS_OUTGOING: string = 'is_outgoing';
   static readonly CAN_RETRY: string = 'can_retry';
-  static readonly FROM_MESSAGE_ID: string = 'from_message_id';
-  static readonly ONLY_LOCAL: string = 'only_local';
-  static readonly FORCE_READ: string = 'force_read';
-  static readonly SOURCE: string = 'source';
-  static readonly INPUT_MESSAGE_CONTENT: string = 'input_message_content';
   // 内联键盘（F12；1.8.63 message.reply_markup: ReplyMarkup）
   static readonly REPLY_MARKUP: string = 'reply_markup';
   // 投票字段（F05；1.8.63 poll / pollOption / inputMessagePoll / inputPollOption）
-  static readonly POLL_ID: string = 'poll_id';
   /** poll.type（PollType 对象字段；注意不是 '@type'——那是对象类名） */
   static readonly POLL_TYPE_FIELD: string = 'type';
   // 网页预览（F07；content.web_page 及其 photo.small/big）
@@ -459,7 +430,6 @@ export class TdField {
   static readonly LINK_PREVIEW: string = 'link_preview';
   /** 相册分组 id（F08；message.media_album_id，int64 → 字符串） */
   static readonly MEDIA_ALBUM_ID: string = 'media_album_id';
-  static readonly AUTHOR: string = 'author';
   static readonly SITE_NAME: string = 'site_name';
   static readonly DISPLAY_URL: string = 'display_url';
   static readonly DESCRIPTION: string = 'description';
@@ -471,16 +441,13 @@ export class TdField {
   static readonly CONTACT_FIELD: string = 'contact';
   static readonly LATITUDE: string = 'latitude';
   static readonly LONGITUDE: string = 'longitude';
-  static readonly HORIZONTAL_ACCURACY: string = 'horizontal_accuracy';
   static readonly LIVE_PERIOD: string = 'live_period';
   static readonly EXPIRES_IN: string = 'expires_in';
   static readonly ADDRESS: string = 'address';
   static readonly PROVIDER: string = 'provider';
   static readonly VCARD: string = 'vcard';
-  static readonly ONLY_LOCATION: string = 'only_location';
   static readonly QUESTION: string = 'question';
   static readonly OPTIONS: string = 'options';
-  static readonly OPTION_IDS: string = 'option_ids';
   static readonly VOTER_COUNT: string = 'voter_count';
   static readonly TOTAL_VOTER_COUNT: string = 'total_voter_count';
   static readonly IS_BEING_CHOSEN: string = 'is_being_chosen';
@@ -490,10 +457,7 @@ export class TdField {
   static readonly ALLOWS_REVOTING: string = 'allows_revoting';
   static readonly CORRECT_OPTION_ID: string = 'correct_option_id';
   static readonly EXPLANATION: string = 'explanation';
-  static readonly OPEN_PERIOD: string = 'open_period';
-  static readonly CLOSE_DATE: string = 'close_date';
 
-  static readonly REVOKE: string = 'revoke';
   static readonly FROM_CACHE: string = 'from_cache';
   static readonly LAST_READ_OUTBOX_MESSAGE_ID: string = 'last_read_outbox_message_id';
   static readonly LAST_READ_INBOX_MESSAGE_ID: string = 'last_read_inbox_message_id';
@@ -536,7 +500,6 @@ export class TdField {
   static readonly DURATION: string = 'duration';
   static readonly FILE_NAME: string = 'file_name';
   static readonly MIME_TYPE: string = 'mime_type';
-  static readonly SUPPORTS_STREAMING: string = 'supports_streaming';
   // file / localFile / downloadFile 请求字段
   static readonly FILE: string = 'file';
   static readonly LOCAL: string = 'local';
@@ -546,7 +509,5 @@ export class TdField {
   static readonly IS_DOWNLOADING_ACTIVE: string = 'is_downloading_active';
   static readonly IS_DOWNLOADING_COMPLETED: string = 'is_downloading_completed';
   static readonly DOWNLOADED_SIZE: string = 'downloaded_size';
-  static readonly PRIORITY: string = 'priority';
   static readonly OFFSET: string = 'offset';
-  static readonly SYNCHRONOUS: string = 'synchronous';
 }

@@ -53,7 +53,7 @@ export class GroupInfoSnapshot {
   state: string = 'idle';
 }
 
-export type GroupInfoObserver = (chatId: number) => void;
+type GroupInfoObserver = (chatId: number) => void;
 
 export class GroupInfoStore {
   private static instance: GroupInfoStore | null = null;
