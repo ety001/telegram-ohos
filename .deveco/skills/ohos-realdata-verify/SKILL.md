@@ -288,3 +288,40 @@ ffmpeg -f concat -safe 0 -i list.txt -c:a aac -b:a 128k probe.m4a
 
 钩子纪律：一律 `// TODO-REMOVE-<Fxx>` 标记 + 收尾 `grep -rn TODO-REMOVE entry/src/main/ets/` 门禁零残留；
 `git diff` 应只剩文档。
+
+## 十七、"滚不动/点不进输入框"先查窗口焦点（2026-12 实案）
+
+用户报「无法滚屏看消息和输入消息」。**根因是 DevEco Studio 窗口抢了焦点**（2in1 同屏多窗）：
+应用在 IDE 窗口下层时，触摸板双指滚动、触摸拖动、键盘输入全部发给 IDE——应用侧零日志、
+零滚动，看起来像应用坏了。`aa start` 把应用拉到前台后立刻恢复，代码零缺陷。
+
+判别顺序（30 秒内可完成，别先翻代码）：
+
+1. `devecocli ui window list` 看 `Focused` 列——目标应用 false 即命中本坑；
+2. `hdc shell aa start -a EntryAbility -b <bundle>` 拉前，确认 Focused=true；
+3. 让用户复测。仍失败再进入注入/钩子诊断。
+
+配套诊断钩子（本轮实证有效）：
+
+| 钩子 | 用途 |
+|---|---|
+| `aboutToAppear` 里 `hilog 'panel alive chat=...'` | **部署新鲜度证明**——日志出现=新版真在跑 |
+| List `.onAxisEvent`（event.action/x/y/scrollStep） | 滚轮/触摸板滚动事件是否到达组件（注意 `verticalAxis` 字段不存在，用 action+x+y+scrollStep） |
+| List `.onScrollStart` | 列表真的开始滚动 |
+| TextArea `.onClick/.onFocus` | 输入框事件是否到达 |
+
+**部署新鲜度大坑（本轮踩出）**：`devecocli build` 报成功后，`devecocli run --skip-build` 可能
+安装的是**旧 HAP**（hilog -r 后新日志一条不出、`entry/build/.../entry-default-signed.hap`
+mtime 未更新）。确诊后改用显式安装：
+
+```sh
+ls -la entry/build/default/outputs/default/entry-default-signed.hap   # 确认 mtime 是刚才
+hdc install -r entry/build/default/outputs/default/entry-default-signed.hap
+```
+
+HAP 内 .abc 是压缩的，`grep 字符串` 验证不了新旧，**只信 mtime + 挂载日志**。
+
+注入限制补充（本轮实测，与本 skill §三/§十六 一致）：`uinput -M -s`（滚轮）不送达 ArkUI List
+（无任何 axis 日志）；`uinput -T` 触摸拖拽也不滚；`uitest uiInput click` 点 TextArea 不触发
+onClick/聚焦。真实用户手势（触摸板/触摸屏/鼠标）在焦点正确时全部正常——注入无效永远不能
+直接判成应用 bug。
