@@ -96,3 +96,11 @@
 
 见 `docs/todo/F34-quality-sweep.md`：清理过期注释、`msgMaxWidth` 收敛为常量、TgsCache 加 60 条 LRU、
 文本量测缓存键加固、TgsStickerView 入口守卫。定时器清理、catch 覆盖率均复核过（无问题/无误报处理）。
+
+## 代码冗余梳理（2026-12-21）
+
+见 `docs/todo/REFACTOR-2026-12-code-sweep.md`：已清未用导入/死方法/死字段/退役组件/39 个未用常量、
+导出降级、注释自洽修正，并合并话题解析/话题过滤/占位文案/时间格式/菜单图标/置顶查询六类重复实现。
+**遗留（待独立切片）**：TdJson 45 份读取辅助收敛、头像渲染统一（含 initialOf 与 avatarLetter 行为分叉）、
+双菜单条目/handlers 合并（「查看资料」路由分叉待统一）、删除消息三选菜单、棋盘同构行布局、
+themeRev 订阅链（35 处未读声明）、albumTick/StickerCell 只写不读疑似刷新缺陷。
