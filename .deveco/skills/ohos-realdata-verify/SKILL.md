@@ -354,3 +354,15 @@ onClick/聚焦。真实用户手势（触摸板/触摸屏/鼠标）在焦点正�
   验收滚动必须用长会话（可临时用 sendMessage 造消息，收尾记得删，别忘探针门禁）。
 - 排查顺序（30 秒）：窗口 Focused 列 → dump 找空 Stack overlay → 再进注入/钩子诊断。
 - 部署新鲜度坑见 §十七（`hdc install -r` + 挂载日志），本轮两次诊断因旧 HAP 白做。
+
+## 十九、悬停高亮逐行残留（"斑马条"）：onMouse 的 ENTER/LEAVE 是窗口级
+
+现象：PC 上鼠标划过消息列表，行高亮不消失、逐行累积成条纹（用户描述"斑马条"）。
+
+根因：悬停用 `onMouse` 的 `MouseAction.ENTER_WINDOW/LEAVE_WINDOW` —— 这是**窗口级**
+进入/离开事件：鼠标在窗口内从 A 行移到 B 行，A 行收不到 LEAVE → 高亮永远残留。
+组件级悬停必须用 `.onHover((isHover: boolean) => ...)`（Index 会话行是对的，气泡行曾误用）。
+
+验证手法（无需人眼）：临时 `onHover` 打日志确认成对触发（同一元素 true→false），
+再 `snapshot_display` + PIL 像素采样：悬停行背景由 #0E1621 变 (28,37,46)
+（#0FFFFFFF 6% 白叠加），移开后复原。注入 `uinput -M -m x1 y1 x2 y2` 可触发 hover。

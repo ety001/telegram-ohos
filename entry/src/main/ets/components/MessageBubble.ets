@@ -700,13 +700,11 @@ export struct MessageBubble {
         this.onToggleSelect(this.model.messageId);
       }
     })
-    // 悬停高亮（M7-C1）：PC 鼠标 Enter/Leave 行底色微亮（官方 message hover 语义）
-    .onMouse((event: MouseEvent): void => {
-      if (event.action === MouseAction.ENTER_WINDOW) {
-        this.hovered = true;
-      } else if (event.action === MouseAction.LEAVE_WINDOW) {
-        this.hovered = false;
-      }
+    // 悬停高亮（M7-C1）：PC 鼠标进入/离开本行时行底色微亮（官方 message hover 语义）。
+    // 原实现误用 onMouse 的 ENTER_WINDOW/LEAVE_WINDOW（窗口级事件）：在窗口内换行不触发
+    // LEAVE，高亮逐行残留成"斑马条"（2026-12-21 修复）——组件级用 onHover。
+    .onHover((isHover: boolean): void => {
+      this.hovered = isHover;
     })
     .backgroundColor(this.hovered ? '#0FFFFFFF' : Color.Transparent)
     // 消息上下文菜单（M6-2）：长按（触屏/触控板）与右键（PC 鼠标）双入口，沿 Index 会话菜单模式
