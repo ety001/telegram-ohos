@@ -20,7 +20,6 @@ const LOG_DOMAIN: number = 0x0012;
 @Entry
 @Component
 struct GroupInfoPage {
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   @State chatId: number = 0;
   @State info: GroupInfoSnapshot = new GroupInfoSnapshot();
   @State leaveConfirming: boolean = false;

@@ -121,8 +121,6 @@ class ChatEntryModel {
 
 @Component
 export struct ChatPanel {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   @Prop @Watch('onChatIdChanged') chatId: number = 0;
   /** 论坛话题 id（0 = 普通）；变化随 chatId 的 @Watch 一起触发重激活 */
   @Prop @Watch('onChatIdChanged') threadId: number = 0;

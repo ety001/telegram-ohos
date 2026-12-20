@@ -34,8 +34,6 @@ const BAR_RIGHT: number = 4;
 
 @Component
 export struct PollView {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   /** @Prop：宿主（MessageBubble）随 keySuffix 重建本组件 */
   @Prop poll: PollModel = new PollModel();
   /** 气泡方向（出向配色微调） */

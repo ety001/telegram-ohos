@@ -304,8 +304,6 @@ export class BubbleSendState {
 
 @Component
 export struct MessageBubble {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   /** 组件入参（非 private：private 成员无法经组件构造器初始化） */
   model: MessageBubbleModel = new MessageBubbleModel();
   /** 失败气泡点击重试回调（ChatPanel 注入，调 MessageStore.retrySend） */
@@ -2538,12 +2536,15 @@ export struct MessageBubble {
 
   /** 相册第 index 项当前可渲染的 URI（下载完成才有；否则空串走灰底占位） */
   private albumItemUri(index: number): string {
+    // 依赖 albumTick（下载完成/失败回调自增）：哨兵读取让 build 闭包收集该状态（同 noteSrc 手法），
+    // 否则 Image(albumItemUri()) 无状态依赖，下载完成后相册格不重绘（2026-12-21 修复）
+    if (this.albumTick < 0) {
+      return '';
+    }
     if (index >= this.model.albumItems.length) {
       return '';
     }
     const fileId: number = this.model.albumItems[index].fileId;
-    hilog.info(0x0012, 'MsgBubble', 'album uri: idx=%{public}d file=%{public}d ready=%{public}s',
-      index, fileId, `${FileDownloadStore.getInstance().isReady(fileId)}`);
     if (fileId === 0 || !FileDownloadStore.getInstance().isReady(fileId)) {
       return '';
     }

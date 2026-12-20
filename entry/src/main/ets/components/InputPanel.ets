@@ -26,8 +26,6 @@ const PANEL_HEIGHT: number = 300;
 
 @Component
 export struct InputPanel {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   /** 当前面板类型（由 ChatPanel @Link 传入控制显隐） */
   /** emoji 选中回调（ChatPanel：插入输入框） */
   onEmojiPick: (emoji: string) => void = (emoji: string): void => {

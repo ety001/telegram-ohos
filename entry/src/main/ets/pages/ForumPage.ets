@@ -11,8 +11,6 @@ import { BackIcon } from '../components/Icons';
 @Entry
 @Component
 struct ForumPage {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   @State chatId: number = 0;
   @State chatTitle: string = '';
 

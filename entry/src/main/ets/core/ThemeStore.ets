@@ -4,8 +4,9 @@
  * 配色来源：`Telegram/Resources/day-blue.tdesktop-theme` 里的 colors.tdesktop-theme（官方日间
  * 主题）+ tdesktop Night palette 实测值（深色档沿用 ChatUi 既有常量）。
  * 落盘：`filesDir/theme.json`（与 DraftStore 同法——本机 preferences 的 put/flush 不 resolve）。
- * 生效方式：ChatUi 的颜色 token 改为 getter 读本单例；页面用 `@StorageProp('uiThemeRev')`
- * 订阅 AppStorage 里的版本号，切换主题时 +1 → 各组件重算 build，配色即时更新。
+ * 生效方式：ChatUi 的颜色 token 为普通 getter 读本单例，**不参与 ArkUI 脏检查**
+ * （V1 依赖是 build 读取追踪，未读状态不会触发重绘）——切换主题由 SettingsPage 走
+ * router.clear()+replaceUrl 整页重建生效；此前各组件上的 uiThemeRev 订阅声明为空转，已删除。
  */
 import { fileIo } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -118,7 +119,6 @@ export class ThemeStore {
     } catch (err) {
       hilog.warn(LOG_DOMAIN, TAG, 'theme write failed');
     }
-    AppStorage.setOrCreate<number>('uiThemeRev', (AppStorage.get<number>('uiThemeRev') ?? 0) + 1);
   }
 
   /** ChatUi token 取值：浅色档查表，其余回退深色常量 */

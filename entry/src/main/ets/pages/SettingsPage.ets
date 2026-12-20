@@ -26,8 +26,6 @@ const APP_VERSION: string = '0.3.0';
 @Entry
 @Component
 struct SettingsPage {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   @State notifyPreview: boolean = true;
   @State tdlibVersion: string = '';
   /** 高德静态地图 Key（F06：为空 = 位置气泡用灰底卡片） */

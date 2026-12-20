@@ -9,8 +9,6 @@ import { FileDownloadStore, DownloadPriority } from '../core/FileDownloadStore';
 
 @Component
 export struct StickerCell {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   /** sticker 对象（stickerSetInfo.covers 首项或全量 sticker） */
   sticker: Record<string, Object> = { 'emoji': '·' } as Record<string, Object>;
   /** 单元尺寸（vp） */
@@ -88,18 +86,22 @@ export struct StickerCell {
     this.thumbReady = thumbId !== 0 && store.isReady(thumbId);
   }
 
-  /** 当前展示源：本体（webp 可解码；tgs/webm 由 thumbnail 兜底）> 缩略图 > 空 */
+  /**
+   * 当前展示源：本体（webp 可解码；tgs/webm 由 thumbnail 兜底）> 缩略图 > 空。
+   * 以 ready/thumbReady 门控：让 build 的 Image(src()) 建立状态依赖，
+   * 冷下载完成后观察者更新状态即触发重绘（原实现只写不读，下载完成不刷新，2026-12-21 修复）。
+   */
   private src(): string {
     const store: FileDownloadStore = FileDownloadStore.getInstance();
     const fileId: number = this.stickerFileId();
-    if (fileId !== 0 && store.isReady(fileId)) {
+    if (fileId !== 0 && this.ready && store.isReady(fileId)) {
       const uri: string = store.getReadyUri(fileId);
       if (uri.length > 0) {
         return uri;
       }
     }
     const thumbId: number = this.thumbFileId();
-    if (thumbId !== 0 && store.isReady(thumbId)) {
+    if (thumbId !== 0 && this.thumbReady && store.isReady(thumbId)) {
       const uri: string = store.getReadyUri(thumbId);
       if (uri.length > 0) {
         return uri;

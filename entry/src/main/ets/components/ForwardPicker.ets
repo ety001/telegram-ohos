@@ -10,8 +10,6 @@ import { ChatUi, ChatRowModel } from '../pages/ChatUi';
 
 @Component
 export struct ForwardPicker {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   /** 选中目标回调（ChatPanel：forwardMessages 后关闭覆盖层） */
   onPick: (chatId: number) => void = (chatId: number): void => {
   };

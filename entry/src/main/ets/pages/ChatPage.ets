@@ -24,8 +24,6 @@ import { ChatRowModel } from './ChatUi';
 @Entry
 @Component
 struct ChatPage {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   @State chatId: number = 0;
   /** 论坛话题 id（0 = 普通会话，F19） */
   @State threadId: number = 0;

@@ -38,8 +38,6 @@ class TabState {
 
 @Component
 struct PhotoGridCell {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   message: Record<string, Object> = {};
   onOpen: (messageId: number) => void = (messageId: number): void => {
   };
@@ -116,8 +114,6 @@ struct PhotoGridCell {
 
 @Component
 struct VideoRow {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   message: Record<string, Object> = {};
   onPlay: (localPath: string) => void = (localPath: string): void => {
   };
@@ -221,8 +217,6 @@ struct VideoRow {
 
 @Component
 struct DocumentRow {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   message: Record<string, Object> = {};
   @State stateText: string = '点击下载保存';
   private fileId: number = 0;
@@ -330,8 +324,6 @@ struct DocumentRow {
 /** 行尾自绘播放标记（小圆 + 三角） */
 @Component
 struct PlayMark {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   build() {
     Stack({ alignContent: Alignment.Center }) {
       Circle({ width: 30, height: 30 })
@@ -350,8 +342,6 @@ struct PlayMark {
 /** 行尾自绘文件标记（圆角方块 + 横线） */
 @Component
 struct DocMark {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   build() {
     Stack() {
       Column({ space: 3 }) {
@@ -370,8 +360,6 @@ struct DocMark {
 @Entry
 @Component
 struct MediaPage {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   @State chatId: number = 0;
   @State chatTitle: string = '';
   @State activeTab: string = 'photo';

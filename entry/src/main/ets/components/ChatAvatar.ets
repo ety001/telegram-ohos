@@ -14,8 +14,6 @@ const ONLINE_DOT_COLOR: string = '#85DE85'; // historyPeer2NameFg 绿（tdesktop
 
 @Component
 export struct ChatAvatar {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   chatId: number = 0;
   title: string = '';
   /** 头像小图 file id（0 = 无头像，直接走占位链） */

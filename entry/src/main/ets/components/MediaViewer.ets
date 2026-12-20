@@ -23,8 +23,6 @@ export class ViewerPhoto {
 /** 单页可缩放图（pinch 1~5x，近 1x 回弹；沿 PhotoPreview 手势参数） */
 @Component
 struct ZoomablePage {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   page: ViewerPhoto = new ViewerPhoto();
   @State zoomScale: number = 1;
   @State src: string = '';
@@ -96,8 +94,6 @@ struct ZoomablePage {
 
 @Component
 export struct MediaViewer {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   /** 照片清单（调用方从会话当前窗口组装） */
   photos: Array<ViewerPhoto> = [];
   /** 初始定位下标 */

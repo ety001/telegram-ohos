@@ -34,8 +34,6 @@ class VideoSurfaceController extends XComponentController {
 /** 视频播放覆盖层：XComponent 渲染 + AVPlayer 控制 */
 @Component
 export struct VideoPlayCover {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   path: string = '';
   title: string = '';
   onClose: () => void = (): void => {

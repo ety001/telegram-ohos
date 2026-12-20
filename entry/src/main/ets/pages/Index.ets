@@ -95,8 +95,6 @@ const PAGE_FORUM: string = 'pages/ForumPage';
 @Entry
 @Component
 struct Index {
-  /** theme revision (F20): rebuild colors when dark/light toggles */
-  @StorageProp('uiThemeRev') private themeRev: number = 0;
   @State tdStatusText: string = 'TDLib 检测中…';
   @State tdConnected: boolean = false;
   @State authStateText: string = '';
