@@ -11,6 +11,7 @@
 import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { ChatUi } from './ChatUi';
+import { showDeleteMessagesMenu } from '../components/ChatMenuConfirm';
 import { ChatListStore } from '../core/ChatListStore';
 import { MessageContent, PhotoInfo, VideoInfo, DocumentInfo } from '../core/MessageContent';
 import { FileDownloadStore, DownloadPriority } from '../core/FileDownloadStore';
@@ -741,22 +742,11 @@ struct MediaPage {
     }
   }
 
-  /** 删除确认（ActionMenu 三选，沿 ChatPanel 语义）：乐观本地移除 + revoke 请求 */
+  /** 删除确认（共用三选菜单）：乐观本地移除 + revoke 请求 */
   private confirmRemove(messageId: number): void {
-    this.getUIContext().getPromptAction().showActionMenu({
-      title: '删除消息？',
-      buttons: [
-        { text: '删除（所有人）', color: ChatUi.BUBBLE_ERROR },
-        { text: '删除（仅自己）', color: ChatUi.TEXT_PRIMARY },
-        { text: '取消', color: ChatUi.TEXT_SECONDARY }
-      ]
-    }).then((result: promptAction.ActionMenuSuccessResponse): void => {
-      if (result.index !== 0 && result.index !== 1) {
-        return;
-      }
+    showDeleteMessagesMenu(this.getUIContext(), '删除消息？', (revokeForAll: boolean): void => {
       this.removeLocalById(messageId);
-      MessageStore.getInstance().deleteMessages(this.chatId, [messageId], result.index === 0);
-    }).catch((): void => {
+      MessageStore.getInstance().deleteMessages(this.chatId, [messageId], revokeForAll);
     });
   }
 

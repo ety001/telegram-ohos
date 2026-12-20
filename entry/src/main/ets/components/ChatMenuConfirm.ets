@@ -9,6 +9,7 @@
  * - 删除会话：仅 private（文案「删除会话」）与 basicGroup（文案「清空并退出」）
  * - 退出：仅 group（超级群「退出群组」）/channel（广播「退出频道」）
  */
+import { promptAction, router } from '@kit.ArkUI';
 import { ChatListStore } from '../core/ChatListStore';
 import { ChatRowModel, ChatUi } from '../pages/ChatUi';
 
@@ -85,4 +86,41 @@ export function showDeleteChatConfirm(ui: UIContext, item: ChatRowModel): void {
       }
     }
   });
+}
+
+/**
+ * 删除消息确认（ActionMenu 三选：所有人 / 仅自己 / 取消）——ChatPanel 单条/批量与媒体页共用。
+ * @param ui UIContext（promptAction）
+ * @param title 菜单标题（如「删除消息？」/「删除 3 条消息？」）
+ * @param onPick (revokeForAll: boolean) => void —— 选择删除后回调；取消不触发
+ */
+export function showDeleteMessagesMenu(ui: UIContext, title: string,
+  onPick: (revokeForAll: boolean) => void): void {
+  ui.getPromptAction().showActionMenu({
+    title: title,
+    buttons: [
+      { text: '删除（所有人）', color: ChatUi.BUBBLE_ERROR },
+      { text: '删除（仅自己）', color: ChatUi.TEXT_PRIMARY },
+      { text: '取消', color: ChatUi.TEXT_SECONDARY }
+    ]
+  }).then((result: promptAction.ActionMenuSuccessResponse): void => {
+    if (result.index === 0) {
+      onPick(true);
+    } else if (result.index === 1) {
+      onPick(false);
+    }
+  }).catch((): void => {
+  });
+}
+
+/**
+ * 打开会话资料（F18 策略统一）：群/频道/基础群 → 群信息页（成员/简介/退出），
+ * 其余（私聊/机器人）→ 个人资料页。会话行菜单与顶栏菜单共用同一策略，避免分叉。
+ */
+export function openChatProfile(chatId: number, chatKind: string): void {
+  const isGroupLike: boolean = chatKind === 'group' || chatKind === 'channel' || chatKind === 'basicGroup';
+  const url: string = isGroupLike ? 'pages/GroupInfoPage' : 'pages/ProfilePage';
+  router.pushUrl({ url: url, params: { 'chatId': chatId } as Record<string, Object> })
+    .catch((): void => {
+    });
 }

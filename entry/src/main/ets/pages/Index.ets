@@ -31,7 +31,7 @@ import { BreakpointTool, Breakpoint, BreakpointObserver } from '../core/Breakpoi
 import { ChatRowMenuHandlers, chatRowMenuBuilder } from '../components/ChatRowMenu';
 import { BackIcon } from '../components/Icons';
 import { ChatTopMenuHandlers, chatTopMenuBuilder, MuteDurationDialog, buildChatTopMenuHandlers } from '../components/ChatTopMenu';
-import { showClearHistoryConfirm, showDeleteChatConfirm, showLeaveConfirm } from '../components/ChatMenuConfirm';
+import { openChatProfile, showClearHistoryConfirm, showDeleteChatConfirm, showLeaveConfirm } from '../components/ChatMenuConfirm';
 import { ChatUi, ChatRowModel, ChatMetrics } from './ChatUi';
 import { ChatListDataSource } from './ChatListDataSource';
 import { ChatPanel } from '../components/ChatPanel';
@@ -972,13 +972,7 @@ struct Index {
       this.confirmLeaveChat(item);
     };
     handlers.onOpenProfile = (item: ChatRowModel): void => {
-      // F18：群/频道进群信息页（成员/简介/退出），私聊仍进资料页
-      const isGroupLike: boolean = item.chatKind === 'group' || item.chatKind === 'channel' ||
-        item.chatKind === 'basicGroup';
-      const url: string = isGroupLike ? 'pages/GroupInfoPage' : 'pages/ProfilePage';
-      router.pushUrl({ url: url, params: { 'chatId': item.chatId } as Record<string, Object> })
-        .catch((): void => {
-        });
+      openChatProfile(item.chatId, item.chatKind); // F18：群类进群信息页，私聊进资料页
     };
     return handlers;
   }

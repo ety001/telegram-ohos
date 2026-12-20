@@ -25,6 +25,7 @@ import { TdField, TdMessageContent, TdSendingState, TdType, TdReq , TdUpdate} fr
 import { RichSegment, RichText } from '../core/RichText';
 import { ChatUi } from '../pages/ChatUi';
 import { MessageBubble, MessageBubbleModel, BubbleSendState } from './MessageBubble';
+import { showDeleteMessagesMenu } from './ChatMenuConfirm';
 import { InlineKeyboardModel, BotButton, BotButtonKind, CallbackAnswer } from '../core/InlineKeyboardModel';
 import { LinkLauncher } from '../core/LinkLauncher';
 import { PollModel } from '../core/PollModel';
@@ -2004,22 +2005,9 @@ export struct ChatPanel {
     if (ids.length === 0) {
       return;
     }
-    this.getUIContext().getPromptAction().showActionMenu({
-      title: `删除 ${ids.length} 条消息？`,
-      buttons: [
-        { text: '删除（所有人）', color: ChatUi.BUBBLE_ERROR },
-        { text: '删除（仅自己）', color: ChatUi.TEXT_PRIMARY },
-        { text: '取消', color: ChatUi.TEXT_SECONDARY }
-      ]
-    }).then((result: promptAction.ActionMenuSuccessResponse): void => {
-      if (result.index === 0) {
-        MessageStore.getInstance().deleteMessages(this.chatId, ids, true);
-        this.exitSelection();
-      } else if (result.index === 1) {
-        MessageStore.getInstance().deleteMessages(this.chatId, ids, false);
-        this.exitSelection();
-      }
-    }).catch((): void => {
+    showDeleteMessagesMenu(this.getUIContext(), `删除 ${ids.length} 条消息？`, (revokeForAll: boolean): void => {
+      MessageStore.getInstance().deleteMessages(this.chatId, ids, revokeForAll);
+      this.exitSelection();
     });
   }
 
@@ -2472,21 +2460,8 @@ export struct ChatPanel {
   }
 
   private confirmDeleteMessage(messageId: number): void {
-    this.getUIContext().getPromptAction().showActionMenu({
-      title: '删除消息？',
-      buttons: [
-        { text: '删除（所有人）', color: ChatUi.BUBBLE_ERROR },
-        { text: '删除（仅自己）', color: ChatUi.TEXT_PRIMARY },
-        { text: '取消', color: ChatUi.TEXT_SECONDARY }
-      ]
-    }).then((result: promptAction.ActionMenuSuccessResponse): void => {
-      const ids: Array<number> = [messageId];
-      if (result.index === 0) {
-        MessageStore.getInstance().deleteMessages(this.chatId, ids, true);
-      } else if (result.index === 1) {
-        MessageStore.getInstance().deleteMessages(this.chatId, ids, false);
-      }
-    }).catch((): void => {
+    showDeleteMessagesMenu(this.getUIContext(), '删除消息？', (revokeForAll: boolean): void => {
+      MessageStore.getInstance().deleteMessages(this.chatId, [messageId], revokeForAll);
     });
   }
 

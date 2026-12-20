@@ -14,7 +14,7 @@ import { menuIconModifier } from './MenuIcons';
 import { router } from '@kit.ArkUI';
 import { ChatRowModel, ChatUi } from '../pages/ChatUi';
 import { ChatListStore } from '../core/ChatListStore';
-import { showClearHistoryConfirm, showDeleteChatConfirm, showLeaveConfirm } from './ChatMenuConfirm';
+import { openChatProfile, showClearHistoryConfirm, showDeleteChatConfirm, showLeaveConfirm } from './ChatMenuConfirm';
 
 /** 永久静音值（官方 kMuteForeverValue = TimeId 上限；sendChatNotificationSettings 同口径） */
 const MUTE_FOREVER: number = 2147483647;
@@ -169,9 +169,7 @@ export function chatTopMenuBuilder(item: ChatRowModel, handlers: ChatTopMenuHand
 export function buildChatTopMenuHandlers(ui: UIContext, onOpenMuteDialog: () => void): ChatTopMenuHandlers {
   const handlers: ChatTopMenuHandlers = new ChatTopMenuHandlers();
   handlers.onOpenProfile = (item: ChatRowModel): void => {
-    router.pushUrl({ url: 'pages/ProfilePage', params: { 'chatId': item.chatId } as Record<string, Object> })
-      .catch((): void => {
-      });
+    openChatProfile(item.chatId, item.chatKind); // 与行菜单同一策略（群类进群信息页）
   };
   handlers.onClearHistory = (item: ChatRowModel): void => {
     showClearHistoryConfirm(ui, item);
