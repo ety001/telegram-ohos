@@ -10,9 +10,9 @@ import { router } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { ChatUi } from './ChatUi';
 import { ChatListStore } from '../core/ChatListStore';
-import { FileDownloadStore, DownloadPriority } from '../core/FileDownloadStore';
 import { GroupInfoStore, GroupInfoSnapshot, GroupMember } from '../core/GroupInfoStore';
 import { BackIcon } from '../components/Icons';
+import { ChatAvatar } from '../components/ChatAvatar';
 
 const TAG: string = 'GroupInfoPage';
 const LOG_DOMAIN: number = 0x0012;
@@ -23,51 +23,6 @@ struct GroupInfoPage {
   @State chatId: number = 0;
   @State info: GroupInfoSnapshot = new GroupInfoSnapshot();
   @State leaveConfirming: boolean = false;
-
-  @State photoReady: boolean = false;
-  @State photoSmallReady: boolean = false;
-
-  /** 头像来源：大图就绪 > 小图就绪 > minithumbnail > 空（空则用首字母色块） */
-  private avatarSrc(): string {
-    const store: FileDownloadStore = FileDownloadStore.getInstance();
-    if (this.photoReady && this.info.photoFileId !== 0) {
-      const uri: string = store.getReadyUri(this.info.photoFileId);
-      if (uri.length > 0) {
-        return uri;
-      }
-    }
-    if (this.photoSmallReady && this.info.photoSmallFileId !== 0) {
-      const uri: string = store.getReadyUri(this.info.photoSmallFileId);
-      if (uri.length > 0) {
-        return uri;
-      }
-    }
-    return this.info.photoMini.length > 0 ? `data:image/jpeg;base64,${this.info.photoMini}` : '';
-  }
-
-  private readonly fileObserver: (fileId: number) => void = (fileId: number): void => {
-    const store: FileDownloadStore = FileDownloadStore.getInstance();
-    if (fileId === this.info.photoFileId && fileId !== 0) {
-      this.photoReady = store.isReady(fileId);
-    } else if (fileId === this.info.photoSmallFileId && fileId !== 0) {
-      this.photoSmallReady = store.isReady(fileId);
-    }
-  };
-
-  /** 群头像下载（大图优先，未就绪先用小图） */
-  private ensurePhoto(): void {
-    const store: FileDownloadStore = FileDownloadStore.getInstance();
-    const big: number = this.info.photoFileId;
-    const small: number = this.info.photoSmallFileId;
-    if (big !== 0 && !store.isReady(big) && !store.isFailed(big)) {
-      store.downloadFile(big, DownloadPriority.PHOTO, 0, 0);
-    }
-    if (small !== 0 && big === 0 && !store.isReady(small) && !store.isFailed(small)) {
-      store.downloadFile(small, DownloadPriority.THUMBNAIL, 0, 0);
-    }
-    this.photoReady = big !== 0 && store.isReady(big);
-    this.photoSmallReady = small !== 0 && store.isReady(small);
-  }
 
   private readonly observer: (chatId: number) => void = (chatId: number): void => {
     if (chatId !== this.chatId) {
@@ -90,7 +45,6 @@ struct GroupInfoPage {
     copy.supergroupId = snapshot.supergroupId;
     copy.state = snapshot.state;
     this.info = copy;
-    this.ensurePhoto();
   };
 
   aboutToAppear(): void {
@@ -103,13 +57,11 @@ struct GroupInfoPage {
       }
     }
     GroupInfoStore.getInstance().addObserver(this.observer);
-    FileDownloadStore.getInstance().addObserver(this.fileObserver);
     this.reload(false);
   }
 
   aboutToDisappear(): void {
     GroupInfoStore.getInstance().removeObserver(this.observer);
-    FileDownloadStore.getInstance().removeObserver(this.fileObserver);
   }
 
   private reload(force: boolean): void {
@@ -168,22 +120,16 @@ struct GroupInfoPage {
         // 概览：头像块（首字母）+ 标题 + 类型·成员数
         ListItem() {
           Column() {
-            Stack({ alignContent: Alignment.Center }) {
-              if (this.avatarSrc().length > 0) {
-                Image(this.avatarSrc())
-                  .width(84)
-                  .height(84)
-                  .borderRadius(42)
-                  .objectFit(ImageFit.Cover)
-              } else {
-                Circle({ width: 84, height: 84 })
-                  .fill(ChatUi.avatarColor(this.chatId))
-                Text(this.initialOf(this.info.title))
-                  .fontSize(34)
-                  .fontWeight(FontWeight.Medium)
-                  .fontColor('#FFFFFF')
-              }
-            }
+            ChatAvatar({
+              chatId: this.chatId,
+              title: this.info.title,
+              avatarFileId: this.info.photoSmallFileId,
+              avatarBigFileId: this.info.photoFileId !== this.info.photoSmallFileId ? this.info.photoFileId : 0,
+              avatarMini: this.info.photoMini,
+              avatarSize: 84,
+              letterFontSize: 34,
+              emptyLetter: '?'
+            })
             Text(this.info.title.length > 0 ? this.info.title : '—')
               .fontSize(19)
               .fontWeight(FontWeight.Medium)
@@ -250,13 +196,14 @@ struct GroupInfoPage {
           ForEach(this.info.members, (member: GroupMember) => {
             ListItem() {
               Row({ space: 12 }) {
-                Stack({ alignContent: Alignment.Center }) {
-                  Circle({ width: 36, height: 36 })
-                    .fill(ChatUi.avatarColor(member.userId))
-                  Text(this.initialOf(member.name))
-                    .fontSize(15)
-                    .fontColor('#FFFFFF')
-                }
+                ChatAvatar({
+                  chatId: member.userId,
+                  title: member.name,
+                  avatarSize: 36,
+                  letterFontSize: 15,
+                  letterWeight: FontWeight.Normal,
+                  emptyLetter: '?'
+                })
                 Column() {
                   Text(member.name.length > 0 ? member.name : '—')
                     .fontSize(15)
@@ -395,12 +342,6 @@ struct GroupInfoPage {
     .alignItems(HorizontalAlign.Center)
   }
 
-  private initialOf(name: string): string {
-    if (name.length === 0) {
-      return '?';
-    }
-    return name.charAt(0).toUpperCase();
-  }
 }
 
 function kindText(kind: string): string {

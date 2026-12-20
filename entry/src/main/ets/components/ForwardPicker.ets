@@ -7,6 +7,7 @@
  */
 import { ChatListStore } from '../core/ChatListStore';
 import { ChatUi, ChatRowModel } from '../pages/ChatUi';
+import { ChatAvatar } from './ChatAvatar';
 
 @Component
 export struct ForwardPicker {
@@ -75,16 +76,12 @@ export struct ForwardPicker {
           ForEach(this.rows, (row: ChatRowModel) => {
             ListItem() {
               Row({ space: 12 }) {
-                Stack() {
-                  Circle({ width: 36, height: 36 })
-                    .fill(ChatUi.avatarColor(row.chatId))
-                  Text(ChatUi.avatarLetter(row.title))
-                    .fontSize(16)
-                    .fontWeight(FontWeight.Medium)
-                    .fontColor('#FFFFFF')
-                }
-                .width(36)
-                .height(36)
+                ChatAvatar({
+                  chatId: row.chatId,
+                  title: row.title,
+                  avatarSize: 36,
+                  letterFontSize: 16
+                })
                 Text(row.title)
                   .fontSize(15)
                   .fontColor(ChatUi.TEXT_PRIMARY)

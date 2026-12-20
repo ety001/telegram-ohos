@@ -35,6 +35,7 @@ import { AlbumItem, AlbumCell, albumCells } from '../core/AlbumModel';
 import { VideoNoteModel } from '../core/VideoNoteModel';
 import { InlineKeyboardModel, BotButton } from '../core/InlineKeyboardModel';
 import {ChatUi, ChatMetrics } from '../pages/ChatUi';
+import { ChatAvatar } from './ChatAvatar';
 import { MediaKind } from '../core/MessageContent';
 import { RichSegment } from '../core/RichText';
 import { FileDownloadStore, DownloadPriority } from '../core/FileDownloadStore';
@@ -393,8 +394,7 @@ export struct MessageBubble {
   @State voiceFileReady: boolean = false;
   /** 本次展示周期内已上报过已听（openMessageContent 幂等去重） */
   private listenReported: boolean = false;
-  // 贴纸/动图下载态（M6-7）+ 私聊会话头像就绪（UI 打磨，组尾头像即时刷新）
-  @State chatAvatarReady: boolean = false;
+  // 贴纸/动图下载态（M6-7）
   /** 网页预览图本地路径（F07；缩略图或大图下载完成后填入） */
   @State albumTick: number = 0;
   /** 圆形视频封面重绘信号（F09） */
@@ -469,9 +469,6 @@ export struct MessageBubble {
         fileId === (this.model.webPage as WebPageModel).bigFileId)) {
       this.webImageReady = FileDownloadStore.getInstance().isReady(fileId);
       this.webImageUri = this.webImageReady ? FileDownloadStore.getInstance().getReadyUri(fileId) : '';
-    } else if (fileId === this.model.chatAvatarFileId && fileId !== 0) {
-      // PR21 审计 P1-1：组尾会话头像下载完成即时刷新（@State 桥接触发重建）
-      this.chatAvatarReady = FileDownloadStore.getInstance().isReady(fileId);
     }
   };
 
@@ -756,44 +753,21 @@ export struct MessageBubble {
       Blank()
         .layoutWeight(1)
       if (!this.model.groupedWithNext) {
-        Stack() {
-          Circle({ width: 34, height: 34 })
-            .fill(this.model.senderColor.length > 0 ? this.model.senderColor : ChatUi.avatarColor(this.model.chatId))
-          if (this.senderAvatarSrc().length > 0) {
-            Image(this.senderAvatarSrc())
-              .width(34)
-              .height(34)
-              .borderRadius(16.5)
-              .clip(true)
-          } else {
-            Text(this.model.senderLetter.length > 0 ? this.model.senderLetter : '#')
-              .fontSize(15)
-              .fontWeight(FontWeight.Medium)
-              .fontColor('#FFFFFF')
-          }
-        }
-        .width(33)
-        .height(33)
+        ChatAvatar({
+          chatId: this.model.chatId,
+          title: this.model.senderName,
+          avatarFileId: this.model.chatAvatarFileId,
+          avatarMini: this.model.chatAvatarMini,
+          bgColor: this.model.senderColor,
+          avatarSize: 34,
+          footprint: 33,
+          letterFontSize: 15
+        })
       }
     }
     .width(33)
     .margin({ right: 10 }) // 头像与气泡间距（官方实测 ~10，原为 0 贴死）
     .constraintSize({ minHeight: 33 })
-  }
-
-  /** 私聊会话头像源：下载完成 file URI > minithumbnail（群聊返回空走字母圆） */
-  private senderAvatarSrc(): string {
-    if (this.model.chatAvatarFileId === 0) {
-      return '';
-    }
-    const store: FileDownloadStore = FileDownloadStore.getInstance();
-    if (this.chatAvatarReady || store.isReady(this.model.chatAvatarFileId)) {
-      const uri: string = store.getReadyUri(this.model.chatAvatarFileId);
-      if (uri.length > 0) {
-        return uri;
-      }
-    }
-    return this.model.chatAvatarMini.length > 0 ? `data:image/jpeg;base64,${this.model.chatAvatarMini}` : '';
   }
 
   /**

@@ -128,14 +128,14 @@ export class ChatUi {
     return ChatUi.AVATAR_COLORS[ChatUi.peerColorIndex(chatId)];
   }
 
-  /** 头像首字母：标题首个码点（含 CJK/emoji 取整字），空标题回退 # */
-  static avatarLetter(title: string): string {
+  /** 头像首字母：标题首个码点（含 CJK/emoji 取整字），空标题回退 fallback（默认 #） */
+  static avatarLetter(title: string, fallback: string = '#'): string {
     if (title.length === 0) {
-      return '#';
+      return fallback;
     }
     const codePoint: number | undefined = title.codePointAt(0);
     if (codePoint === undefined) {
-      return '#';
+      return fallback;
     }
     return String.fromCodePoint(codePoint).toUpperCase();
   }

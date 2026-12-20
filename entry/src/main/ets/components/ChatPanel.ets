@@ -3148,10 +3148,7 @@ export struct ChatPanel {
     }
     bubble.senderName = name.length > 0 ? name : '成员';
     bubble.senderColor = ChatUi.peerNameColor(senderId !== 0 ? senderId : this.chatId); // 官方 NameFg 色板
-    const letterSource: string = bubble.senderName;
-    const codePoint: number | undefined = letterSource.codePointAt(0);
-    bubble.senderLetter = codePoint === undefined ? '#' :
-      String.fromCodePoint(codePoint).toUpperCase();
+    bubble.senderLetter = ChatUi.avatarLetter(bubble.senderName);
   }
 
 

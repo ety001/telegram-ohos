@@ -14,86 +14,11 @@ import { ChatUi } from './ChatUi';
 import { ChatListStore } from '../core/ChatListStore';
 import { UserStore } from '../core/UserStore';
 import { BackIcon } from '../components/Icons';
-import { FileDownloadStore, DownloadPriority } from '../core/FileDownloadStore';
+import { ChatAvatar } from '../components/ChatAvatar';
 import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter } from '../core/TdUpdateRouter';
 import { TdReq, TdField } from '../core/TdConstants';
 
-@Component
-struct ProfileAvatar {
-  chatId: number = 0;
-  title: string = '';
-  bigFileId: number = 0;
-  smallFileId: number = 0;
-  mini: string = '';
-  avatarSize: number = 96;
-
-  @State readyBig: boolean = false;
-  @State readySmall: boolean = false;
-  private readonly fileObserver: (fileId: number) => void = (fileId: number): void => {
-    const store: FileDownloadStore = FileDownloadStore.getInstance();
-    if (fileId === this.bigFileId && fileId !== 0) {
-      this.readyBig = store.isReady(fileId);
-    } else if (fileId === this.smallFileId && fileId !== 0) {
-      this.readySmall = store.isReady(fileId);
-    }
-  };
-
-  aboutToAppear(): void {
-    const store: FileDownloadStore = FileDownloadStore.getInstance();
-    store.addObserver(this.fileObserver);
-    this.readyBig = this.bigFileId !== 0 && store.isReady(this.bigFileId);
-    this.readySmall = this.smallFileId !== 0 && store.isReady(this.smallFileId);
-    if (this.bigFileId !== 0 && !store.isReady(this.bigFileId) && !store.isFailed(this.bigFileId)) {
-      store.downloadFile(this.bigFileId, DownloadPriority.PHOTO, 0, 0);
-    }
-    if (this.smallFileId !== 0 && !store.isReady(this.smallFileId) && !store.isFailed(this.smallFileId)) {
-      store.downloadFile(this.smallFileId, DownloadPriority.THUMBNAIL, 0, 0);
-    }
-  }
-
-  aboutToDisappear(): void {
-    FileDownloadStore.getInstance().removeObserver(this.fileObserver);
-  }
-
-  private src(): string {
-    const store: FileDownloadStore = FileDownloadStore.getInstance();
-    if (this.readyBig) {
-      const uri: string = store.getReadyUri(this.bigFileId);
-      if (uri.length > 0) {
-        return uri;
-      }
-    }
-    if (this.readySmall) {
-      const uri: string = store.getReadyUri(this.smallFileId);
-      if (uri.length > 0) {
-        return uri;
-      }
-    }
-    return this.mini.length > 0 ? `data:image/jpeg;base64,${this.mini}` : '';
-  }
-
-  build() {
-    Stack() {
-      Circle({ width: this.avatarSize, height: this.avatarSize })
-        .fill(ChatUi.avatarColor(this.chatId))
-      if (this.src().length > 0) {
-        Image(this.src())
-          .width(this.avatarSize)
-          .height(this.avatarSize)
-          .borderRadius(this.avatarSize / 2)
-          .clip(true)
-      } else {
-        Text(ChatUi.avatarLetter(this.title))
-          .fontSize(this.avatarSize * 0.42)
-          .fontWeight(FontWeight.Medium)
-          .fontColor('#FFFFFF')
-      }
-    }
-    .width(this.avatarSize)
-    .height(this.avatarSize)
-  }
-}
 
 @Entry
 @Component
@@ -173,13 +98,14 @@ struct ProfilePage {
         Column({ space: 12 }) {
           // 头像 + 标题 + 状态
           Column({ space: 6 }) {
-            ProfileAvatar({
+            ChatAvatar({
               chatId: this.chatId,
               title: this.chatTitle,
-              bigFileId: this.bigFileId,
-              smallFileId: this.smallFileId,
-              mini: this.avatarMini,
-              avatarSize: 96
+              avatarFileId: this.smallFileId,
+              avatarBigFileId: this.bigFileId,
+              avatarMini: this.avatarMini,
+              avatarSize: 96,
+              warmSmallWithBig: true
             })
             Text(this.chatTitle)
               .fontSize(19)
