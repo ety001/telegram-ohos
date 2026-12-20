@@ -325,3 +325,25 @@ HAP 内 .abc 是压缩的，`grep 字符串` 验证不了新旧，**只信 mtime
 （无任何 axis 日志）；`uinput -T` 触摸拖拽也不滚；`uitest uiInput click` 点 TextArea 不触发
 onClick/聚焦。真实用户手势（触摸板/触摸屏/鼠标）在焦点正确时全部正常——注入无效永远不能
 直接判成应用 bug。
+
+## 十八、空 overlay 吞掉全部指针事件（2026-12-21 实案，血泪）
+
+现象：聊天面板「点网址没反应、点输入框不聚焦、长按/右键无菜单、滚轮不动」，但左栏列表一切正常，
+窗口焦点确认在应用上。
+
+根因：`.overlay(builder)` 即使 builder 分支不渲染任何内容，ArkUI 也**常驻一个满尺寸空 Stack**
+参与命中测试 → 盖住整个组件吞掉所有指针事件（含 axis）。dumpLayout 特征：
+`Stack [组件全尺寸] children=0` 且其后的子节点收不到 touch（诊断：root 有 touch、List 无）。
+**任何 .overlay() 都要按此风险审查**；修法：
+
+1. 用「条件子节点 + `.position({x:0,y:0})` + 100% 宽高」替代 overlay（绝对定位不进布局）；
+2. 需要角落浮钮时用 `Stack({alignContent}){ 主内容, if(show) 按钮 }` 包裹，勿用 overlay。
+
+配套事实：
+- **浮动窗口模式不派发 axis**：同一窗口浮动时 onAxisEvent 零回调，最大化后正常。
+  2in1 用 `window.maximize()` 启动最大化可规避。
+- `AxisEvent.scrollStep` 只对鼠标滚轮有效且**无方向**（触控板恒 +3）；方向/幅度用
+  `getVerticalAxisValue()`（vp 带符号）。
+- 内容一屏装完时「滚不动」是正确行为：先用 `scrollEdge`/dumpLayout `scrollable` 属性判别，
+  验收滚动必须用长会话（可临时用 sendMessage 造消息，收尾记得删）。
+- 排查顺序（30 秒）：窗口 Focused 列 → dump 找空 Stack overlay → 再进注入/钩子诊断。

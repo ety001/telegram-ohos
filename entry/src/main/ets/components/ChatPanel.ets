@@ -392,7 +392,8 @@ export struct ChatPanel {
       if (this.entries.length === 0) {
         this.emptyState()
       } else {
-        List({ space: 0, scroller: this.scroller }) {
+          Stack({ alignContent: Alignment.BottomEnd }) {
+            List({ space: 0, scroller: this.scroller }) {
           ForEach(this.entries, (entry: ChatEntryModel) => {
             ListItem() {
               if (entry.isHeader) {
@@ -469,11 +470,11 @@ export struct ChatPanel {
             }
           }, (entry: ChatEntryModel) => entry.key)
         }
-        .width('100%')
-        .layoutWeight(1)
-        .scrollBar(BarState.Off)
-        .edgeEffect(EdgeEffect.None)
-        .cachedCount(8)
+            .width('100%')
+            .height('100%')
+            .scrollBar(BarState.Off)
+            .edgeEffect(EdgeEffect.None)
+            .cachedCount(8)
         // 官方聊天流方案（API 19+）：初始布局对齐末项、内容不足一屏底部对齐、
         // 插入条目时上方内容上移——头部插入锚定/新消息跟底由其接管（M3 复审修复）
         .stackFromEnd(true)
@@ -485,8 +486,12 @@ export struct ChatPanel {
           // 浮动回底钮（M7-E）：非底部时可见
           this.showScrollDown = last < this.entries.length - 1;
         })
-        // 浮动回底钮（M7-E）：用 overlay 挂在列表上（不占布局）
-        .overlay(this.scrollDownButton(), { align: Alignment.BottomEnd })
+          if (this.showScrollDown) {
+            this.scrollDownButton()
+          }
+          }
+          .width('100%')
+          .layoutWeight(1)
       }
       // @mention 补全浮层（M7-A3）：输入区上方，≤6 条
       if (this.mentionUserIds.length > 0) {
@@ -619,16 +624,22 @@ export struct ChatPanel {
       } else {
         this.inputBar()
       }
+      // 全屏媒体覆盖层（图片预览 / 视频播放）：position 绝对定位不参与布局；
+      // 仅在激活时渲染——.overlay() 会常驻一个满尺寸空层吞掉全部指针事件（滚轮/点击/右键
+      // 全部失效，2026-12-21 实测：空 overlay Stack 盖住消息列表与输入框）
+      if (this.overlayKind !== OverlayKind.NONE) {
+        Column() {
+          this.mediaOverlayBuilder()
+        }
+        .width('100%')
+        .height('100%')
+        .backgroundColor(ChatUi.CHAT_BG)
+        .position({ x: 0, y: 0 })
+      }
     }
     .width('100%')
     .layoutWeight(1)
     .backgroundColor(ChatUi.CHAT_BG)
-    // 全屏媒体覆盖层：图片 pinch 预览 / AVPlayer 播放（三断点同一份，随组件三形态复用）
-    // 注意：原先外层是 Stack{Column, overlay-if}，Stack 对子项高度测量不确定 →
-    // 内部 Column 的 height('100%') 落成内容高度，List 的 layoutWeight(1) 吃掉全部空间、
-    // 输入栏被挤到窗口外（dumpLayout 里输入区只有 2~3px）。改 Column + .overlay() 后
-    // 高度链确定，输入栏正常。
-    .overlay(this.mediaOverlayLayer(), { align: Alignment.Center })
     // 底部弹层（举报原因 / 译文共用；ArkUI 单组件只允许一个 bindSheet）
     .bindSheet($$this.sheetVisible, this.sheetContent(), {
       preferType: SheetType.CENTER,
@@ -640,19 +651,6 @@ export struct ChatPanel {
         this.sheetMode = '';
       }
     })
-  }
-
-  /** 全屏媒体覆盖层（图片查看器 / 视频播放 / 转发选择器）——用 overlay 挂载，不参与布局测量 */
-  @Builder
-  mediaOverlayLayer() {
-    if (this.overlayKind !== OverlayKind.NONE) {
-      Column() {
-        this.mediaOverlayBuilder()
-      }
-      .width('100%')
-      .height('100%')
-      .backgroundColor(ChatUi.CHAT_BG)
-    }
   }
 
   /** 弹层分发（mode 决定内容） */

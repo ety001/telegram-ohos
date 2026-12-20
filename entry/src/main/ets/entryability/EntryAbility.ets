@@ -1,7 +1,7 @@
 import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
-import { BusinessError } from '@kit.BasicServicesKit';
+import { BusinessError, deviceInfo } from '@kit.BasicServicesKit';
 import { ConfigStore } from '../core/ConfigStore';
 import { TgsCache } from '../core/TgsCache';
 import { DraftStore } from '../core/DraftStore';
@@ -63,6 +63,9 @@ export default class EntryAbility extends UIAbility {
     AppStorage.setOrCreate('windowStage', windowStage);
     // 断点初值先于首页 loadContent 就绪（Index aboutToAppear 即可读到真实断点）
     BreakpointTool.getInstance().attach(windowStage);
+    // 2in1：启动即最大化。实测（2026-12-20）浮动窗口模式下系统不向本应用派发
+    // 滚轮/触摸板 axis 事件（点击/悬停正常），表现为「消息列表滚不动」；最大化后恢复。
+    this.maximizeOnPc(windowStage);
     // 注意：不注册 windowStageClose 监听！
     // 因为注册后会导致 onPrepareToTerminate 不再被调用（官方文档明确说明）
     // 窗口关闭拦截完全依赖 onPrepareToTerminate 返回 true
@@ -75,6 +78,21 @@ export default class EntryAbility extends UIAbility {
       // 注册系统托盘图标（状态栏扩展）
       this.registerStatusBarIcon();
     });
+  }
+
+  /** 2in1 启动最大化（非 PC 形态忽略；失败不影响主流程） */
+  private maximizeOnPc(windowStage: window.WindowStage): void {
+    try {
+      if (deviceInfo.deviceType !== '2in1') {
+        return;
+      }
+      const mainWindow: window.Window = windowStage.getMainWindowSync();
+      mainWindow.maximize().catch((err: BusinessError): void => {
+        hilog.warn(LOG_DOMAIN, TAG, 'maximize failed: %{public}s', JSON.stringify(err));
+      });
+    } catch (err) {
+      hilog.warn(LOG_DOMAIN, TAG, 'maximize skipped: %{public}s', JSON.stringify(err));
+    }
   }
 
   /** 注册系统托盘（状态栏）图标 */

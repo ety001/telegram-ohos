@@ -73,9 +73,30 @@ f36-4-send（发送后）。
 - 首屏 got=1 的 TDLib 行为待查（不影响功能）；
 - 发送仅验了文本；贴纸/图片/文件/投票/相册/语音的发送管线未在本轮覆盖（各自里程碑已验过占位→终态）。
 
-## 2026-12-20 补记：用户报「又无法滚屏/输入」
+## 2026-12-20/21 补记：用户报「无法滚屏/输入/点网址/右键」
 
-实为**窗口焦点被 DevEco Studio 抢占**（应用在 IDE 下层）：触摸板滚动/触摸/键盘全部发给 IDE，
-应用侧无事件。`aa start` 拉前后立即恢复，代码零改动。诊断细节（窗口焦点判别顺序、部署新鲜度
-大坑、axis/挂载日志钩子、注入限制补充）已归档 `.deveco/skills/ohos-realdata-verify/SKILL.md`
-§十七。本轮临时诊断钩子已删净（`git diff` 无残留）。
+**最终根因（2026-12-21 修复）**：ChatPanel 根节点常驻 `.overlay(this.mediaOverlayLayer())`，
+ArkUI 会为该 overlay 生成一个**满尺寸空 Stack**（即使 builder 什么都不返回）；
+消息 List 上的 `.overlay(this.scrollDownButton())` 同理。空 Stack 参与命中测试 →
+盖住整个聊天面板，**吞掉全部指针事件**（气泡/网址点击、输入框、长按/右键、滚轮 axis）。
+dumpLayout 可看到 `Stack [聊天面板全尺寸] children=0`；诊断钩子表现为 root 有 touch/mouse、
+List 完全收不到。左栏会话列表不受影响（遮罩只挂在 ChatPanel 上）。
+
+修复：
+1. 媒体覆盖层改为根 Column 的条件子节点 + `.position({x:0,y:0})`（绝对定位不进布局，
+   仅 overlayKind≠NONE 时渲染）；
+2. 回底钮 overlay 改为 `Stack{alignment:BottomEnd}{ List(height 100%), if(showScrollDown) 按钮 }`；
+3. 2in1 启动即最大化（EntryAbility.maximizeOnPc）——浮动窗口模式下系统不向应用派发
+   axis 事件（实测：浮动=root 无 axis 日志；最大化=有）；
+4. 结论修正：先前「纯窗口焦点」判断不完整——焦点被 IDE 抢占确实同样阻断输入，
+   但叠加了本遮罩 bug 才是「拉前也不动」的原因。
+
+踩坑记录：
+- `AxisEvent.scrollStep` 仅鼠标滚轮、**无方向**（触控板双指恒为 +3）；方向与幅度用
+  `getVerticalAxisValue()`（vp，带符号）。当前版本原生 List 滚轮即可工作（遮罩移除后），
+  自定义 scrollBy 方案已撤。
+- 全屏下表内容一屏装完时「滚不动」是正确行为（scrollEdge 都无位移）；验收需用长会话。
+- `devecocli run --skip-build` 可能装旧 HAP（新日志零输出）→ 用 `hdc install -r` 显式安装，
+  并以「挂载日志」证明版本新鲜（本轮前两次诊断因此白做）。
+- 诊断脚手架（InputDiag 钩子、造消息/清理探针）已全部删净；期间在对端会话造的 90 条
+  scrollprobe 测试消息已用 searchChatMessages+deleteMessages 清除。
