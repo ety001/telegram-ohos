@@ -36,29 +36,45 @@
 - **置顶消息查询**：Index.queryChatPinned / ChatPage.queryPinned 逐行相同的两份实现
   下沉为 `MessageStore.queryPinnedMessage(chatId)`；真机回归：General 话题视图置顶栏正常。
 
-## 二、登记但未做（收益大/改动面广，建议独立切片）
+## 二、第二轮落地（commit 77235a5 / 6310d70 / 2ddccf9）
 
-1. **TdJson 公共读取辅助**：`asRecord` 18 份、`readNumber` 11 份、`readString` 8 份等
-   共 45 份私有同构实现，散布 15 个文件；且语义已分叉（部分 asRecord 未排除数组）。
-   建议新建 `core/TdJson.ets` 统一后逐文件替换（注意 `readNumberOr` 的 0 值判定坑）。
-2. **头像渲染统一**：ChatAvatar 组件已存在，但 ProfilePage.ProfileAvatar、GroupInfoPage（2 处）、
-   ForwardPicker、MessageBubble.senderAvatar 各自内联重画 + 各自下载逻辑；
-   `GroupInfoPage.initialOf(charAt)` 与 `ChatUi.avatarLetter(codePointAt)` 行为不一致（emoji/CJK）。
-3. **菜单条目与 handlers 合并**：ChatRowMenu 与 ChatTopMenu 5 个条目重复；
-   Index.rowMenuHandlers 与 ChatTopMenu.buildChatTopMenuHandlers 重复且已分叉
-   （「查看资料」：行菜单 group→GroupInfoPage，顶栏统一 ProfilePage——应统一策略）。
-4. **删除消息「三选」ActionMenu 三份**（ChatPanel 单条/批量、MediaPage）→ 抽
-   `ChatMenuConfirm.showDeleteMessagesMenu`。
-5. **当前会话行/顶栏 handlers**：Index 与 ChatPage 的 `currentChatRow()`、`topMenuHandlers()`
-   完全相同，可下沉 ChatUi/公共工厂。
-6. **会话行/话题行布局同构**（chatRow vs topicRow，62/46/68 骨架）→ 可抽 ChatRowLayout。
-7. **菜单外观**：背景/圆角 5 处重复，MediaOverlays 倍速菜单底色 `#262626` 与其余
-   `ChatUi.LIST_BG` 不一致（疑似视觉 bug，建议终验时顺手统一）。
-8. **疑似缺陷待查（非冗余）**：MessageBubble.albumTick、StickerCell.ready/thumbReady
-   只写不读 → 下载完成后可能不重绘；需实机验证相册/贴纸下载刷新路径后再决定补依赖或删除。
-9. **themeRev 订阅链**：35 处 `@StorageProp('uiThemeRev')` 声明均未在 build 读取，
-   实际主题切换靠 SettingsPage 整页重建；要么接通依赖，要么删除声明并修正 ThemeStore 注释。
-10. **MediaPage 4 个 struct 各自复制 asRecord/asNumber** → 并入第 1 项。
+### 疑似缺陷修复（77235a5，真机/机制双确认）
+- **相册不刷新（真缺陷）**：`albumTick` 只写不读 → `albumItemUri()` 加哨兵依赖（同 noteSrc 手法），
+  下载完成即重绘；顺带删除每次 build 打一条的 hilog 噪音。
+- **贴纸冷下载不刷新（真缺陷）**：`StickerCell.src()` 改为 `ready/thumbReady` 门控，
+  建立 build 状态依赖。
+- **themeRev 空转链清理**：V1 依赖是 build 读取追踪（官方文档三处佐证），34 处
+  `@StorageProp('uiThemeRev')` 声明（此前误计 35，含注释一行）全部删除、ThemeStore 自增
+  信号删除、注释改为「整页重建生效」。真机复验：设置里切浅色 → 全应用变浅、router 重建回列表；
+  切回深色正常。
+
+### 头像渲染统一（6310d70）
+- ChatAvatar 扩展：`avatarBigFileId`（大图 PHOTO 链）/`warmSmallWithBig`/`bgColor`/
+  `footprint`（33 外框 34 圆）/`letterFontSize`/`letterWeight`/`emptyLetter`，源字段
+  `@Prop+@Watch`（updateChatPhoto 动态刷新）。
+- 替换 5 处：ProfilePage（删 ProfileAvatar 及自有下载逻辑）、GroupInfoPage 概览+成员
+  （删 avatarSrc/fileObserver/ensurePhoto）、ForwardPicker、MessageBubble.senderAvatar
+  （保留组尾占位逻辑；ChatPanel 预载保留）。`initialOf` 删除，`avatarLetter` 增加 fallback 参数；
+  ChatPanel.senderLetter 改调 avatarLetter。共 -244/+116 行。
+
+### 菜单与路由统一（2ddccf9）
+- `ChatMenuConfirm.showDeleteMessagesMenu(ui, title, onPick)`：ChatPanel 单条/批量、MediaPage
+  三份「删除三选」收敛；真机验证三选菜单弹出。
+- `ChatMenuConfirm.openChatProfile(chatId, chatKind)`：F18 路由策略唯一实现；
+  行菜单与顶栏菜单共用（**行为修正**：顶栏「查看资料」此前对群一致走 ProfilePage，现与行菜单
+  一致——群/频道/基础群进 GroupInfoPage）。
+
+## 三、仍未做
+
+1. **TdJson 公共读取辅助**（进行中）：45 份私有同构实现 → `core/TdJson.ets`。
+2. **ChatRowMenu/ChatTopMenu 条目级合并**：两菜单 5 个条目（静音/资料/清空/退出/删除）仍各写一份，
+   handlers 已通过 openChatProfile 消掉主要分叉；条目 UI 合并收益低（各自条目集合不同），暂缓。
+3. **Index/ChatPage currentChatRow/topMenuHandlers**：两份相同的 3-5 行小方法，收益低，暂缓。
+4. **会话行/话题行布局同构**：ArkTS @Builder 不支持 builder 参数传递，强行抽公共行需
+   interface + 回调，复杂度高、回归面大；结论：**不做**，几何常量已统一在 ChatMetrics。
+5. **菜单外观**（背景/圆角 5 处重复 + MediaOverlays 倍速菜单底色 `#262626` 不一致）：
+   属视觉细节，待 UI 终验切片统一。
+6. **MediaPage 4 struct 的 asRecord/asNumber** → 并入第 1 项。
 
 ## 三、验证记录
 
