@@ -16,6 +16,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter, TdRouteHandler } from './TdUpdateRouter';
 import { TdReq, TdUpdate, TdField, TdType } from './TdConstants';
+import { TimeFormat } from './TimeFormat';
 
 const TAG: string = 'UserStore';
 const LOG_DOMAIN: number = 0x0012;
@@ -206,24 +207,9 @@ export class UserStore {
     return null;
   }
 
-  /** was_online 时间戳 → 人性化文案（今天=HH:mm / 昨天 / 具体日期） */
+  /** was_online 时间戳 → 人性化文案（今天=HH:mm / 昨天 / 具体日期）——委托 TimeFormat 统一实现 */
   private static formatWasOnline(unixSeconds: number): string {
-    const now: Date = new Date();
-    const then: Date = new Date(unixSeconds * 1000);
-    const sameDay: boolean = now.getFullYear() === then.getFullYear() &&
-      now.getMonth() === then.getMonth() && now.getDate() === then.getDate();
-    if (sameDay) {
-      const hh: string = `${then.getHours()}`.padStart(2, '0');
-      const mm: string = `${then.getMinutes()}`.padStart(2, '0');
-      return `${hh}:${mm}`;
-    }
-    const yesterday: Date = new Date(now.getTime() - 86400000);
-    const isYesterday: boolean = yesterday.getFullYear() === then.getFullYear() &&
-      yesterday.getMonth() === then.getMonth() && yesterday.getDate() === then.getDate();
-    if (isYesterday) {
-      return '昨天';
-    }
-    return `${then.getMonth() + 1}月${then.getDate()}日`;
+    return TimeFormat.formatRelative24(unixSeconds, Date.now());
   }
 
   /**

@@ -2470,10 +2470,7 @@ export struct ChatPanel {
     if (seconds <= 0) {
       return '未知时间';
     }
-    const d: Date = new Date(seconds * 1000);
-    const pad = (n: number): string => (n < 10 ? `0${n}` : `${n}`);
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
-      `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return TimeFormat.formatDateTime(seconds);
   }
 
   private confirmDeleteMessage(messageId: number): void {
@@ -2906,7 +2903,7 @@ export struct ChatPanel {
         bubble.mediaKind = kind;
         bubble.photoMini = `data:image/jpeg;base64,${photo.miniData}`;
       } else {
-        bubble.placeholder = '[图片]';
+        bubble.placeholder = MessageContent.mediaPlaceholderOf(kind, '');
       }
     } else if (kind === MediaKind.VIDEO) {
       // F09：圆形视频（video_note）单独建模，渲染走圆形气泡
@@ -2916,7 +2913,7 @@ export struct ChatPanel {
           bubble.mediaKind = kind;
           bubble.videoNote = note;
         } else {
-          bubble.placeholder = '[视频]';
+          bubble.placeholder = MessageContent.mediaPlaceholderOf(kind, '');
         }
       }
       const video: VideoInfo | null = MessageContent.extractVideo(content);
@@ -2937,7 +2934,7 @@ export struct ChatPanel {
         files.trackFile(video.videoFile);
         files.trackFile(video.thumbFile);
       } else {
-        bubble.placeholder = '[视频]';
+        bubble.placeholder = MessageContent.mediaPlaceholderOf(kind, '');
       }
     } else if (kind === MediaKind.DOCUMENT) {
       const doc: DocumentInfo | null = MessageContent.extractDocument(content);
@@ -2948,12 +2945,12 @@ export struct ChatPanel {
         bubble.docSizeText = MessageContent.formatBytes(doc.sizeBytes);
         files.trackFile(doc.docFile);
       } else {
-        bubble.placeholder = '[文件]';
+        bubble.placeholder = MessageContent.mediaPlaceholderOf(kind, '');
       }
     } else if (kind === MediaKind.VOICE) {
       const voice: VoiceInfo | null = MessageContent.extractVoice(content);
       const duration: string = voice === null ? '' : MessageContent.formatDuration(voice.durationSeconds);
-      bubble.placeholder = duration.length > 0 ? `[语音] ${duration}` : '[语音]';
+      bubble.placeholder = MessageContent.mediaPlaceholderOf(kind, duration);
       if (voice !== null && voice.voiceFileId !== 0) {
         bubble.mediaKind = kind;
         bubble.audioFileId = voice.voiceFileId;
@@ -2967,7 +2964,7 @@ export struct ChatPanel {
     } else if (kind === MediaKind.AUDIO) {
       const audio: AudioInfo | null = MessageContent.extractAudio(content);
       const duration: string = audio === null ? '' : MessageContent.formatDuration(audio.durationSeconds);
-      bubble.placeholder = duration.length > 0 ? `[音频] ${duration}` : '[音频]';
+      bubble.placeholder = MessageContent.mediaPlaceholderOf(kind, duration);
       if (audio !== null && audio.audioFileId !== 0) {
         bubble.mediaKind = kind;
         bubble.audioFileId = audio.audioFileId;
@@ -2978,7 +2975,7 @@ export struct ChatPanel {
       }
     } else if (kind === MediaKind.ANIMATION) {
       const anim: AnimationInfo | null = MessageContent.extractAnimation(content);
-      bubble.placeholder = '[动图]';
+      bubble.placeholder = MessageContent.mediaPlaceholderOf(kind, '');
       if (anim !== null && anim.animFileId !== 0) {
         bubble.mediaKind = kind;
         bubble.animFileId = anim.animFileId;
@@ -2993,7 +2990,7 @@ export struct ChatPanel {
       }
     } else if (kind === MediaKind.STICKER) {
       const sticker: StickerInfo | null = MessageContent.extractSticker(content);
-      bubble.placeholder = sticker !== null && sticker.emoji.length > 0 ? sticker.emoji : '[贴纸]';
+      bubble.placeholder = MessageContent.mediaPlaceholderOf(kind, sticker === null ? '' : sticker.emoji);
       if (sticker !== null && (sticker.stickerFileId !== 0 || sticker.thumbFileId !== 0)) {
         bubble.mediaKind = kind;
         bubble.stickerFormat = sticker.formatType;

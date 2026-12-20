@@ -10,7 +10,7 @@
  * 静音子菜单（`menu/menu_mute.cpp: FillMuteMenu`）本期裁剪为常用时长：
  *   官方还含「选择提示音 / 关闭提示音 / 自定义时长」，依赖铃声与时长选择 UI，另立任务。
  */
-import { SymbolGlyphModifier } from '@kit.ArkUI';
+import { menuIconModifier } from './MenuIcons';
 import { router } from '@kit.ArkUI';
 import { ChatRowModel, ChatUi } from '../pages/ChatUi';
 import { ChatListStore } from '../core/ChatListStore';
@@ -40,12 +40,6 @@ export class ChatTopMenuHandlers {
   /** 菜单消失：宿主复位 isShow 状态 */
   onDismiss: () => void = (): void => {
   };
-}
-
-function topMenuIcon(symbol: Resource, color: string): SymbolGlyphModifier {
-  return new SymbolGlyphModifier(symbol)
-    .fontColor([color])
-    .fontSize(18);
 }
 
 function mutePeriodLabel(seconds: number): string {
@@ -105,7 +99,7 @@ export function chatTopMenuBuilder(item: ChatRowModel, handlers: ChatTopMenuHand
     // 1) 静音子菜单（官方 addToggleMuteSubmenu 在 History section 首位）
     MenuItem({
       content: item.muted ? '取消静音' : '静音',
-      symbolStartIcon: topMenuIcon(
+      symbolStartIcon: menuIconModifier(
         item.muted ? $r('sys.symbol.bell') : $r('sys.symbol.bell_slash'), ChatUi.TEXT_PRIMARY)
     })
       .contentFontColor(ChatUi.TEXT_PRIMARY)
@@ -123,7 +117,7 @@ export function chatTopMenuBuilder(item: ChatRowModel, handlers: ChatTopMenuHand
     MenuItem({
       content: item.chatKind === 'private' ? '查看资料'
         : (item.chatKind === 'channel' ? '查看频道' : '查看群组'),
-      symbolStartIcon: topMenuIcon($r('sys.symbol.person_crop_circle_fill'), ChatUi.TEXT_PRIMARY)
+      symbolStartIcon: menuIconModifier($r('sys.symbol.person_crop_circle_fill'), ChatUi.TEXT_PRIMARY)
     })
       .contentFontColor(ChatUi.TEXT_PRIMARY)
       .onClick((): void => {
@@ -132,7 +126,7 @@ export function chatTopMenuBuilder(item: ChatRowModel, handlers: ChatTopMenuHand
     // 3) 清空历史（官方 addClearHistory）
     MenuItem({
       content: '清空历史',
-      symbolStartIcon: topMenuIcon($r('sys.symbol.arrow_counterclockwise'), ChatUi.TEXT_PRIMARY)
+      symbolStartIcon: menuIconModifier($r('sys.symbol.arrow_counterclockwise'), ChatUi.TEXT_PRIMARY)
     })
       .contentFontColor(ChatUi.TEXT_PRIMARY)
       .onClick((): void => {
@@ -142,7 +136,7 @@ export function chatTopMenuBuilder(item: ChatRowModel, handlers: ChatTopMenuHand
     if (item.chatKind === 'group' || item.chatKind === 'channel') {
       MenuItem({
         content: item.chatKind === 'channel' ? '退出频道' : '退出群组',
-        symbolStartIcon: topMenuIcon($r('sys.symbol.arrow_right_to_line'), ChatUi.BUBBLE_ERROR)
+        symbolStartIcon: menuIconModifier($r('sys.symbol.arrow_right_to_line'), ChatUi.BUBBLE_ERROR)
       })
         .contentFontColor(ChatUi.BUBBLE_ERROR)
         .onClick((): void => {
@@ -153,7 +147,7 @@ export function chatTopMenuBuilder(item: ChatRowModel, handlers: ChatTopMenuHand
     if (item.chatKind === 'private' || item.chatKind === 'basicGroup') {
       MenuItem({
         content: item.chatKind === 'private' ? '删除会话' : '清空并退出',
-        symbolStartIcon: topMenuIcon($r('sys.symbol.trash'), ChatUi.BUBBLE_ERROR)
+        symbolStartIcon: menuIconModifier($r('sys.symbol.trash'), ChatUi.BUBBLE_ERROR)
       })
         .contentFontColor(ChatUi.BUBBLE_ERROR)
         .onClick((): void => {

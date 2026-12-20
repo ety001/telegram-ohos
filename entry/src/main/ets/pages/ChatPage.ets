@@ -11,9 +11,8 @@ import { router } from '@kit.ArkUI';
 import { ChatListStore, ChatListObserver } from '../core/ChatListStore';
 import { UserStore } from '../core/UserStore';
 import { MessageContent } from '../core/MessageContent';
-import { TdClient } from '../tdlib/TdClient';
-import { TdUpdateRouter } from '../core/TdUpdateRouter';
-import { TdReq, TdField, TdType } from '../core/TdConstants';
+import { MessageStore } from '../core/MessageStore';
+import { TdField } from '../core/TdConstants';
 import { ChatPanel } from '../components/ChatPanel';
 import { ChatUi } from './ChatUi';
 import { BackIcon, MoreIcon, SymbolIcon } from '../components/Icons';
@@ -123,50 +122,8 @@ struct ChatPage {
     });
   }
 
-  private pinnedQuerySeq: number = 0;
-
   private queryPinned(): Promise<Record<string, Object> | null> {
-    // extra 序号化（PR31 审计 P1-2）：固定 extra 并发等待 duplicate waiter reject
-    this.pinnedQuerySeq += 1;
-    const extra: string = `pinnedQuery_${this.pinnedQuerySeq}`;
-    const found: Promise<Record<string, Object> | null> = new Promise(
-      (resolve: (message: Record<string, Object> | null) => void): void => {
-        TdUpdateRouter.getInstance().waitForExtra(extra, 10000)
-          .then((update: Record<string, Object>): void => {
-            const typeObj: Object | undefined = update['@type'];
-            if (typeObj !== TdType.FOUND_CHAT_MESSAGES) {
-              resolve(null);
-              return;
-            }
-            const messagesObj: Object | undefined = update['messages'];
-            if (!Array.isArray(messagesObj) || (messagesObj as Array<Object>).length === 0) {
-              resolve(null);
-              return;
-            }
-            const first: Object | undefined = (messagesObj as Array<Object>)[0];
-            if (first !== null && typeof first === 'object' && !Array.isArray(first)) {
-              resolve(first as Record<string, Object>);
-              return;
-            }
-            resolve(null);
-          })
-          .catch((reason: string): void => {
-            resolve(null);
-          });
-      });
-    const filter: Record<string, Object> = { ['@type']: TdType.FILTER_PINNED };
-    const request: Record<string, Object> = {
-      ['@type']: TdReq.SEARCH_CHAT_MESSAGES,
-      'chat_id': this.chatId,
-      'query': '',
-      'from_message_id': 0,
-      'offset': 0,
-      'limit': 1,
-      'filter': filter
-    };
-    request[TdField.EXTRA] = extra;
-    TdClient.getInstance().send(request);
-    return found;
+    return MessageStore.getInstance().queryPinnedMessage(this.chatId);
   }
 
   /** 当前会话行模型（顶栏菜单与列表行同源：ChatListStore → ChatUi.buildRow） */

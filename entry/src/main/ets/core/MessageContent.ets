@@ -610,6 +610,44 @@ export class MessageContent {
     return MessageContent.contentPlaceholderOf(type);
   }
 
+  /**
+   * 媒体预览占位（搜索命中/气泡兜底共用）：以 contentPlaceholderOf 为唯一文案源，
+   * detail 非空时语音/音频追加时长、贴纸直接用作占位（emoji）。
+   */
+  static mediaPlaceholderOf(kind: string, detail: string): string {
+    let type: string = '';
+    switch (kind) {
+      case MediaKind.PHOTO:
+        type = TdMessageContent.PHOTO;
+        break;
+      case MediaKind.VIDEO:
+        type = TdMessageContent.VIDEO;
+        break;
+      case MediaKind.DOCUMENT:
+        type = TdMessageContent.DOCUMENT;
+        break;
+      case MediaKind.VOICE:
+        type = TdMessageContent.VOICE_NOTE;
+        break;
+      case MediaKind.AUDIO:
+        type = TdMessageContent.AUDIO;
+        break;
+      case MediaKind.ANIMATION:
+        type = TdMessageContent.ANIMATION;
+        break;
+      case MediaKind.STICKER:
+        type = TdMessageContent.STICKER;
+        break;
+      default:
+        return MessageContent.contentPlaceholderOf('');
+    }
+    if (type === TdMessageContent.STICKER) {
+      return detail.length > 0 ? detail : MessageContent.contentPlaceholderOf(type);
+    }
+    const base: string = MessageContent.contentPlaceholderOf(type);
+    return detail.length > 0 ? `${base} ${detail}` : base;
+  }
+
   /** 媒体/特殊内容类型的预览占位文案（未知新类型回退 [消息]） */
   static contentPlaceholderOf(type: string): string {
     switch (type) {

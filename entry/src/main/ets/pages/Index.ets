@@ -18,7 +18,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { TdClient } from '../tdlib/TdClient';
 import { AuthService, AppAuthState, AuthStateObserver } from '../core/AuthService';
-import { AuthStateType, TdReq, TdUpdate, TdField, TdType } from '../core/TdConstants';
+import { AuthStateType, TdReq, TdUpdate, TdField } from '../core/TdConstants';
 import { ChatListStore, ChatListObserver, ChatFolder } from '../core/ChatListStore';
 import { MessageStore } from '../core/MessageStore';
 import { FileDownloadStore } from '../core/FileDownloadStore';
@@ -27,7 +27,6 @@ import { DraftStore } from '../core/DraftStore';
 import { UserStore } from '../core/UserStore';
 import { StickerStore } from '../core/StickerStore';
 import { MessageContent } from '../core/MessageContent';
-import { TdUpdateRouter } from '../core/TdUpdateRouter';
 import { BreakpointTool, Breakpoint, BreakpointObserver } from '../core/BreakpointTool';
 import { ChatRowMenuHandlers, chatRowMenuBuilder } from '../components/ChatRowMenu';
 import { BackIcon } from '../components/Icons';
@@ -262,50 +261,8 @@ struct Index {
     });
   }
 
-  private chatPinnedQuerySeq: number = 0;
-
   private queryChatPinned(): Promise<Record<string, Object> | null> {
-    // extra 序号化（PR31 审计 P1-2 同源）
-    this.chatPinnedQuerySeq += 1;
-    const extra: string = `chatPinnedQuery_${this.chatPinnedQuerySeq}`;
-    const found: Promise<Record<string, Object> | null> = new Promise(
-      (resolve: (message: Record<string, Object> | null) => void): void => {
-        TdUpdateRouter.getInstance().waitForExtra(extra, 10000)
-          .then((update: Record<string, Object>): void => {
-            const typeObj: Object | undefined = update['@type'];
-            if (typeObj !== TdType.FOUND_CHAT_MESSAGES) {
-              resolve(null);
-              return;
-            }
-            const messagesObj: Object | undefined = update['messages'];
-            if (!Array.isArray(messagesObj) || (messagesObj as Array<Object>).length === 0) {
-              resolve(null);
-              return;
-            }
-            const first: Object | undefined = (messagesObj as Array<Object>)[0];
-            if (first !== null && typeof first === 'object' && !Array.isArray(first)) {
-              resolve(first as Record<string, Object>);
-              return;
-            }
-            resolve(null);
-          })
-          .catch((reason: string): void => {
-            resolve(null);
-          });
-      });
-    const filter: Record<string, Object> = { ['@type']: TdType.FILTER_PINNED };
-    const request: Record<string, Object> = {
-      ['@type']: TdReq.SEARCH_CHAT_MESSAGES,
-      'chat_id': this.selectedChatId,
-      'query': '',
-      'from_message_id': 0,
-      'offset': 0,
-      'limit': 1,
-      'filter': filter
-    };
-    request[TdField.EXTRA] = extra;
-    TdClient.getInstance().send(request);
-    return found;
+    return MessageStore.getInstance().queryPinnedMessage(this.selectedChatId);
   }
 
   private refreshVisibleCount(): void {

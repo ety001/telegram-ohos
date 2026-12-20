@@ -116,6 +116,8 @@ export class MessageStore {
   /** 当前激活的话题 id（0 = 普通会话视图；sendText/requestHistory 依此路由） */
   private activeThreadId: number = 0;
   private actionSeq: number = 0;
+  /** 置顶消息查询序号（queryPinnedMessage） */
+  private pinnedQuerySeq: number = 0;
   private localIdSeq: number = 0;
   /** 缓存世代单调序列（createCache / stale 重置取号；见 ChatMessageCache.generation） */
   private cacheGenerationSeq: number = 0;
@@ -937,10 +939,7 @@ export class MessageStore {
     if (curCache !== undefined && curCache.threadId > 0) {
       // 话题视图（F19）：1.8.63 的 getChatHistory 无线程过滤，走 searchChatMessages(topic_id)
       // （响应同为 messages 数组，解析/合并路径复用）
-      const topicId: Record<string, Object> = {
-        ['@type']: 'messageTopicForum',
-        'forum_topic_id': curCache.threadId
-      };
+      const topicId: Record<string, Object> = this.forumTopicRef(curCache.threadId);
       request = {
         ['@type']: 'searchChatMessages',
         'chat_id': chatId,
@@ -1034,11 +1033,7 @@ export class MessageStore {
       'input_message_content': inputContent
     };
     if (this.activeThreadId > 0 && chatId === this.activeChatId) {
-      const topicId: Record<string, Object> = {
-        ['@type']: 'messageTopicForum',
-        'forum_topic_id': this.activeThreadId
-      };
-      request['topic_id'] = topicId;
+      request['topic_id'] = this.forumTopicRef(this.activeThreadId);
     }
     if (replyId > 0) {
       request[TdField.REPLY_TO] = {
@@ -2033,7 +2028,7 @@ export class MessageStore {
     const id: number = this.readNumber(message, TdField.ID);
     // F19：话题视图只收本话题消息——forum 群其他话题的新消息不得混入
     // （修复「General 视图多渲染 1 条他话题消息」：updateNewMessage 无话题过滤）
-    if (cache.threadId > 0 && this.messageTopicId(message) !== cache.threadId) {
+    if (this.isForeignTopic(cache, message)) {
       hilog.info(LOG_DOMAIN, TAG, 'drop topic msg: chat=%{public}s topic=%{public}d active=%{public}d',
         `${chatId}`, this.messageTopicId(message), cache.threadId);
       return;
@@ -2058,7 +2053,7 @@ export class MessageStore {
       return;
     }
     // F19：话题视图过滤（他话题的发送结果不入本话题缓存；占位随话题切换已整体重置）
-    if (cache.threadId > 0 && this.messageTopicId(message) !== cache.threadId) {
+    if (this.isForeignTopic(cache, message)) {
       return;
     }
     const oldId: number = this.readNumber(update, TdField.OLD_MESSAGE_ID);
@@ -2259,6 +2254,61 @@ export class MessageStore {
 
   private readRecord(source: Record<string, Object>, field: string): Record<string, Object> | null {
     return this.asRecord(source[field]);
+  }
+
+  /**
+   * 查询会话置顶消息（Index md/lg 置顶栏 / ChatPage 顶栏共用）：searchChatMessages
+   * filter=searchMessagesFilterPinned，返回最新一条置顶消息（无则 null）。
+   * extra 序号化：固定 extra 并发等待会导致 duplicate waiter reject（PR31 审计 P1-2）。
+   */
+  queryPinnedMessage(chatId: number): Promise<Record<string, Object> | null> {
+    this.pinnedQuerySeq += 1;
+    const extra: string = `pinnedQuery_${this.pinnedQuerySeq}`;
+    const found: Promise<Record<string, Object> | null> = new Promise(
+      (resolve: (message: Record<string, Object> | null) => void): void => {
+        TdUpdateRouter.getInstance().waitForExtra(extra, 10000)
+          .then((update: Record<string, Object>): void => {
+            const typeObj: Object | undefined = update[TdField.TYPE];
+            if (typeObj !== TdType.FOUND_CHAT_MESSAGES) {
+              resolve(null);
+              return;
+            }
+            const messagesObj: Object | undefined = update['messages'];
+            if (!Array.isArray(messagesObj) || (messagesObj as Array<Object>).length === 0) {
+              resolve(null);
+              return;
+            }
+            resolve(this.asRecord((messagesObj as Array<Object>)[0]));
+          })
+          .catch((): void => {
+            resolve(null);
+          });
+      });
+    const request: Record<string, Object> = {
+      ['@type']: TdReq.SEARCH_CHAT_MESSAGES,
+      'chat_id': chatId,
+      'query': '',
+      'from_message_id': 0,
+      'offset': 0,
+      'limit': 1,
+      'filter': { ['@type']: TdType.FILTER_PINNED } as Record<string, Object>
+    };
+    request[TdField.EXTRA] = extra;
+    TdClient.getInstance().send(request);
+    return found;
+  }
+
+  /** MessageTopic 引用构造（F19）：搜索/发送两处共用，避免字面量漂移 */
+  private forumTopicRef(threadId: number): Record<string, Object> {
+    return {
+      ['@type']: 'messageTopicForum',
+      'forum_topic_id': threadId
+    };
+  }
+
+  /** 话题视图过滤（F19）：缓存处于话题视图且消息属于他话题时返回 true（丢弃该消息） */
+  private isForeignTopic(cache: ChatMessageCache, message: Record<string, Object>): boolean {
+    return cache.threadId > 0 && this.messageTopicId(message) !== cache.threadId;
   }
 
   /** 消息所属论坛话题 id（F19）：messageTopicForum → forum_topic_id；非话题消息为 0 */

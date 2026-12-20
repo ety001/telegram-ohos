@@ -18,10 +18,10 @@
  * 状态角标：发送中时钟 / 失败红色感叹号（点击重试）/ 已送出单勾 / 已读双勾。
  */
 import { common } from '@kit.AbilityKit';
+import { menuIconModifier } from './MenuIcons';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { image } from '@kit.ImageKit';
 import { fileIo } from '@kit.CoreFileKit';
-import { SymbolGlyphModifier } from '@kit.ArkUI';
 import { util } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { TgsStickerView } from './TgsStickerView';
@@ -959,7 +959,7 @@ export struct MessageBubble {
       if (!this.selectionMode) {
       MenuItem({
         content: '回复',
-        symbolStartIcon: this.menuIcon($r('sys.symbol.arrowshape_turn_up_left'), ChatUi.TEXT_PRIMARY)
+        symbolStartIcon: menuIconModifier($r('sys.symbol.arrowshape_turn_up_left'), ChatUi.TEXT_PRIMARY)
       })
         .contentFontColor(ChatUi.TEXT_PRIMARY)
         .onClick((): void => {
@@ -968,7 +968,7 @@ export struct MessageBubble {
       if (this.editable()) {
         MenuItem({
           content: '编辑',
-          symbolStartIcon: this.menuIcon($r('sys.symbol.doc_plaintext_and_pencil'), ChatUi.TEXT_PRIMARY)
+          symbolStartIcon: menuIconModifier($r('sys.symbol.doc_plaintext_and_pencil'), ChatUi.TEXT_PRIMARY)
         })
           .contentFontColor(ChatUi.TEXT_PRIMARY)
           .onClick((): void => {
@@ -980,7 +980,7 @@ export struct MessageBubble {
         this.model.voiceTranscriptState !== 'pending') {
         MenuItem({
           content: '转写语音',
-          symbolStartIcon: this.menuIcon($r('sys.symbol.doc_plaintext'), ChatUi.TEXT_PRIMARY)
+          symbolStartIcon: menuIconModifier($r('sys.symbol.doc_plaintext'), ChatUi.TEXT_PRIMARY)
         })
           .contentFontColor(ChatUi.TEXT_PRIMARY)
           .onClick((): void => {
@@ -989,7 +989,7 @@ export struct MessageBubble {
       }
       MenuItem({
         content: this.model.messageId === this.chatPinnedId ? '取消置顶' : '置顶',
-        symbolStartIcon: this.menuIcon(
+        symbolStartIcon: menuIconModifier(
           this.model.messageId === this.chatPinnedId ?
             $r('sys.symbol.pin_slash') : $r('sys.symbol.pin'), ChatUi.TEXT_PRIMARY)
       })
@@ -1000,7 +1000,7 @@ export struct MessageBubble {
       if (this.mediaDownloading()) {
         MenuItem({
           content: '取消下载',
-          symbolStartIcon: this.menuIcon($r('sys.symbol.xmark_circle'), ChatUi.TEXT_PRIMARY)
+          symbolStartIcon: menuIconModifier($r('sys.symbol.xmark_circle'), ChatUi.TEXT_PRIMARY)
         })
           .contentFontColor(ChatUi.TEXT_PRIMARY)
           .onClick((): void => {
@@ -1009,7 +1009,7 @@ export struct MessageBubble {
       } else if (this.mediaSaveReady()) {
         MenuItem({
           content: '另存为…',
-          symbolStartIcon: this.menuIcon($r('sys.symbol.arrow_down_to_line'), ChatUi.TEXT_PRIMARY)
+          symbolStartIcon: menuIconModifier($r('sys.symbol.arrow_down_to_line'), ChatUi.TEXT_PRIMARY)
         })
           .contentFontColor(ChatUi.TEXT_PRIMARY)
           .onClick((): void => {
@@ -1019,7 +1019,7 @@ export struct MessageBubble {
       if (this.model.mediaKind === MediaKind.PHOTO && this.mediaSaveReady()) {
         MenuItem({
           content: '复制图片',
-          symbolStartIcon: this.menuIcon($r('sys.symbol.doc_filled_on_doc'), ChatUi.TEXT_PRIMARY)
+          symbolStartIcon: menuIconModifier($r('sys.symbol.doc_filled_on_doc'), ChatUi.TEXT_PRIMARY)
         })
           .contentFontColor(ChatUi.TEXT_PRIMARY)
           .onClick((): void => {
@@ -1029,7 +1029,7 @@ export struct MessageBubble {
       if (this.copyableText().length > 0) {
         MenuItem({
           content: '复制文本',
-          symbolStartIcon: this.menuIcon($r('sys.symbol.doc_filled_on_doc'), ChatUi.TEXT_PRIMARY)
+          symbolStartIcon: menuIconModifier($r('sys.symbol.doc_filled_on_doc'), ChatUi.TEXT_PRIMARY)
         })
           .contentFontColor(ChatUi.TEXT_PRIMARY)
           .onClick((): void => {
@@ -1039,7 +1039,7 @@ export struct MessageBubble {
       if (this.model.text.length > 0) {
         MenuItem({
           content: '翻译',
-          symbolStartIcon: this.menuIcon($r('sys.symbol.translate'), ChatUi.TEXT_PRIMARY)
+          symbolStartIcon: menuIconModifier($r('sys.symbol.translate'), ChatUi.TEXT_PRIMARY)
         })
           .contentFontColor(ChatUi.TEXT_PRIMARY)
           .onClick((): void => {
@@ -1049,7 +1049,7 @@ export struct MessageBubble {
       if (this.firstLink().length > 0) {
         MenuItem({
           content: '复制链接',
-          symbolStartIcon: this.menuIcon($r('sys.symbol.link'), ChatUi.TEXT_PRIMARY)
+          symbolStartIcon: menuIconModifier($r('sys.symbol.link'), ChatUi.TEXT_PRIMARY)
         })
           .contentFontColor(ChatUi.TEXT_PRIMARY)
           .onClick((): void => {
@@ -1058,7 +1058,7 @@ export struct MessageBubble {
       }
       MenuItem({
         content: '转发',
-        symbolStartIcon: this.menuIcon($r('sys.symbol.arrowshape_turn_up_right'), ChatUi.TEXT_PRIMARY)
+        symbolStartIcon: menuIconModifier($r('sys.symbol.arrowshape_turn_up_right'), ChatUi.TEXT_PRIMARY)
       })
         .contentFontColor(ChatUi.TEXT_PRIMARY)
         .onClick((): void => {
@@ -1067,7 +1067,7 @@ export struct MessageBubble {
       // 触屏无 hover 反应条，保留「反应」菜单项（Linux 桌面为悬停快捷反应）
       MenuItem({
         content: '反应',
-        symbolStartIcon: this.menuIcon($r('sys.symbol.face_smiling'), ChatUi.TEXT_PRIMARY)
+        symbolStartIcon: menuIconModifier($r('sys.symbol.face_smiling'), ChatUi.TEXT_PRIMARY)
       })
         .contentFontColor(ChatUi.TEXT_PRIMARY)
         .onClick((): void => {
@@ -1075,7 +1075,7 @@ export struct MessageBubble {
         })
       MenuItem({
         content: '删除',
-        symbolStartIcon: this.menuIcon($r('sys.symbol.trash'), ChatUi.BUBBLE_ERROR)
+        symbolStartIcon: menuIconModifier($r('sys.symbol.trash'), ChatUi.BUBBLE_ERROR)
       })
         .contentFontColor(ChatUi.BUBBLE_ERROR)
         .onClick((): void => {
@@ -1084,7 +1084,7 @@ export struct MessageBubble {
       if (!this.model.isOutgoing && this.model.messageId > 0 && !this.chatReportBlocked) {
         MenuItem({
           content: '举报',
-          symbolStartIcon: this.menuIcon($r('sys.symbol.flag'), ChatUi.TEXT_PRIMARY)
+          symbolStartIcon: menuIconModifier($r('sys.symbol.flag'), ChatUi.TEXT_PRIMARY)
         })
           .contentFontColor(ChatUi.TEXT_PRIMARY)
           .onClick((): void => {
@@ -1093,7 +1093,7 @@ export struct MessageBubble {
       }
       MenuItem({
         content: '选择',
-        symbolStartIcon: this.menuIcon($r('sys.symbol.checkmark_circle'), ChatUi.TEXT_PRIMARY)
+        symbolStartIcon: menuIconModifier($r('sys.symbol.checkmark_circle'), ChatUi.TEXT_PRIMARY)
       })
         .contentFontColor(ChatUi.TEXT_PRIMARY)
         .onClick((): void => {
@@ -1103,7 +1103,7 @@ export struct MessageBubble {
         this.model.sendState === BubbleSendState.SENT) {
         MenuItem({
           content: '已读时间',
-          symbolStartIcon: this.menuIcon($r('sys.symbol.clock'), ChatUi.TEXT_PRIMARY)
+          symbolStartIcon: menuIconModifier($r('sys.symbol.clock'), ChatUi.TEXT_PRIMARY)
         })
           .contentFontColor(ChatUi.TEXT_PRIMARY)
           .onClick((): void => {
@@ -1115,13 +1115,6 @@ export struct MessageBubble {
     // 应用为固定深色视觉，Menu 默认底色跟随系统会跳浅色——显式对齐列表底色
     .backgroundColor(ChatUi.LIST_BG)
     .radius(12)
-  }
-
-  /** 菜单项前置图标（HM Symbol，18 号单色） */
-  private menuIcon(symbol: Resource, color: string): SymbolGlyphModifier {
-    return new SymbolGlyphModifier(symbol)
-      .fontColor([color])
-      .fontSize(18);
   }
 
   /** 当前媒体文件 id（另存为/取消下载的公共目标；非媒体消息为 0） */

@@ -162,7 +162,7 @@ export class ChatUi {
     }
     const lastMessage: Record<string, Object> | null = ChatUi.asRecord(chat[TdField.LAST_MESSAGE]);
     if (lastMessage !== null) {
-      row.preview = ChatUi.previewText(lastMessage);
+      row.preview = MessageContent.previewTextOf(lastMessage);
       const dateObj: Object | undefined = lastMessage[TdField.DATE];
       if (typeof dateObj === 'number') {
         row.timeText = TimeFormat.formatChatListTime(dateObj, Date.now());
@@ -210,14 +210,6 @@ export class ChatUi {
     }
     const text: Object | undefined = formatted[TdField.TEXT];
     return typeof text === 'string' ? text : '';
-  }
-
-  /**
-   * 最后消息预览：委托 MessageContent.previewTextOf（M3-notifications 起与会话列表/通知共用一份提取，
-   * 文本压单行 + 媒体占位文案，见 core/MessageContent）。
-   */
-  private static previewText(lastMessage: Record<string, Object>): string {
-    return MessageContent.previewTextOf(lastMessage);
   }
 
   private static asRecord(value: Object | undefined): Record<string, Object> | null {

@@ -277,17 +277,7 @@ export class TopicListStore {
       const row: TopicRow = new TopicRow();
       const tidObj: Object | undefined = info['forum_topic_id'];
       row.topicId = typeof tidObj === 'number' ? tidObj as number : 0;
-      const nameObj: Object | undefined = info['name'];
-      row.name = typeof nameObj === 'string' ? nameObj as string : '';
-      const genObj: Object | undefined = info['is_general'];
-      row.isGeneral = typeof genObj === 'boolean' ? genObj as boolean : false;
-      const iconObj: Object | undefined = info['icon'];
-      if (typeof iconObj === 'object' && iconObj !== null) {
-        const icon: Record<string, Object> = iconObj as Record<string, Object>;
-        const cObj: Object | undefined = icon['color'];
-        const c: number = typeof cObj === 'number' ? cObj as number : 0;
-        row.iconColor = c === 0 ? 0xFF6FB9F0 : (c | 0xFF000000);
-      }
+      this.applyInfo(row, info);
       const unreadObj: Object | undefined = tp['unread_count'];
       row.unreadCount = typeof unreadObj === 'number' ? unreadObj as number : 0;
       const lastMsgObj: Object | undefined = tp['last_message'];

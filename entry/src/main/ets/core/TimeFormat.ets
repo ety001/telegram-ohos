@@ -76,6 +76,42 @@ export class TimeFormat {
     return `${ampm}${hour12}:${TimeFormat.pad2(date.getMinutes())}`;
   }
 
+  /** unix 秒 → 24 小时制 HH:mm（补零；在线时间等场景）；非法时间返回空串 */
+  static formatClock24(unixSeconds: number): string {
+    if (!TimeFormat.isValid(unixSeconds)) {
+      return '';
+    }
+    const date: Date = new Date(unixSeconds * 1000);
+    return `${TimeFormat.pad2(date.getHours())}:${TimeFormat.pad2(date.getMinutes())}`;
+  }
+
+  /** unix 秒 → 「今天 HH:mm / 昨天 / M月d日」（24 小时制，最后见于等场景）；非法时间返回空串 */
+  static formatRelative24(unixSeconds: number, nowMs: number): string {
+    if (!TimeFormat.isValid(unixSeconds)) {
+      return '';
+    }
+    const date: Date = new Date(unixSeconds * 1000);
+    const now: Date = new Date(nowMs);
+    const dayDiff: number = TimeFormat.dayDiff(date, now);
+    if (dayDiff === 0) {
+      return TimeFormat.formatClock24(unixSeconds);
+    }
+    if (dayDiff === 1) {
+      return '昨天';
+    }
+    return `${date.getMonth() + 1}月${date.getDate()}日`;
+  }
+
+  /** unix 秒 → YYYY-MM-DD HH:mm（已读时间等完整时间戳）；非法时间返回空串 */
+  static formatDateTime(unixSeconds: number): string {
+    if (!TimeFormat.isValid(unixSeconds)) {
+      return '';
+    }
+    const d: Date = new Date(unixSeconds * 1000);
+    const datePart: string = `${d.getFullYear()}-${TimeFormat.pad2(d.getMonth() + 1)}-${TimeFormat.pad2(d.getDate())}`;
+    return `${datePart} ${TimeFormat.pad2(d.getHours())}:${TimeFormat.pad2(d.getMinutes())}`;
+  }
+
   /** 消息所属「天」的 key（当天零点毫秒，同天消息共用一个分组头） */
   static dayKeyOf(unixSeconds: number): number {
     if (!TimeFormat.isValid(unixSeconds)) {
