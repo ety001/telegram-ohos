@@ -58,6 +58,7 @@ import { InputPanel, PanelKind } from './InputPanel';
 import { StickerStore } from '../core/StickerStore';
 import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter } from '../core/TdUpdateRouter';
+import { TdJson } from '../core/TdJson';
 
 /** 全屏媒体覆盖层类型（'' = 关闭） */
 class OverlayKind {
@@ -1058,12 +1059,12 @@ export struct ChatPanel {
         const hits: Array<SearchHit> = new Array<SearchHit>();
         for (const message of messages) {
           const hit: SearchHit = new SearchHit();
-          hit.messageId = ChatPanel.readNumber(message, TdField.ID);
+          hit.messageId = TdJson.readNumber(message, TdField.ID);
           if (hit.messageId === 0) {
             continue;
           }
           hit.preview = MessageContent.previewTextOf(message);
-          const dateSeconds: number = ChatPanel.readNumber(message, TdField.DATE);
+          const dateSeconds: number = TdJson.readNumber(message, TdField.DATE);
           hit.timeText = TimeFormat.formatChatListTime(dateSeconds, Date.now());
           hit.isOutgoing = message[TdField.IS_OUTGOING] === true;
           hits.push(hit);
@@ -1103,8 +1104,8 @@ export struct ChatPanel {
           return;
         }
         const typeObj: Object | undefined = update['@type'];
-        const chatId: number = ChatPanel.readNumber(update, TdField.CHAT_ID);
-        const id: number = ChatPanel.readNumber(update, TdField.ID);
+        const chatId: number = TdJson.readNumber(update, TdField.CHAT_ID);
+        const id: number = TdJson.readNumber(update, TdField.ID);
         if (typeObj === TdUpdate.FOUND_MESSAGE || (chatId === this.chatId && id > 0)) {
           this.jumpToMessage(id);
           return;
@@ -1873,7 +1874,7 @@ export struct ChatPanel {
     const bubble: MessageBubbleModel | null = this.findBubbleModel(messageId);
     const original: string = bubble !== null ? (bubble.text.length > 0 ? bubble.text : bubble.caption) : '';
     this.editIsCaption = original.length > 0 && bubble !== null && bubble.text.length === 0;
-    const content: Record<string, Object> | null = ChatPanel.asRecord(message[TdField.CONTENT]);
+    const content: Record<string, Object> | null = TdJson.asRecord(message[TdField.CONTENT]);
     this.editShowAbove = MessageContent.showCaptionAboveOf(content);
     this.editMessageId = messageId;
     const clipped: string = original.length > 40 ? `${original.slice(0, 40)}…` : original;
@@ -1924,7 +1925,7 @@ export struct ChatPanel {
     if (chat === undefined) {
       return defaults;
     }
-    const avail: Record<string, Object> | null = ChatPanel.asRecord(chat[TdField.AVAILABLE_REACTIONS]);
+    const avail: Record<string, Object> | null = TdJson.asRecord(chat[TdField.AVAILABLE_REACTIONS]);
     if (avail === null) {
       return defaults;
     }
@@ -1935,7 +1936,7 @@ export struct ChatPanel {
         const list: Array<Object> = listObj as Array<Object>;
         const out: Array<string> = new Array<string>();
         for (const item of list) {
-          const reaction: Record<string, Object> | null = ChatPanel.asRecord(item);
+          const reaction: Record<string, Object> | null = TdJson.asRecord(item);
           if (reaction === null) {
             continue;
           }
@@ -2084,15 +2085,15 @@ export struct ChatPanel {
             if (ids.length >= 6) {
               break;
             }
-            const member: Record<string, Object> | null = ChatPanel.asRecord(item);
+            const member: Record<string, Object> | null = TdJson.asRecord(item);
             if (member === null) {
               continue;
             }
-            const sender: Record<string, Object> | null = ChatPanel.asRecord(member[TdField.MEMBER_ID]);
+            const sender: Record<string, Object> | null = TdJson.asRecord(member[TdField.MEMBER_ID]);
             if (sender === null || sender['@type'] !== TdType.MESSAGE_SENDER_USER) {
               continue;
             }
-            const uid: number = ChatPanel.readNumber(sender, TdField.USER_ID);
+            const uid: number = TdJson.readNumber(sender, TdField.USER_ID);
             if (uid === 0) {
               continue;
             }
@@ -2616,7 +2617,7 @@ export struct ChatPanel {
     }
     // 未读分隔线（M7-E）：会话有未读且窗口内存在 id > 已读游标的正数消息 → 首条前插分隔条
     const chat: Record<string, Object> | undefined = ChatListStore.getInstance().getChat(this.chatId);
-    const lastReadInbox: number = chat === undefined ? 0 : ChatPanel.readNumber(chat, TdField.LAST_READ_INBOX_MESSAGE_ID);
+    const lastReadInbox: number = chat === undefined ? 0 : TdJson.readNumber(chat, TdField.LAST_READ_INBOX_MESSAGE_ID);
     const unreadCount: number = ChatListStore.getInstance().getUnreadCount(this.chatId);
     this.showUnreadDivider = false;
     let dividerInserted = false;
@@ -2767,16 +2768,16 @@ export struct ChatPanel {
   private buildBubble(message: Record<string, Object>): MessageBubbleModel {
     const store: MessageStore = MessageStore.getInstance();
     const bubble: MessageBubbleModel = new MessageBubbleModel();
-    bubble.messageId = ChatPanel.readNumber(message, TdField.ID);
+    bubble.messageId = TdJson.readNumber(message, TdField.ID);
     bubble.chatId = this.chatId;
     bubble.isOutgoing = message[TdField.IS_OUTGOING] === true;
     this.attachSender(bubble, message);
-    bubble.dateSeconds = ChatPanel.readNumber(message, TdField.DATE);
+    bubble.dateSeconds = TdJson.readNumber(message, TdField.DATE);
     bubble.timeText = TimeFormat.formatTime(bubble.dateSeconds);
     bubble.dayKey = TimeFormat.dayKeyOf(bubble.dateSeconds);
     bubble.text = ChatPanel.extractText(message);
     // M5 富文本：messageText 的 entities 切片 + 样式指纹（气泡重建键用）
-    const content: Record<string, Object> | null = ChatPanel.asRecord(message[TdField.CONTENT]);
+    const content: Record<string, Object> | null = TdJson.asRecord(message[TdField.CONTENT]);
     bubble.segments = ChatPanel.extractSegments(content, TdField.TEXT);
     this.attachMedia(bubble, message);
     // F05：投票投影（mediaKind 恒 NONE；poll 非空时气泡走 pollBubble 分支）
@@ -2790,7 +2791,7 @@ export struct ChatPanel {
     bubble.contact = MessageContent.contactOf(message);
     this.attachReplyInfo(bubble, message);
     // M6-3：已编辑标记（edit_date）与转发来源标签（forward_info.origin）
-    bubble.edited = ChatPanel.readNumber(message, TdField.EDIT_DATE) > 0;
+    bubble.edited = TdJson.readNumber(message, TdField.EDIT_DATE) > 0;
     bubble.forwarded = MessageContent.isForwarded(message);
     bubble.forwardFrom = MessageContent.forwardFromNameOf(message);
     // M7-D1：reactions 投影（interaction_info.reactions.messageReactions.reactions，
@@ -2810,7 +2811,7 @@ export struct ChatPanel {
     }
     bubble.highlighted = this.highlightMessageId !== 0 && bubble.messageId === this.highlightMessageId;
     bubble.styleKey = `${RichText.fingerprint(bubble.segments)}_${RichText.fingerprint(bubble.captionSegments)}`;
-    const state: Record<string, Object> | null = ChatPanel.asRecord(message[TdField.SENDING_STATE]);
+    const state: Record<string, Object> | null = TdJson.asRecord(message[TdField.SENDING_STATE]);
     if (state !== null) {
       const type: Object | undefined = state[TdField.TYPE];
       if (type === TdSendingState.PENDING) {
@@ -2818,7 +2819,7 @@ export struct ChatPanel {
       } else if (type === TdSendingState.FAILED) {
         bubble.sendState = BubbleSendState.FAILED;
         bubble.canRetry = state[TdField.CAN_RETRY] !== false;
-        const error: Record<string, Object> | null = ChatPanel.asRecord(state[TdField.ERROR]);
+        const error: Record<string, Object> | null = TdJson.asRecord(state[TdField.ERROR]);
         if (error !== null) {
           const msg: Object | undefined = error[TdField.MESSAGE];
           if (typeof msg === 'string') {
@@ -2841,7 +2842,7 @@ export struct ChatPanel {
    * 提取失败（缺 file/尺寸）一律降级为占位文案——占位不崩溃。
    */
   private attachMedia(bubble: MessageBubbleModel, message: Record<string, Object>): void {
-    const content: Record<string, Object> | null = ChatPanel.asRecord(message[TdField.CONTENT]);
+    const content: Record<string, Object> | null = TdJson.asRecord(message[TdField.CONTENT]);
     if (content === null) {
       return;
     }
@@ -3016,11 +3017,11 @@ export struct ChatPanel {
 
   /** reactions 投影（M7-D1）：emoji/计数/chosen 三并排数组 + 自己已选 emoji */
   private static attachReactions(bubble: MessageBubbleModel, message: Record<string, Object>): void {
-    const info: Record<string, Object> | null = ChatPanel.asRecord(message[TdField.INTERACTION_INFO]);
+    const info: Record<string, Object> | null = TdJson.asRecord(message[TdField.INTERACTION_INFO]);
     if (info === null) {
       return;
     }
-    const wrapper: Record<string, Object> | null = ChatPanel.asRecord(info[TdField.REACTIONS]);
+    const wrapper: Record<string, Object> | null = TdJson.asRecord(info[TdField.REACTIONS]);
     if (wrapper === null) {
       return;
     }
@@ -3034,11 +3035,11 @@ export struct ChatPanel {
     const chosen: Array<boolean> = new Array<boolean>();
     let myChosen: string = '';
     for (const item of list) {
-      const reaction: Record<string, Object> | null = ChatPanel.asRecord(item);
+      const reaction: Record<string, Object> | null = TdJson.asRecord(item);
       if (reaction === null) {
         continue;
       }
-      const type: Record<string, Object> | null = ChatPanel.asRecord(reaction[TdField.REACTION_TYPE]);
+      const type: Record<string, Object> | null = TdJson.asRecord(reaction[TdField.REACTION_TYPE]);
       if (type === null || type['@type'] !== TdType.REACTION_TYPE_EMOJI) {
         continue; // customEmoji v1 跳过
       }
@@ -3048,7 +3049,7 @@ export struct ChatPanel {
         continue;
       }
       emojis.push(emoji);
-      counts.push(ChatPanel.readNumber(reaction, TdField.TOTAL_COUNT));
+      counts.push(TdJson.readNumber(reaction, TdField.TOTAL_COUNT));
       const isChosen: boolean = reaction[TdField.IS_CHOSEN] === true;
       chosen.push(isChosen);
       if (isChosen) {
@@ -3097,15 +3098,15 @@ export struct ChatPanel {
       return;
     }
     // 群聊：sender_id 解析
-    const sender: Record<string, Object> | null = ChatPanel.asRecord(message[TdField.SENDER_ID]);
+    const sender: Record<string, Object> | null = TdJson.asRecord(message[TdField.SENDER_ID]);
     let senderId: number = 0;
     let isUserSender: boolean = true;
     if (sender !== null) {
       const typeObj: Object | undefined = sender[TdField.TYPE];
       if (typeObj === TdType.MESSAGE_SENDER_USER) {
-        senderId = ChatPanel.readNumber(sender, TdField.USER_ID);
+        senderId = TdJson.readNumber(sender, TdField.USER_ID);
       } else if (typeObj === TdType.MESSAGE_SENDER_CHAT) {
-        senderId = ChatPanel.readNumber(sender, TdField.CHAT_ID);
+        senderId = TdJson.readNumber(sender, TdField.CHAT_ID);
         isUserSender = false;
       }
     }
@@ -3129,7 +3130,7 @@ export struct ChatPanel {
 
   /** messageText 纯文本提取（content.text.text；视图渲染用切片见 extractSegments） */
   private static extractText(message: Record<string, Object>): string {
-    const content: Record<string, Object> | null = ChatPanel.asRecord(message[TdField.CONTENT]);
+    const content: Record<string, Object> | null = TdJson.asRecord(message[TdField.CONTENT]);
     if (content === null) {
       return '';
     }
@@ -3137,7 +3138,7 @@ export struct ChatPanel {
     if (type !== TdMessageContent.TEXT) {
       return '';
     }
-    const formatted: Record<string, Object> | null = ChatPanel.asRecord(content[TdField.TEXT]);
+    const formatted: Record<string, Object> | null = TdJson.asRecord(content[TdField.TEXT]);
     if (formatted === null) {
       return '';
     }
@@ -3155,25 +3156,11 @@ export struct ChatPanel {
     if (content === null) {
       return [];
     }
-    const formatted: Record<string, Object> | null = ChatPanel.asRecord(content[field]);
+    const formatted: Record<string, Object> | null = TdJson.asRecord(content[field]);
     if (formatted === null) {
       return [];
     }
     return RichText.parse(formatted);
   }
 
-  private static readNumber(source: Record<string, Object>, field: string): number {
-    const value: Object | undefined = source[field];
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
-    }
-    return 0;
-  }
-
-  private static asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, Object>;
-    }
-    return null;
-  }
 }

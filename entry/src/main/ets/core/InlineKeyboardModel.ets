@@ -13,6 +13,7 @@
  * （decode 再 encode 会破坏二进制 payload，机器人侧校验必失败）。
  */
 import { TdField } from './TdConstants';
+import { TdJson } from './TdJson';
 
 /** 按钮动作类型 */
 export class BotButtonKind {
@@ -43,7 +44,7 @@ export class InlineKeyboardModel {
   static readonly MAX_COLS: number = 8;
 
   static of(message: Record<string, Object>): InlineKeyboardModel | null {
-    const markup: Record<string, Object> | null = InlineKeyboardModel.asRecord(message[TdField.REPLY_MARKUP]);
+    const markup: Record<string, Object> | null = TdJson.asRecord(message[TdField.REPLY_MARKUP]);
     if (markup === null) {
       return null;
     }
@@ -64,7 +65,7 @@ export class InlineKeyboardModel {
       const cells: Array<Object> = rowObj as Array<Object>;
       const line: Array<BotButton> = [];
       for (let j = 0; j < cells.length && line.length < InlineKeyboardModel.MAX_COLS; j++) {
-        const btn: BotButton | null = InlineKeyboardModel.parseButton(InlineKeyboardModel.asRecord(cells[j]));
+        const btn: BotButton | null = InlineKeyboardModel.parseButton(TdJson.asRecord(cells[j]));
         if (btn !== null) {
           line.push(btn);
         }
@@ -89,7 +90,7 @@ export class InlineKeyboardModel {
     btn.text = text;
     // 注意：按钮的动作对象在 **'type' 键**下（raw['@type'] 是按钮类名 'inlineKeyboardButton'，
     // 早期写成 raw[TdField.TYPE] 会让所有按钮都判成"暂不支持"，实测 toast 才暴露）
-    const type: Record<string, Object> | null = InlineKeyboardModel.asRecord(raw['type']);
+    const type: Record<string, Object> | null = TdJson.asRecord(raw['type']);
     const typeName: string = type === null ? '' : InlineKeyboardModel.str(type, TdField.TYPE);
     if (typeName === 'inlineKeyboardButtonTypeCallback') {
       btn.kind = BotButtonKind.CALLBACK;
@@ -128,10 +129,4 @@ export class InlineKeyboardModel {
     return typeof v === 'string' ? v : '';
   }
 
-  private static asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (value === undefined || value === null || typeof value !== 'object') {
-      return null;
-    }
-    return value as Record<string, Object>;
-  }
 }

@@ -22,6 +22,7 @@ import { LocationModel, ContactModel } from './PlaceModel';
 import { WebPageModel } from './WebPageModel';
 import { ChatListStore } from './ChatListStore';
 import { UserStore } from './UserStore';
+import { TdJson } from './TdJson';
 
 /** photoSize 投影（保留原 file 对象引用：FileDownloadStore.trackFile 需要完整 local 状态做种子） */
 class PhotoSizeInfo {
@@ -192,15 +193,15 @@ export class MessageContent {
    * 拿不到用户/标题时退化为不含专名的通用句式（**不要**显示成「不支持的消息」）。
    */
   static serviceTextOf(message: Record<string, Object>): string {
-    const content: Record<string, Object> | null = MessageContent.asRecord(message[TdField.CONTENT]);
+    const content: Record<string, Object> | null = TdJson.asRecord(message[TdField.CONTENT]);
     if (content === null) {
       return '';
     }
-    const type: string = MessageContent.readString(content, TdField.TYPE);
+    const type: string = TdJson.readString(content, TdField.TYPE);
     if (!MessageContent.SERVICE_TYPES.has(type)) {
       return ''; // 非服务消息：绝不能落到「服务消息」兜底，否则所有消息都会变居中提示条
     }
-    const title: string = MessageContent.readString(content, 'title');
+    const title: string = TdJson.readString(content, 'title');
     const users: UserStore = UserStore.getInstance();
     if (type === 'messageBasicGroupChatCreate') {
       return title.length > 0 ? `群组「${title}」已创建` : '群组已创建';
@@ -234,7 +235,7 @@ export class MessageContent {
       return '通过申请加入';
     }
     if (type === 'messageChatDeleteMember') {
-      const userId: number = MessageContent.readNumber(content, 'user_id');
+      const userId: number = TdJson.readNumber(content, 'user_id');
       return userId !== 0 ? `${users.displayName(userId)} 离开了群组` : '成员离开了群组';
     }
     if (type === 'messageChatUpgradeTo' || type === 'messageChatUpgradeFrom') {
@@ -244,21 +245,21 @@ export class MessageContent {
       return '已置顶一条消息';
     }
     if (type === 'messageChatSetMessageAutoDeleteTime') {
-      const secs: number = MessageContent.readNumber(content, 'message_auto_delete_time');
+      const secs: number = TdJson.readNumber(content, 'message_auto_delete_time');
       if (secs <= 0) {
         return '已关闭自动删除消息';
       }
       return secs >= 86400 ? '已开启自动删除消息（1 天）' : '已开启自动删除消息';
     }
     if (type === 'messageChatSetTheme') {
-      const name: string = MessageContent.readString(content, 'theme_name');
+      const name: string = TdJson.readString(content, 'theme_name');
       return name.length > 0 ? `聊天主题已改为「${name}」` : '聊天主题已恢复默认';
     }
     if (type === 'messageContactRegistered') {
       return '联系人已加入 Telegram';
     }
     if (type === 'messageCustomServiceAction') {
-      const text: string = MessageContent.readString(content, 'text');
+      const text: string = TdJson.readString(content, 'text');
       return text.length > 0 ? text : '服务消息';
     }
     if (type === 'messageScreenshotTaken') {
@@ -333,7 +334,7 @@ export class MessageContent {
 
   /** messagePhoto → 图片信息（选中尺寸 + minithumbnail）；非 photo 或无可用尺寸返回 null */
   static extractPhoto(content: Record<string, Object>): PhotoInfo | null {
-    const photo: Record<string, Object> | null = MessageContent.asRecord(content[TdField.PHOTO]);
+    const photo: Record<string, Object> | null = TdJson.asRecord(content[TdField.PHOTO]);
     if (photo === null) {
       return null;
     }
@@ -348,19 +349,19 @@ export class MessageContent {
     let best: PhotoSizeInfo | null = null;
     let smallest: PhotoSizeInfo | null = null;
     for (const item of sizes) {
-      const size: Record<string, Object> | null = MessageContent.asRecord(item);
+      const size: Record<string, Object> | null = TdJson.asRecord(item);
       if (size === null) {
         continue;
       }
-      const file: Record<string, Object> | null = MessageContent.asRecord(size[TdField.PHOTO]);
-      const fileId: number = file === null ? 0 : MessageContent.readNumber(file, TdField.ID);
+      const file: Record<string, Object> | null = TdJson.asRecord(size[TdField.PHOTO]);
+      const fileId: number = file === null ? 0 : TdJson.readNumber(file, TdField.ID);
       if (fileId === 0) {
         continue; // 空占位 size（width=0 的 "t" 档）防御跳过
       }
       const candidate: PhotoSizeInfo = new PhotoSizeInfo();
       candidate.fileId = fileId;
-      candidate.width = MessageContent.readNumber(size, TdField.WIDTH);
-      candidate.height = MessageContent.readNumber(size, TdField.HEIGHT);
+      candidate.width = TdJson.readNumber(size, TdField.WIDTH);
+      candidate.height = TdJson.readNumber(size, TdField.HEIGHT);
       candidate.file = file;
       if (smallest === null || candidate.width < smallest.width) {
         smallest = candidate;
@@ -377,9 +378,9 @@ export class MessageContent {
 
   /** messageVideo / messageVideoNote → 视频信息；非视频或 file id 缺失返回 null */
   static extractVideo(content: Record<string, Object>): VideoInfo | null {
-    const video: Record<string, Object> | null = MessageContent.asRecord(content[TdField.VIDEO]);
+    const video: Record<string, Object> | null = TdJson.asRecord(content[TdField.VIDEO]);
     if (video === null) {
-      const note: Record<string, Object> | null = MessageContent.asRecord(content[TdField.VIDEO_NOTE]);
+      const note: Record<string, Object> | null = TdJson.asRecord(content[TdField.VIDEO_NOTE]);
       if (note === null) {
         return null;
       }
@@ -389,30 +390,30 @@ export class MessageContent {
   }
 
   private static videoInfoOf(video: Record<string, Object>): VideoInfo | null {
-    const videoFile: Record<string, Object> | null = MessageContent.asRecord(video[TdField.VIDEO]);
+    const videoFile: Record<string, Object> | null = TdJson.asRecord(video[TdField.VIDEO]);
     if (videoFile === null) {
       return null;
     }
     const info: VideoInfo = new VideoInfo();
-    info.fileId = MessageContent.readNumber(videoFile, TdField.ID);
+    info.fileId = TdJson.readNumber(videoFile, TdField.ID);
     if (info.fileId === 0) {
       return null;
     }
     info.videoFile = videoFile;
-    info.fileName = MessageContent.readString(video, TdField.FILE_NAME);
-    info.mimeType = MessageContent.readString(video, TdField.MIME_TYPE);
-    info.durationSeconds = MessageContent.readNumber(video, TdField.DURATION);
-    info.width = MessageContent.readNumber(video, TdField.WIDTH);
-    info.height = MessageContent.readNumber(video, TdField.HEIGHT);
+    info.fileName = TdJson.readString(video, TdField.FILE_NAME);
+    info.mimeType = TdJson.readString(video, TdField.MIME_TYPE);
+    info.durationSeconds = TdJson.readNumber(video, TdField.DURATION);
+    info.width = TdJson.readNumber(video, TdField.WIDTH);
+    info.height = TdJson.readNumber(video, TdField.HEIGHT);
     info.miniData = MessageContent.miniDataOf(video[TdField.MINITHUMBNAIL]);
-    const thumb: Record<string, Object> | null = MessageContent.asRecord(video[TdField.THUMBNAIL]);
+    const thumb: Record<string, Object> | null = TdJson.asRecord(video[TdField.THUMBNAIL]);
     if (thumb !== null) {
-      const thumbFile: Record<string, Object> | null = MessageContent.asRecord(thumb[TdField.FILE]);
+      const thumbFile: Record<string, Object> | null = TdJson.asRecord(thumb[TdField.FILE]);
       if (thumbFile !== null) {
         info.thumbFile = thumbFile;
-        info.thumbFileId = MessageContent.readNumber(thumbFile, TdField.ID);
-        info.thumbWidth = MessageContent.readNumber(thumb, TdField.WIDTH);
-        info.thumbHeight = MessageContent.readNumber(thumb, TdField.HEIGHT);
+        info.thumbFileId = TdJson.readNumber(thumbFile, TdField.ID);
+        info.thumbWidth = TdJson.readNumber(thumb, TdField.WIDTH);
+        info.thumbHeight = TdJson.readNumber(thumb, TdField.HEIGHT);
       }
     }
     return info;
@@ -420,41 +421,41 @@ export class MessageContent {
 
   /** messageDocument → 文件信息；缺 file 返回 null */
   static extractDocument(content: Record<string, Object>): DocumentInfo | null {
-    const document: Record<string, Object> | null = MessageContent.asRecord(content[TdField.DOCUMENT]);
+    const document: Record<string, Object> | null = TdJson.asRecord(content[TdField.DOCUMENT]);
     if (document === null) {
       return null;
     }
-    const docFile: Record<string, Object> | null = MessageContent.asRecord(document[TdField.DOCUMENT]);
+    const docFile: Record<string, Object> | null = TdJson.asRecord(document[TdField.DOCUMENT]);
     if (docFile === null) {
       return null;
     }
     const info: DocumentInfo = new DocumentInfo();
-    info.fileId = MessageContent.readNumber(docFile, TdField.ID);
+    info.fileId = TdJson.readNumber(docFile, TdField.ID);
     if (info.fileId === 0) {
       return null;
     }
     info.docFile = docFile;
-    info.fileName = MessageContent.readString(document, TdField.FILE_NAME);
-    info.mimeType = MessageContent.readString(document, TdField.MIME_TYPE);
-    const exact: number = MessageContent.readNumber(docFile, TdField.SIZE);
-    const expected: number = MessageContent.readNumber(docFile, TdField.EXPECTED_SIZE);
+    info.fileName = TdJson.readString(document, TdField.FILE_NAME);
+    info.mimeType = TdJson.readString(document, TdField.MIME_TYPE);
+    const exact: number = TdJson.readNumber(docFile, TdField.SIZE);
+    const expected: number = TdJson.readNumber(docFile, TdField.EXPECTED_SIZE);
     info.sizeBytes = exact > 0 ? exact : expected;
     return info;
   }
 
   /** messageVoiceNote → 时长（无 voice_note 返回 null） */
   static extractVoice(content: Record<string, Object>): VoiceInfo | null {
-    const note: Record<string, Object> | null = MessageContent.asRecord(content[TdField.VOICE_NOTE]);
+    const note: Record<string, Object> | null = TdJson.asRecord(content[TdField.VOICE_NOTE]);
     if (note === null) {
       return null;
     }
     const info: VoiceInfo = new VoiceInfo();
-    info.durationSeconds = MessageContent.readNumber(note, TdField.DURATION);
-    info.waveform = MessageContent.readString(note, TdField.WAVEFORM);
+    info.durationSeconds = TdJson.readNumber(note, TdField.DURATION);
+    info.waveform = TdJson.readString(note, TdField.WAVEFORM);
     info.isListened = content[TdField.IS_LISTENED] === true || content[TdField.IS_LISTENED] === undefined;
-    info.voiceFile = MessageContent.asRecord(note[TdField.VOICE]);
+    info.voiceFile = TdJson.asRecord(note[TdField.VOICE]);
     if (info.voiceFile !== null) {
-      info.voiceFileId = MessageContent.readNumber(info.voiceFile, TdField.ID);
+      info.voiceFileId = TdJson.readNumber(info.voiceFile, TdField.ID);
     }
     MessageContent.fillTranscript(info, note['speech_recognition_result']);
     return info;
@@ -462,17 +463,17 @@ export class MessageContent {
 
   /** F13：把 speechRecognitionResultXxx 投影成 transcriptState/transcript */
   private static fillTranscript(info: VoiceInfo, raw: Object | undefined): void {
-    const result: Record<string, Object> | null = MessageContent.asRecord(raw);
+    const result: Record<string, Object> | null = TdJson.asRecord(raw);
     if (result === null) {
       return;
     }
-    const type: string = MessageContent.readString(result, TdField.TYPE);
+    const type: string = TdJson.readString(result, TdField.TYPE);
     if (type === 'speechRecognitionResultPending') {
       info.transcriptState = 'pending';
-      info.transcript = MessageContent.readString(result, 'partial_text');
+      info.transcript = TdJson.readString(result, 'partial_text');
     } else if (type === 'speechRecognitionResultText') {
       info.transcriptState = 'text';
-      info.transcript = MessageContent.readString(result, TdField.TEXT);
+      info.transcript = TdJson.readString(result, TdField.TEXT);
     } else if (type === 'speechRecognitionResultError') {
       info.transcriptState = 'error';
       info.transcript = '';
@@ -481,75 +482,75 @@ export class MessageContent {
 
   /** messageAudio → 音频信息（M6-6；audio.audio file 供下载种子） */
   static extractAudio(content: Record<string, Object>): AudioInfo | null {
-    const audio: Record<string, Object> | null = MessageContent.asRecord(content[TdField.AUDIO]);
+    const audio: Record<string, Object> | null = TdJson.asRecord(content[TdField.AUDIO]);
     if (audio === null) {
       return null;
     }
     const info: AudioInfo = new AudioInfo();
-    info.durationSeconds = MessageContent.readNumber(audio, TdField.DURATION);
-    info.title = MessageContent.readString(audio, TdField.TITLE);
-    info.performer = MessageContent.readString(audio, TdField.PERFORMER);
-    info.fileName = MessageContent.readString(audio, TdField.FILE_NAME);
-    info.audioFile = MessageContent.asRecord(audio[TdField.AUDIO]);
+    info.durationSeconds = TdJson.readNumber(audio, TdField.DURATION);
+    info.title = TdJson.readString(audio, TdField.TITLE);
+    info.performer = TdJson.readString(audio, TdField.PERFORMER);
+    info.fileName = TdJson.readString(audio, TdField.FILE_NAME);
+    info.audioFile = TdJson.asRecord(audio[TdField.AUDIO]);
     if (info.audioFile !== null) {
-      info.audioFileId = MessageContent.readNumber(info.audioFile, TdField.ID);
+      info.audioFileId = TdJson.readNumber(info.audioFile, TdField.ID);
     }
     return info;
   }
 
   /** messageAnimation → 基本信息（M5 占位 / M6-7 GIF 直渲与播放扩展） */
   static extractAnimation(content: Record<string, Object>): AnimationInfo | null {
-    const animation: Record<string, Object> | null = MessageContent.asRecord(content[TdField.ANIMATION]);
+    const animation: Record<string, Object> | null = TdJson.asRecord(content[TdField.ANIMATION]);
     if (animation === null) {
       return null;
     }
     const info: AnimationInfo = new AnimationInfo();
-    info.fileName = MessageContent.readString(animation, TdField.FILE_NAME);
-    info.width = MessageContent.readNumber(animation, TdField.WIDTH);
-    info.height = MessageContent.readNumber(animation, TdField.HEIGHT);
-    info.mimeType = MessageContent.readString(animation, TdField.MIME_TYPE);
-    const mini: Record<string, Object> | null = MessageContent.asRecord(animation[TdField.MINITHUMBNAIL]);
+    info.fileName = TdJson.readString(animation, TdField.FILE_NAME);
+    info.width = TdJson.readNumber(animation, TdField.WIDTH);
+    info.height = TdJson.readNumber(animation, TdField.HEIGHT);
+    info.mimeType = TdJson.readString(animation, TdField.MIME_TYPE);
+    const mini: Record<string, Object> | null = TdJson.asRecord(animation[TdField.MINITHUMBNAIL]);
     if (mini !== null) {
-      info.miniData = MessageContent.readString(mini, TdField.DATA);
+      info.miniData = TdJson.readString(mini, TdField.DATA);
     }
-    const thumb: Record<string, Object> | null = MessageContent.asRecord(animation[TdField.THUMBNAIL]);
+    const thumb: Record<string, Object> | null = TdJson.asRecord(animation[TdField.THUMBNAIL]);
     if (thumb !== null) {
-      info.thumbFile = MessageContent.asRecord(thumb[TdField.FILE]);
+      info.thumbFile = TdJson.asRecord(thumb[TdField.FILE]);
       if (info.thumbFile !== null) {
-        info.thumbFileId = MessageContent.readNumber(info.thumbFile, TdField.ID);
+        info.thumbFileId = TdJson.readNumber(info.thumbFile, TdField.ID);
       }
     }
-    info.animFile = MessageContent.asRecord(animation[TdField.ANIMATION]);
+    info.animFile = TdJson.asRecord(animation[TdField.ANIMATION]);
     if (info.animFile !== null) {
-      info.animFileId = MessageContent.readNumber(info.animFile, TdField.ID);
+      info.animFileId = TdJson.readNumber(info.animFile, TdField.ID);
     }
     return info;
   }
 
   /** messageSticker → 贴纸信息（M6-7） */
   static extractSticker(content: Record<string, Object>): StickerInfo | null {
-    const sticker: Record<string, Object> | null = MessageContent.asRecord(content[TdField.STICKER]);
+    const sticker: Record<string, Object> | null = TdJson.asRecord(content[TdField.STICKER]);
     if (sticker === null) {
       return null;
     }
     const info: StickerInfo = new StickerInfo();
-    info.width = MessageContent.readNumber(sticker, TdField.WIDTH);
-    info.height = MessageContent.readNumber(sticker, TdField.HEIGHT);
-    info.emoji = MessageContent.readString(sticker, TdField.EMOJI);
-    const format: Record<string, Object> | null = MessageContent.asRecord(sticker[TdField.FORMAT]);
+    info.width = TdJson.readNumber(sticker, TdField.WIDTH);
+    info.height = TdJson.readNumber(sticker, TdField.HEIGHT);
+    info.emoji = TdJson.readString(sticker, TdField.EMOJI);
+    const format: Record<string, Object> | null = TdJson.asRecord(sticker[TdField.FORMAT]);
     if (format !== null) {
       const typeObj: Object | undefined = format[TdField.TYPE];
       info.formatType = typeof typeObj === 'string' ? typeObj : '';
     }
-    info.stickerFile = MessageContent.asRecord(sticker[TdField.STICKER]);
+    info.stickerFile = TdJson.asRecord(sticker[TdField.STICKER]);
     if (info.stickerFile !== null) {
-      info.stickerFileId = MessageContent.readNumber(info.stickerFile, TdField.ID);
+      info.stickerFileId = TdJson.readNumber(info.stickerFile, TdField.ID);
     }
-    const thumb: Record<string, Object> | null = MessageContent.asRecord(sticker[TdField.THUMBNAIL]);
+    const thumb: Record<string, Object> | null = TdJson.asRecord(sticker[TdField.THUMBNAIL]);
     if (thumb !== null) {
-      info.thumbFile = MessageContent.asRecord(thumb[TdField.FILE]);
+      info.thumbFile = TdJson.asRecord(thumb[TdField.FILE]);
       if (info.thumbFile !== null) {
-        info.thumbFileId = MessageContent.readNumber(info.thumbFile, TdField.ID);
+        info.thumbFileId = TdJson.readNumber(info.thumbFile, TdField.ID);
       }
     }
     return info;
@@ -557,11 +558,11 @@ export class MessageContent {
 
   /** photo/video/document 的 caption 纯文本（formattedText.text；无则空串） */
   static extractCaption(content: Record<string, Object>): string {
-    const formatted: Record<string, Object> | null = MessageContent.asRecord(content[TdField.CAPTION]);
+    const formatted: Record<string, Object> | null = TdJson.asRecord(content[TdField.CAPTION]);
     if (formatted === null) {
       return '';
     }
-    return MessageContent.readString(formatted, TdField.TEXT);
+    return TdJson.readString(formatted, TdField.TEXT);
   }
 
   /**
@@ -570,19 +571,19 @@ export class MessageContent {
    * 截断由调用方按展示位宽自定（通知 80 字 / 列表行 maxLines+ellipsis）。
    */
   static previewTextOf(message: Record<string, Object>): string {
-    const content: Record<string, Object> | null = MessageContent.asRecord(message[TdField.CONTENT]);
+    const content: Record<string, Object> | null = TdJson.asRecord(message[TdField.CONTENT]);
     if (content === null) {
       return '';
     }
     const typeObj: Object | undefined = content[TdField.TYPE];
     const type: string = typeof typeObj === 'string' ? typeObj : '';
     if (type === TdMessageContent.TEXT) {
-      const formatted: Record<string, Object> | null = MessageContent.asRecord(content[TdField.TEXT]);
+      const formatted: Record<string, Object> | null = TdJson.asRecord(content[TdField.TEXT]);
       if (formatted === null) {
         return '';
       }
       // 多行文本压成单行预览
-      return MessageContent.readString(formatted, TdField.TEXT).replace(/\s+/g, ' ').trim();
+      return TdJson.readString(formatted, TdField.TEXT).replace(/\s+/g, ' ').trim();
     }
     if (type === TdMessageContent.LOCATION || type === TdMessageContent.VENUE) {
       const place: LocationModel | null = MessageContent.locationOf(message);
@@ -684,7 +685,7 @@ export class MessageContent {
 
   /** message.reply_to → ReplyRef；非 messageReplyToMessage（story 回复等）或字段缺失返回 null */
   static replyRefOf(message: Record<string, Object>): ReplyRef | null {
-    const replyTo: Record<string, Object> | null = MessageContent.asRecord(message[TdField.REPLY_TO]);
+    const replyTo: Record<string, Object> | null = TdJson.asRecord(message[TdField.REPLY_TO]);
     if (replyTo === null) {
       return null;
     }
@@ -693,13 +694,13 @@ export class MessageContent {
       return null;
     }
     const ref: ReplyRef = new ReplyRef();
-    ref.chatId = MessageContent.readNumber(replyTo, TdField.CHAT_ID);
-    ref.messageId = MessageContent.readNumber(replyTo, TdField.MESSAGE_ID);
+    ref.chatId = TdJson.readNumber(replyTo, TdField.CHAT_ID);
+    ref.messageId = TdJson.readNumber(replyTo, TdField.MESSAGE_ID);
     if (ref.messageId === 0) {
       return null;
     }
-    ref.origin = MessageContent.asRecord(replyTo[TdField.ORIGIN]);
-    ref.content = MessageContent.asRecord(replyTo[TdField.CONTENT]);
+    ref.origin = TdJson.asRecord(replyTo[TdField.ORIGIN]);
+    ref.content = TdJson.asRecord(replyTo[TdField.CONTENT]);
     return ref;
   }
 
@@ -714,11 +715,11 @@ export class MessageContent {
     const typeObj: Object | undefined = origin[TdField.TYPE];
     const type: string = typeof typeObj === 'string' ? typeObj : '';
     if (type === TdType.MESSAGE_ORIGIN_HIDDEN_USER) {
-      const name: string = MessageContent.readString(origin, TdField.SENDER_NAME);
+      const name: string = TdJson.readString(origin, TdField.SENDER_NAME);
       return name.length > 0 ? name : fallback;
     }
     if (type === TdType.MESSAGE_ORIGIN_CHANNEL || type === TdType.MESSAGE_ORIGIN_CHAT) {
-      const title: string = ChatListStore.getInstance().getTitle(MessageContent.readNumber(origin, TdField.CHAT_ID));
+      const title: string = ChatListStore.getInstance().getTitle(TdJson.readNumber(origin, TdField.CHAT_ID));
       return title.length > 0 ? title : fallback;
     }
     return fallback;
@@ -728,16 +729,16 @@ export class MessageContent {
 
   /** 是否转发消息（forward_info 存在即渲染「转发的消息」标签，与名称可解析性无关——PR15 审计 P1-2） */
   static isForwarded(message: Record<string, Object>): boolean {
-    return MessageContent.asRecord(message[TdField.FORWARD_INFO]) !== null;
+    return TdJson.asRecord(message[TdField.FORWARD_INFO]) !== null;
   }
 
   /** 转发来源名（message.forward_info.origin；非转发或名称不可解析返回空串——标签仍显示，仅无冒号名） */
   static forwardFromNameOf(message: Record<string, Object>): string {
-    const info: Record<string, Object> | null = MessageContent.asRecord(message[TdField.FORWARD_INFO]);
+    const info: Record<string, Object> | null = TdJson.asRecord(message[TdField.FORWARD_INFO]);
     if (info === null) {
       return '';
     }
-    return MessageContent.originNameOf(MessageContent.asRecord(info[TdField.ORIGIN]), '');
+    return MessageContent.originNameOf(TdJson.asRecord(info[TdField.ORIGIN]), '');
   }
 
   /** 媒体 content 的 show_caption_above_media 透传（editMessageCaption 必填；缺失按 false） */
@@ -792,24 +793,11 @@ export class MessageContent {
   }
 
   private static miniDataOf(mini: Object | undefined): string {
-    const record: Record<string, Object> | null = MessageContent.asRecord(mini);
+    const record: Record<string, Object> | null = TdJson.asRecord(mini);
     if (record === null) {
       return '';
     }
-    return MessageContent.readString(record, TdField.DATA);
-  }
-
-  private static readNumber(source: Record<string, Object>, field: string): number {
-    const value: Object | undefined = source[field];
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
-    }
-    return 0;
-  }
-
-  private static readString(source: Record<string, Object>, field: string): string {
-    const value: Object | undefined = source[field];
-    return typeof value === 'string' ? value : '';
+    return TdJson.readString(record, TdField.DATA);
   }
 
   // ---------------- 投票（F05） ----------------
@@ -822,31 +810,31 @@ export class MessageContent {
    * 这里两处都读，取到即用。
    */
   static pollOf(message: Record<string, Object>): PollModel | null {
-    const content: Record<string, Object> | null = MessageContent.asRecord(message[TdField.CONTENT]);
+    const content: Record<string, Object> | null = TdJson.asRecord(message[TdField.CONTENT]);
     if (content === null) {
       return null;
     }
-    const poll: Record<string, Object> | null = MessageContent.asRecord(content['poll']);
+    const poll: Record<string, Object> | null = TdJson.asRecord(content['poll']);
     if (poll === null) {
       return null;
     }
     const model: PollModel = new PollModel();
     model.pollId = MessageContent.readIdText(poll, TdField.ID);
     model.question = MessageContent.formattedTextOf(poll[TdField.QUESTION]);
-    model.totalVoters = MessageContent.readNumber(poll, TdField.TOTAL_VOTER_COUNT);
-    model.isClosed = MessageContent.readBool(poll, TdField.IS_CLOSED);
+    model.totalVoters = TdJson.readNumber(poll, TdField.TOTAL_VOTER_COUNT);
+    model.isClosed = TdJson.readBool(poll, TdField.IS_CLOSED);
     const anonymous: Object | undefined = poll[TdField.IS_ANONYMOUS];
     model.isAnonymous = typeof anonymous === 'boolean' ? anonymous as boolean : true;
-    model.allowsMultiple = MessageContent.readBool(poll, TdField.ALLOWS_MULTIPLE_ANSWERS);
-    model.allowsRevoting = MessageContent.readBool(poll, TdField.ALLOWS_REVOTING);
+    model.allowsMultiple = TdJson.readBool(poll, TdField.ALLOWS_MULTIPLE_ANSWERS);
+    model.allowsRevoting = TdJson.readBool(poll, TdField.ALLOWS_REVOTING);
     model.explanation = MessageContent.formattedTextOf(poll[TdField.EXPLANATION]);
 
     // 注意：poll 的类型对象在字段 'type' 下（poll[TdField.TYPE] 是 '@type' = 'poll'，不是它）
-    const type: Record<string, Object> | null = MessageContent.asRecord(poll[TdField.POLL_TYPE_FIELD]);
+    const type: Record<string, Object> | null = TdJson.asRecord(poll[TdField.POLL_TYPE_FIELD]);
     if (type !== null) {
-      model.isQuiz = MessageContent.readString(type, TdField.TYPE) === TdType.POLL_TYPE_QUIZ;
+      model.isQuiz = TdJson.readString(type, TdField.TYPE) === TdType.POLL_TYPE_QUIZ;
       if (!model.allowsMultiple) {
-        model.allowsMultiple = MessageContent.readBool(type, TdField.ALLOWS_MULTIPLE_ANSWERS);
+        model.allowsMultiple = TdJson.readBool(type, TdField.ALLOWS_MULTIPLE_ANSWERS);
       }
       const rawCorrect: Object | undefined = type[TdField.CORRECT_OPTION_ID];
       model.correctIndex = (typeof rawCorrect === 'number' && (rawCorrect as number) >= 0)
@@ -857,15 +845,15 @@ export class MessageContent {
     if (Array.isArray(rawOptions)) {
       const options: Array<PollOptionModel> = [];
       for (const rawOption of rawOptions as Array<Object>) {
-        const option: Record<string, Object> | null = MessageContent.asRecord(rawOption);
+        const option: Record<string, Object> | null = TdJson.asRecord(rawOption);
         if (option === null) {
           continue;
         }
         const item: PollOptionModel = new PollOptionModel();
         item.text = MessageContent.formattedTextOf(option[TdField.TEXT]);
-        item.voterCount = MessageContent.readNumber(option, TdField.VOTER_COUNT);
-        item.chosen = MessageContent.readBool(option, TdField.IS_CHOSEN);
-        item.beingChosen = MessageContent.readBool(option, TdField.IS_BEING_CHOSEN);
+        item.voterCount = TdJson.readNumber(option, TdField.VOTER_COUNT);
+        item.chosen = TdJson.readBool(option, TdField.IS_CHOSEN);
+        item.beingChosen = TdJson.readBool(option, TdField.IS_BEING_CHOSEN);
         options.push(item);
       }
       model.options = options;
@@ -880,32 +868,32 @@ export class MessageContent {
    * 1.8.63：photo{small:file, big:file?}；has_large_media/show_large_media 决定大图布局。
    */
   static webPageOf(message: Record<string, Object>): WebPageModel | null {
-    const content: Record<string, Object> | null = MessageContent.asRecord(message[TdField.CONTENT]);
+    const content: Record<string, Object> | null = TdJson.asRecord(message[TdField.CONTENT]);
     if (content === null) {
       return null;
     }
     // 1.8.63 字段名 link_preview；兼容旧版 web_page
-    let page: Record<string, Object> | null = MessageContent.asRecord(content[TdField.LINK_PREVIEW]);
+    let page: Record<string, Object> | null = TdJson.asRecord(content[TdField.LINK_PREVIEW]);
     if (page === null) {
-      page = MessageContent.asRecord(content[TdField.WEB_PAGE]);
+      page = TdJson.asRecord(content[TdField.WEB_PAGE]);
     }
     if (page === null) {
       return null;
     }
     const model: WebPageModel = new WebPageModel();
-    model.url = MessageContent.readString(page, TdField.URL);
-    model.displayUrl = MessageContent.readString(page, TdField.DISPLAY_URL);
-    model.siteName = MessageContent.readString(page, TdField.SITE_NAME);
-    model.title = MessageContent.readString(page, TdField.TITLE);
+    model.url = TdJson.readString(page, TdField.URL);
+    model.displayUrl = TdJson.readString(page, TdField.DISPLAY_URL);
+    model.siteName = TdJson.readString(page, TdField.SITE_NAME);
+    model.title = TdJson.readString(page, TdField.TITLE);
     model.description = MessageContent.formattedTextOf(page[TdField.DESCRIPTION]);
-    model.hasLargeMedia = MessageContent.readBool(page, TdField.HAS_LARGE_MEDIA);
-    model.showLargeMedia = MessageContent.readBool(page, TdField.SHOW_LARGE_MEDIA);
+    model.hasLargeMedia = TdJson.readBool(page, TdField.HAS_LARGE_MEDIA);
+    model.showLargeMedia = TdJson.readBool(page, TdField.SHOW_LARGE_MEDIA);
 
     // type{@type, photo:{sizes:[{type:"m"/"x"/"y", photo:file{id}, width, height}]}}
-    const typeObj: Record<string, Object> | null = MessageContent.asRecord(page[TdField.POLL_TYPE_FIELD]);
+    const typeObj: Record<string, Object> | null = TdJson.asRecord(page[TdField.POLL_TYPE_FIELD]);
     if (typeObj !== null) {
-      model.pageType = MessageContent.readString(typeObj, TdField.TYPE);
-      const photo: Record<string, Object> | null = MessageContent.asRecord(typeObj[TdField.PHOTO]);
+      model.pageType = TdJson.readString(typeObj, TdField.TYPE);
+      const photo: Record<string, Object> | null = TdJson.asRecord(typeObj[TdField.PHOTO]);
       if (photo !== null) {
         MessageContent.pickPreviewSizes(model, photo);
       }
@@ -931,21 +919,21 @@ export class MessageContent {
     let biggestId: number = 0;
     let biggestArea: number = 0;
     for (const rawSize of rawSizes as Array<Object>) {
-      const size: Record<string, Object> | null = MessageContent.asRecord(rawSize);
+      const size: Record<string, Object> | null = TdJson.asRecord(rawSize);
       if (size === null) {
         continue;
       }
-      const file: Record<string, Object> | null = MessageContent.asRecord(size[TdField.PHOTO]);
+      const file: Record<string, Object> | null = TdJson.asRecord(size[TdField.PHOTO]);
       if (file === null) {
         continue;
       }
-      const fileId: number = MessageContent.readNumber(file, TdField.ID);
+      const fileId: number = TdJson.readNumber(file, TdField.ID);
       if (fileId === 0) {
         continue;
       }
-      const width: number = MessageContent.readNumber(size, TdField.WIDTH);
-      const height: number = MessageContent.readNumber(size, TdField.HEIGHT);
-      const kind: string = MessageContent.readString(size, TdField.POLL_TYPE_FIELD);
+      const width: number = TdJson.readNumber(size, TdField.WIDTH);
+      const height: number = TdJson.readNumber(size, TdField.HEIGHT);
+      const kind: string = TdJson.readString(size, TdField.POLL_TYPE_FIELD);
       const area: number = width * height;
       if (kind === 'm') {
         model.thumbFileId = fileId;
@@ -1001,11 +989,11 @@ export class MessageContent {
 
   /** messageLocation → LocationModel（无 venue 时为纯坐标）；非位置消息返回 null */
   static locationOf(message: Record<string, Object>): LocationModel | null {
-    const content: Record<string, Object> | null = MessageContent.asRecord(message[TdField.CONTENT]);
+    const content: Record<string, Object> | null = TdJson.asRecord(message[TdField.CONTENT]);
     if (content === null) {
       return null;
     }
-    const type: string = MessageContent.readString(content, TdField.TYPE);
+    const type: string = TdJson.readString(content, TdField.TYPE);
     const isVenue: boolean = type === TdMessageContent.VENUE;
     if (!isVenue && type !== TdMessageContent.LOCATION) {
       return null;
@@ -1013,51 +1001,51 @@ export class MessageContent {
     const model: LocationModel = new LocationModel();
     if (isVenue) {
       // messageVenue.venue{location, title, address, provider, id, type}
-      const venue: Record<string, Object> | null = MessageContent.asRecord(content[TdField.VENUE_FIELD]);
+      const venue: Record<string, Object> | null = TdJson.asRecord(content[TdField.VENUE_FIELD]);
       if (venue === null) {
         return null;
       }
-      const location: Record<string, Object> | null = MessageContent.asRecord(venue[TdField.LOCATION_FIELD]);
+      const location: Record<string, Object> | null = TdJson.asRecord(venue[TdField.LOCATION_FIELD]);
       if (location !== null) {
-        model.latitude = MessageContent.readNumber(location, TdField.LATITUDE);
-        model.longitude = MessageContent.readNumber(location, TdField.LONGITUDE);
+        model.latitude = TdJson.readNumber(location, TdField.LATITUDE);
+        model.longitude = TdJson.readNumber(location, TdField.LONGITUDE);
       }
       model.hasVenue = true;
-      model.venueTitle = MessageContent.readString(venue, TdField.TITLE);
-      model.venueAddress = MessageContent.readString(venue, TdField.ADDRESS);
-      model.venueProvider = MessageContent.readString(venue, TdField.PROVIDER);
+      model.venueTitle = TdJson.readString(venue, TdField.TITLE);
+      model.venueAddress = TdJson.readString(venue, TdField.ADDRESS);
+      model.venueProvider = TdJson.readString(venue, TdField.PROVIDER);
     } else {
       // messageLocation.location{latitude,longitude,horizontal_accuracy,heading}（直接字段，不套 venue）
-      const location: Record<string, Object> | null = MessageContent.asRecord(content[TdField.LOCATION_FIELD]);
+      const location: Record<string, Object> | null = TdJson.asRecord(content[TdField.LOCATION_FIELD]);
       if (location === null) {
         return null;
       }
-      model.latitude = MessageContent.readNumber(location, TdField.LATITUDE);
-      model.longitude = MessageContent.readNumber(location, TdField.LONGITUDE);
-      model.livePeriod = MessageContent.readNumber(content, TdField.LIVE_PERIOD);
-      model.expiresIn = MessageContent.readNumber(content, TdField.EXPIRES_IN);
+      model.latitude = TdJson.readNumber(location, TdField.LATITUDE);
+      model.longitude = TdJson.readNumber(location, TdField.LONGITUDE);
+      model.livePeriod = TdJson.readNumber(content, TdField.LIVE_PERIOD);
+      model.expiresIn = TdJson.readNumber(content, TdField.EXPIRES_IN);
     }
     return model;
   }
 
   /** messageContact → ContactModel；非联系人消息返回 null */
   static contactOf(message: Record<string, Object>): ContactModel | null {
-    const content: Record<string, Object> | null = MessageContent.asRecord(message[TdField.CONTENT]);
+    const content: Record<string, Object> | null = TdJson.asRecord(message[TdField.CONTENT]);
     if (content === null) {
       return null;
     }
-    if (MessageContent.readString(content, TdField.TYPE) !== TdMessageContent.CONTACT) {
+    if (TdJson.readString(content, TdField.TYPE) !== TdMessageContent.CONTACT) {
       return null;
     }
-    const contact: Record<string, Object> | null = MessageContent.asRecord(content[TdField.CONTACT_FIELD]);
+    const contact: Record<string, Object> | null = TdJson.asRecord(content[TdField.CONTACT_FIELD]);
     if (contact === null) {
       return null;
     }
     const model: ContactModel = new ContactModel();
-    model.phoneNumber = MessageContent.readString(contact, TdField.PHONE_NUMBER);
-    model.firstName = MessageContent.readString(contact, TdField.FIRST_NAME);
-    model.lastName = MessageContent.readString(contact, TdField.LAST_NAME);
-    model.vcard = MessageContent.readString(contact, TdField.VCARD);
+    model.phoneNumber = TdJson.readString(contact, TdField.PHONE_NUMBER);
+    model.firstName = TdJson.readString(contact, TdField.FIRST_NAME);
+    model.lastName = TdJson.readString(contact, TdField.LAST_NAME);
+    model.vcard = TdJson.readString(contact, TdField.VCARD);
     const userId: Object | undefined = contact[TdField.USER_ID];
     model.userId = typeof userId === 'number' ? userId as number : 0;
     return model;
@@ -1068,25 +1056,11 @@ export class MessageContent {
     if (typeof value === 'string') {
       return value as string;
     }
-    const formatted: Record<string, Object> | null = MessageContent.asRecord(value);
+    const formatted: Record<string, Object> | null = TdJson.asRecord(value);
     if (formatted === null) {
       return '';
     }
-    return MessageContent.readString(formatted, TdField.TEXT);
-  }
-
-  private static readBool(source: Record<string, Object>, field: string): boolean {
-    const value: Object | undefined = source[field];
-    return typeof value === 'boolean' ? value as boolean : false;
-  }
-
-  /** 供 VideoNoteModel 复用（同文件外置模型的只读投影） */
-  static asRecordPublic(value: Object | undefined): Record<string, Object> | null {
-    return MessageContent.asRecord(value);
-  }
-
-  static readNumberPublic(source: Record<string, Object>, field: string): number {
-    return MessageContent.readNumber(source, field);
+    return TdJson.readString(formatted, TdField.TEXT);
   }
 
   static miniDataOfPublic(mini: Object | undefined): string {
@@ -1095,14 +1069,8 @@ export class MessageContent {
 
   /** message.content 是否为圆形视频（video_note） */
   static isVideoNote(content: Record<string, Object>): boolean {
-    const note: Record<string, Object> | null = MessageContent.asRecord(content[TdField.VIDEO_NOTE]);
+    const note: Record<string, Object> | null = TdJson.asRecord(content[TdField.VIDEO_NOTE]);
     return note !== null;
   }
 
-  private static asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, Object>;
-    }
-    return null;
-  }
 }

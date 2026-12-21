@@ -15,6 +15,7 @@ import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter, TdRouteHandler } from '../core/TdUpdateRouter';
 import { TdReq, TdField, TdType, TdUpdate, ErrorType } from './TdConstants';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { TdJson } from './TdJson';
 
 const TAG: string = 'GroupInfoStore';
 const LOG_DOMAIN: number = 0x0012;
@@ -98,7 +99,7 @@ export class GroupInfoStore {
 
   /** 标题被改名时同步（成员数等其余字段仍靠下次 load 刷新） */
   private readonly onChatTitle: TdRouteHandler = (update: Record<string, Object>): void => {
-    const chatId: number = this.readNumber(update, TdField.CHAT_ID);
+    const chatId: number = TdJson.readNumber(update, TdField.CHAT_ID);
     const snapshot: GroupInfoSnapshot | undefined = this.snapshots.get(chatId);
     if (snapshot === undefined) {
       return;
@@ -131,7 +132,7 @@ export class GroupInfoStore {
     this.snapshots.set(chatId, snapshot);
     this.notify(chatId);
 
-    const type: Record<string, Object> | null = this.asRecord(chat['type']);
+    const type: Record<string, Object> | null = TdJson.asRecord(chat['type']);
     if (type === null) {
       snapshot.state = 'error';
       this.notify(chatId);
@@ -141,14 +142,14 @@ export class GroupInfoStore {
     const tag: string = typeof tagObj === 'string' ? tagObj as string : '';
     if (tag === TdType.CHAT_TYPE_SUPERGROUP) {
       snapshot.kind = type['is_channel'] === true ? 'channel' : 'group';
-      const supergroupId: number = this.readNumber(type, 'supergroup_id');
+      const supergroupId: number = TdJson.readNumber(type, 'supergroup_id');
       snapshot.supergroupId = supergroupId;
       this.requestSupergroup(chatId, supergroupId);
       return;
     }
     if (tag === TdType.CHAT_TYPE_BASIC_GROUP) {
       snapshot.kind = 'basicGroup';
-      const basicGroupId: number = this.readNumber(type, 'basic_group_id');
+      const basicGroupId: number = TdJson.readNumber(type, 'basic_group_id');
       this.requestBasicGroup(chatId, basicGroupId);
       return;
     }
@@ -181,7 +182,7 @@ export class GroupInfoStore {
           this.fail(chatId);
           return;
         }
-        snapshot.memberCount = this.readNumber(update, 'member_count');
+        snapshot.memberCount = TdJson.readNumber(update, 'member_count');
         const descObj: Object | undefined = update['description'];
         snapshot.description = typeof descObj === 'string' ? descObj as string : '';
         this.fillPhoto(snapshot, update['photo']);
@@ -299,7 +300,7 @@ export class GroupInfoStore {
           this.fail(chatId);
           return;
         }
-        snapshot.memberCount = this.readNumber(update, 'member_count');
+        snapshot.memberCount = TdJson.readNumber(update, 'member_count');
         const descObj: Object | undefined = update['description'];
         snapshot.description = typeof descObj === 'string' ? descObj as string : '';
         snapshot.members = this.projectMembers(update['members']);
@@ -335,21 +336,21 @@ export class GroupInfoStore {
 
   /** 群头像投影：supergroupFullInfo.photo 是 chatPhoto（small/large 两档 File） */
   private fillPhoto(snapshot: GroupInfoSnapshot, raw: Object | undefined): void {
-    const photo: Record<string, Object> | null = this.asRecord(raw);
+    const photo: Record<string, Object> | null = TdJson.asRecord(raw);
     if (photo === null) {
       return;
     }
-    const small: Record<string, Object> | null = this.asRecord(photo['small']);
-    const big: Record<string, Object> | null = this.asRecord(photo['big']);
+    const small: Record<string, Object> | null = TdJson.asRecord(photo['small']);
+    const big: Record<string, Object> | null = TdJson.asRecord(photo['big']);
     if (small !== null) {
-      snapshot.photoSmallFileId = this.readNumber(small, 'id');
-      snapshot.photoFileId = this.readNumber(small, 'id');
+      snapshot.photoSmallFileId = TdJson.readNumber(small, 'id');
+      snapshot.photoFileId = TdJson.readNumber(small, 'id');
     }
     if (big !== null) {
-      snapshot.photoFileId = this.readNumber(big, 'id');
+      snapshot.photoFileId = TdJson.readNumber(big, 'id');
     }
-    const mini: Record<string, Object> | null = this.asRecord(photo['minithumbnail']);
-    snapshot.photoMini = mini === null ? '' : this.readString(mini, 'data');
+    const mini: Record<string, Object> | null = TdJson.asRecord(photo['minithumbnail']);
+    snapshot.photoMini = mini === null ? '' : TdJson.readString(mini, 'data');
   }
 
   private projectMembers(raw: Object | undefined): Array<GroupMember> {
@@ -359,12 +360,12 @@ export class GroupInfoStore {
     }
     const list: Array<Object> = raw as Array<Object>;
     for (const item of list) {
-      const record: Record<string, Object> | null = this.asRecord(item);
+      const record: Record<string, Object> | null = TdJson.asRecord(item);
       if (record === null) {
         continue;
       }
       const member: GroupMember = new GroupMember();
-      member.userId = this.readNumber(record, 'user_id');
+      member.userId = TdJson.readNumber(record, 'user_id');
       member.name = this.memberName(record);
       member.role = this.memberRole(record);
       if (member.userId !== 0) {
@@ -376,19 +377,19 @@ export class GroupInfoStore {
 
   /** 名称投影：first_name/last_name 直接拼（不依赖 UserStore，避免异步二次刷新） */
   private memberName(member: Record<string, Object>): string {
-    const first: string = this.readString(member, 'first_name');
-    const last: string = this.readString(member, 'last_name');
+    const first: string = TdJson.readString(member, 'first_name');
+    const last: string = TdJson.readString(member, 'last_name');
     const joined: string = `${first} ${last}`.trim();
     if (joined.length > 0) {
       return joined;
     }
-    const username: string = this.readString(member, 'username');
+    const username: string = TdJson.readString(member, 'username');
     return username.length > 0 ? `@${username}` : '';
   }
 
   /** 角色：chatMemberStatusCreator / administrator → 中文小标 */
   private memberRole(member: Record<string, Object>): string {
-    const status: Record<string, Object> | null = this.asRecord(member['status']);
+    const status: Record<string, Object> | null = TdJson.asRecord(member['status']);
     if (status === null) {
       return '';
     }
@@ -423,20 +424,4 @@ export class GroupInfoStore {
     return typeof typeObj === 'string' && (typeObj as string) === ErrorType.INVALID;
   }
 
-  private asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (value === undefined || value === null || typeof value !== 'object') {
-      return null;
-    }
-    return value as Record<string, Object>;
-  }
-
-  private readNumber(source: Record<string, Object>, field: string): number {
-    const value: Object | undefined = source[field];
-    return typeof value === 'number' ? value as number : 0;
-  }
-
-  private readString(source: Record<string, Object>, field: string): string {
-    const value: Object | undefined = source[field];
-    return typeof value === 'string' ? value as string : '';
-  }
 }

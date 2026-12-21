@@ -9,6 +9,7 @@
  * （官方为圆形内联播放，见 docs/todo/F09-video-note.md §5 偏差）。
  */
 import { MessageContent } from './MessageContent';
+import { TdJson } from './TdJson';
 import { TdField } from './TdConstants';
 
 export class VideoNoteModel {
@@ -28,36 +29,36 @@ export class VideoNoteModel {
 
   /** message.content → 圆形视频模型；非 video_note 返回 null */
   static of(content: Record<string, Object>): VideoNoteModel | null {
-    const note: Record<string, Object> | null = MessageContent.asRecordPublic(content[TdField.VIDEO_NOTE]);
+    const note: Record<string, Object> | null = TdJson.asRecord(content[TdField.VIDEO_NOTE]);
     if (note === null) {
       return null;
     }
-    const video: Record<string, Object> | null = MessageContent.asRecordPublic(note[TdField.VIDEO]);
+    const video: Record<string, Object> | null = TdJson.asRecord(note[TdField.VIDEO]);
     const model: VideoNoteModel = new VideoNoteModel();
-    model.durationText = MessageContent.formatDuration(MessageContent.readNumberPublic(note, TdField.DURATION));
-    model.length = MessageContent.readNumberPublic(note, TdField.LENGTH);
+    model.durationText = MessageContent.formatDuration(TdJson.readNumber(note, TdField.DURATION));
+    model.length = TdJson.readNumber(note, TdField.LENGTH);
     model.mini = MessageContent.miniDataOfPublic(note[TdField.MINITHUMBNAIL]);
     if (video === null) {
       return null;
     }
-    model.fileId = MessageContent.readNumberPublic(video, TdField.ID);
+    model.fileId = TdJson.readNumber(video, TdField.ID);
     if (model.fileId === 0) {
       return null;
     }
-    const dims: Record<string, Object> | null = MessageContent.asRecordPublic(video[TdField.DIMENSIONS]);
+    const dims: Record<string, Object> | null = TdJson.asRecord(video[TdField.DIMENSIONS]);
     if (dims !== null) {
-      model.width = MessageContent.readNumberPublic(dims, TdField.WIDTH);
-      model.height = MessageContent.readNumberPublic(dims, TdField.HEIGHT);
+      model.width = TdJson.readNumber(dims, TdField.WIDTH);
+      model.height = TdJson.readNumber(dims, TdField.HEIGHT);
     }
     // 封面优先 video.thumbnail，退化到 note.thumbnail（1.8.63 两者都是 { file }）
-    let thumb: Record<string, Object> | null = MessageContent.asRecordPublic(video[TdField.THUMBNAIL]);
+    let thumb: Record<string, Object> | null = TdJson.asRecord(video[TdField.THUMBNAIL]);
     if (thumb === null) {
-      thumb = MessageContent.asRecordPublic(note[TdField.THUMBNAIL]);
+      thumb = TdJson.asRecord(note[TdField.THUMBNAIL]);
     }
     if (thumb !== null) {
-      const thumbFile: Record<string, Object> | null = MessageContent.asRecordPublic(thumb[TdField.FILE]);
+      const thumbFile: Record<string, Object> | null = TdJson.asRecord(thumb[TdField.FILE]);
       if (thumbFile !== null) {
-        model.thumbFileId = MessageContent.readNumberPublic(thumbFile, TdField.ID);
+        model.thumbFileId = TdJson.readNumber(thumbFile, TdField.ID);
       }
     }
     if (model.mini.length === 0) {

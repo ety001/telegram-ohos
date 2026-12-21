@@ -43,6 +43,7 @@ import { AuthService, AppAuthState } from './AuthService';
 import { MessageContent } from './MessageContent';
 import { ConfigStore } from './ConfigStore';
 import { TdUpdate, TdField } from './TdConstants';
+import { TdJson } from './TdJson';
 
 const TAG: string = 'NotificationService';
 const LOG_DOMAIN: number = 0x0012;
@@ -100,7 +101,7 @@ export class NotificationService {
 
   // 路由 handler 提为成员：重复 start 由 Router 去重（沿 MessageStore/ChatListStore 风格）
   private readonly onNewMessage: TdRouteHandler = (update: Record<string, Object>): void => {
-    const message: Record<string, Object> | null = NotificationService.asRecord(update[TdField.MESSAGE]);
+    const message: Record<string, Object> | null = TdJson.asRecord(update[TdField.MESSAGE]);
     if (message === null) {
       return;
     }
@@ -170,7 +171,7 @@ export class NotificationService {
   // ---------------- 通知触发（updateNewMessage） ----------------
 
   private handleNewMessage(message: Record<string, Object>): void {
-    const chatId: number = NotificationService.readNumber(message, TdField.CHAT_ID);
+    const chatId: number = TdJson.readNumber(message, TdField.CHAT_ID);
     if (chatId === 0) {
       return;
     }
@@ -202,11 +203,11 @@ export class NotificationService {
       return false;
     }
     const settings: Record<string, Object> | null =
-      NotificationService.asRecord(chat[TdField.NOTIFICATION_SETTINGS]);
+      TdJson.asRecord(chat[TdField.NOTIFICATION_SETTINGS]);
     if (settings === null) {
       return false;
     }
-    return NotificationService.readNumber(settings, TdField.MUTE_FOR) > 0;
+    return TdJson.readNumber(settings, TdField.MUTE_FOR) > 0;
   }
 
   private publishForChat(chatId: number, message: Record<string, Object>): void {
@@ -460,18 +461,4 @@ export class NotificationService {
     return Array.from(text).slice(0, maxChars).join('');
   }
 
-  private static readNumber(source: Record<string, Object>, field: string): number {
-    const value: Object | undefined = source[field];
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
-    }
-    return 0;
-  }
-
-  private static asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, Object>;
-    }
-    return null;
-  }
 }

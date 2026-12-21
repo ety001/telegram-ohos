@@ -18,6 +18,7 @@ import { ChatAvatar } from '../components/ChatAvatar';
 import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter } from '../core/TdUpdateRouter';
 import { TdReq, TdField } from '../core/TdConstants';
+import { TdJson } from '../core/TdJson';
 
 
 @Entry
@@ -236,12 +237,12 @@ struct ProfilePage {
           return;
         }
         const bioFormatted: Record<string, Object> | null =
-          this.asRecord(update[TdField.BIO]);
+          TdJson.asRecord(update[TdField.BIO]);
         if (bioFormatted !== null) {
           const textObj: Object | undefined = bioFormatted[TdField.TEXT];
           this.bio = typeof textObj === 'string' ? textObj : '';
         }
-        this.commonGroups = this.asNumber(update[TdField.GROUP_IN_COMMON_COUNT], -1);
+        this.commonGroups = TdJson.asNumber(update[TdField.GROUP_IN_COMMON_COUNT], -1);
       })
       .catch((reason: string): void => {
         // 超时静默（bio/共同群不显示）
@@ -254,14 +255,4 @@ struct ProfilePage {
     TdClient.getInstance().send(request);
   }
 
-  private asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, Object>;
-    }
-    return null;
-  }
-
-  private asNumber(value: Object | undefined, fallback: number): number {
-    return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-  }
 }

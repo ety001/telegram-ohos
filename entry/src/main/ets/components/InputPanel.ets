@@ -9,6 +9,7 @@
  */
 import { ChatUi } from '../pages/ChatUi';
 import { EmojiData, EmojiCategory } from './EmojiData';
+import { TdJson } from '../core/TdJson';
 import { StickerStore } from '../core/StickerStore';
 import { TdType } from '../core/TdConstants';
 import { CloseIcon } from './Icons';
@@ -161,7 +162,7 @@ export struct InputPanel {
       const first: Record<string, Object> | undefined = StickerStore.getInstance().getInstalled()[0];
       if (first !== undefined) {
         // stickerSetInfo.id 为 int64 → JSON 字符串（PR25 审计 P0）
-        this.selectedSetId = StickerStore.readString(first, 'id');
+        this.selectedSetId = TdJson.readString(first, 'id');
         StickerStore.getInstance().ensureSet(this.selectedSetId);
       }
     }
@@ -189,11 +190,11 @@ export struct InputPanel {
             round: true
           })
             .onClick((): void => {
-              const setId: string = StickerStore.readString(set, 'id');
+              const setId: string = TdJson.readString(set, 'id');
               this.selectedSetId = setId;
               StickerStore.getInstance().ensureSet(setId);
             })
-        }, (set: Record<string, Object>) => `${StickerStore.readString(set, 'id')}_${this.stickerVersion}`)
+        }, (set: Record<string, Object>) => `${TdJson.readString(set, 'id')}_${this.stickerVersion}`)
         if (StickerStore.getInstance().getInstalled().length === 0) {
           Text('暂无贴纸包')
             .fontSize(12)
@@ -271,7 +272,7 @@ export struct InputPanel {
     const all: Array<Record<string, Object>> = StickerStore.getInstance().getRecent();
     const gifs: Array<Record<string, Object>> = new Array<Record<string, Object>>();
     for (const sticker of all) {
-      if (StickerStore.readString(sticker, 'format') === TdType.STICKER_FORMAT_WEBM) {
+      if (TdJson.readString(sticker, 'format') === TdType.STICKER_FORMAT_WEBM) {
         gifs.push(sticker);
       }
     }

@@ -31,6 +31,7 @@ import { fileUri } from '@kit.CoreFileKit';
 import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter, TdRouteHandler } from './TdUpdateRouter';
 import { TdReq, TdUpdate, TdField, ErrorType } from './TdConstants';
+import { TdJson } from './TdJson';
 
 const TAG: string = 'FileDownloadStore';
 const LOG_DOMAIN: number = 0x0012;
@@ -87,7 +88,7 @@ export class FileDownloadStore {
 
   // 路由 handler 提为成员：重登录（reset→start）后重复 register 由 Router 去重
   private readonly onUpdateFile: TdRouteHandler = (update: Record<string, Object>): void => {
-    const file: Record<string, Object> | null = this.readRecord(update, TdField.FILE);
+    const file: Record<string, Object> | null = TdJson.readRecord(update, TdField.FILE);
     if (file !== null) {
       this.applyFile(file);
     }
@@ -223,7 +224,7 @@ export class FileDownloadStore {
     if (file === null) {
       return;
     }
-    const fileId: number = this.readNumber(file, TdField.ID);
+    const fileId: number = TdJson.readNumber(file, TdField.ID);
     if (fileId === 0) {
       return;
     }
@@ -323,7 +324,7 @@ export class FileDownloadStore {
 
   /** file 对象 → 状态机推进（updateFile 与 downloadFile 响应共用；未跟踪 id 忽略） */
   private applyFile(file: Record<string, Object>): void {
-    const fileId: number = this.readNumber(file, TdField.ID);
+    const fileId: number = TdJson.readNumber(file, TdField.ID);
     if (fileId === 0) {
       return;
     }
@@ -331,9 +332,9 @@ export class FileDownloadStore {
     if (entry === undefined) {
       return; // 非本仓库发起/未跟踪的文件更新（如 chat 头像）不消费
     }
-    const local: Record<string, Object> | null = this.readRecord(file, TdField.LOCAL);
+    const local: Record<string, Object> | null = TdJson.readRecord(file, TdField.LOCAL);
     const completed: boolean = local !== null && local[TdField.IS_DOWNLOADING_COMPLETED] === true;
-    const path: string = local === null ? '' : this.readString(local, TdField.PATH);
+    const path: string = local === null ? '' : TdJson.readString(local, TdField.PATH);
     if (completed && path.length > 0) {
       const changed: boolean = entry.state !== DownloadState.READY || entry.path !== path;
       entry.state = DownloadState.READY;
@@ -348,9 +349,9 @@ export class FileDownloadStore {
     const active: boolean = local !== null && local[TdField.IS_DOWNLOADING_ACTIVE] === true;
     let progress: number = -1;
     if (local !== null) {
-      const downloaded: number = this.readNumber(local, TdField.DOWNLOADED_SIZE);
-      const expected: number = this.readNumber(file, TdField.EXPECTED_SIZE);
-      const exact: number = this.readNumber(file, TdField.SIZE);
+      const downloaded: number = TdJson.readNumber(local, TdField.DOWNLOADED_SIZE);
+      const expected: number = TdJson.readNumber(file, TdField.EXPECTED_SIZE);
+      const exact: number = TdJson.readNumber(file, TdField.SIZE);
       const total: number = expected > 0 ? expected : exact;
       if (downloaded > 0 && total > 0) {
         progress = Math.min(99, Math.floor(downloaded * 100 / total));
@@ -400,24 +401,4 @@ export class FileDownloadStore {
 
   // ---------------- 工具 ----------------
 
-  private readRecord(source: Record<string, Object>, field: string): Record<string, Object> | null {
-    const value: Object | undefined = source[field];
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, Object>;
-    }
-    return null;
-  }
-
-  private readNumber(source: Record<string, Object>, field: string): number {
-    const value: Object | undefined = source[field];
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
-    }
-    return 0;
-  }
-
-  private readString(source: Record<string, Object>, field: string): string {
-    const value: Object | undefined = source[field];
-    return typeof value === 'string' ? value : '';
-  }
 }

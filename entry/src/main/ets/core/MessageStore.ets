@@ -39,6 +39,7 @@ import { TdUpdateRouter, TdRouteHandler } from './TdUpdateRouter';
 import { ChatListStore } from './ChatListStore';
 import { TdReq, TdUpdate, TdField, TdMessageContent, TdInputMessage, TdMessageSource, TdSendingState, TdType, ErrorType } from './TdConstants';
 import { CallbackAnswer } from './InlineKeyboardModel';
+import { TdJson } from './TdJson';
 
 const TAG: string = 'MessageStore';
 const LOG_DOMAIN: number = 0x0012;
@@ -137,7 +138,7 @@ export class MessageStore {
 
   // 路由 handler 提为成员：重登录（reset→start）后重复 register 由 Router 去重，防双重分发
   private readonly onNewMessage: TdRouteHandler = (update: Record<string, Object>): void => {
-    this.handleNewMessage(this.readRecord(update, TdField.MESSAGE));
+    this.handleNewMessage(TdJson.readRecord(update, TdField.MESSAGE));
   };
 
   private readonly onSendSucceeded: TdRouteHandler = (update: Record<string, Object>): void => {
@@ -154,12 +155,12 @@ export class MessageStore {
     if (cache === undefined) {
       return;
     }
-    const messageId: number = this.readNumber(update, TdField.MESSAGE_ID);
+    const messageId: number = TdJson.readNumber(update, TdField.MESSAGE_ID);
     const message: Record<string, Object> | undefined = this.findById(cache, messageId);
     if (message === undefined) {
       return;
     }
-    const newContent: Record<string, Object> | null = this.readRecord(update, TdField.NEW_CONTENT);
+    const newContent: Record<string, Object> | null = TdJson.readRecord(update, TdField.NEW_CONTENT);
     if (newContent !== null) {
       message[TdField.CONTENT] = newContent;
       this.notifyChanged(chatId);
@@ -204,7 +205,7 @@ export class MessageStore {
     if (cache === undefined) {
       return;
     }
-    const lastRead: number = this.readNumber(update, TdField.LAST_READ_OUTBOX_MESSAGE_ID);
+    const lastRead: number = TdJson.readNumber(update, TdField.LAST_READ_OUTBOX_MESSAGE_ID);
     if (lastRead > cache.lastReadOutboxId) {
       cache.lastReadOutboxId = lastRead;
       this.notifyChanged(chatId);
@@ -221,11 +222,11 @@ export class MessageStore {
     if (chatId === 0 || !this.started) {
       return;
     }
-    const emoji: string = this.readStringField(sticker, TdField.EMOJI);
-    const width: number = this.readNumberOr(sticker, TdField.WIDTH, 512);
-    const height: number = this.readNumberOr(sticker, TdField.HEIGHT, 512);
-    const stickerFile: Record<string, Object> | null = this.asRecord(sticker[TdField.STICKER]);
-    const fileId: number = stickerFile === null ? 0 : this.readNumberOr(stickerFile, TdField.ID, 0);
+    const emoji: string = TdJson.readString(sticker, TdField.EMOJI);
+    const width: number = TdJson.readNumberOr(sticker, TdField.WIDTH, 512);
+    const height: number = TdJson.readNumberOr(sticker, TdField.HEIGHT, 512);
+    const stickerFile: Record<string, Object> | null = TdJson.asRecord(sticker[TdField.STICKER]);
+    const fileId: number = stickerFile === null ? 0 : TdJson.readNumberOr(stickerFile, TdField.ID, 0);
     if (fileId === 0) {
       return;
     }
@@ -271,7 +272,7 @@ export class MessageStore {
           return;
         }
         this.removeById(live, localId);
-        const tempMessage: Record<string, Object> | null = this.asRecord(update);
+        const tempMessage: Record<string, Object> | null = TdJson.asRecord(update);
         if (tempMessage !== null) {
           this.insertMessage(live, tempMessage);
         }
@@ -309,10 +310,10 @@ export class MessageStore {
     if (chatId === 0 || !this.started) {
       return;
     }
-    const width: number = this.readNumberOr(sticker, TdField.WIDTH, 512);
-    const height: number = this.readNumberOr(sticker, TdField.HEIGHT, 512);
-    const stickerFile: Record<string, Object> | null = this.asRecord(sticker[TdField.STICKER]);
-    const fileId: number = stickerFile === null ? 0 : this.readNumberOr(stickerFile, TdField.ID, 0);
+    const width: number = TdJson.readNumberOr(sticker, TdField.WIDTH, 512);
+    const height: number = TdJson.readNumberOr(sticker, TdField.HEIGHT, 512);
+    const stickerFile: Record<string, Object> | null = TdJson.asRecord(sticker[TdField.STICKER]);
+    const fileId: number = stickerFile === null ? 0 : TdJson.readNumberOr(stickerFile, TdField.ID, 0);
     if (fileId === 0) {
       return;
     }
@@ -353,7 +354,7 @@ export class MessageStore {
           return;
         }
         this.removeById(live, localId);
-        const tempMessage: Record<string, Object> | null = this.asRecord(update);
+        const tempMessage: Record<string, Object> | null = TdJson.asRecord(update);
         if (tempMessage !== null) {
           this.insertMessage(live, tempMessage);
         }
@@ -380,17 +381,6 @@ export class MessageStore {
     request[TdField.EXTRA] = extra;
     TdClient.getInstance().send(request);
     hilog.info(LOG_DOMAIN, TAG, 'sendAnimation: chat=%{public}s fileId=%{public}d', `${chatId}`, fileId);
-  }
-
-  /** 字段读取兜底（缺失回默认值） */
-  private readNumberOr(source: Record<string, Object>, field: string, fallback: number): number {
-    const value: number = this.readNumber(source, field);
-    return value === 0 ? fallback : value;
-  }
-
-  private readStringField(source: Record<string, Object>, field: string): string {
-    const value: Object | undefined = source[field];
-    return typeof value === 'string' ? value : '';
   }
 
   /**
@@ -510,7 +500,7 @@ export class MessageStore {
           return;
         }
         this.removeById(live, localId);
-        const tempMessage: Record<string, Object> | null = this.asRecord(update);
+        const tempMessage: Record<string, Object> | null = TdJson.asRecord(update);
         if (tempMessage !== null) {
           this.insertMessage(live, tempMessage);
         }
@@ -559,12 +549,12 @@ export class MessageStore {
     if (cache === undefined) {
       return;
     }
-    const messageId: number = this.readNumber(update, TdField.MESSAGE_ID);
+    const messageId: number = TdJson.readNumber(update, TdField.MESSAGE_ID);
     const message: Record<string, Object> | undefined = this.findById(cache, messageId);
     if (message === undefined) {
       return;
     }
-    message[TdField.EDIT_DATE] = this.readNumber(update, TdField.EDIT_DATE);
+    message[TdField.EDIT_DATE] = TdJson.readNumber(update, TdField.EDIT_DATE);
     this.notifyChanged(chatId);
   };
 
@@ -577,11 +567,11 @@ export class MessageStore {
     if (this.pendingVoiceCleanup.size === 0) {
       return;
     }
-    const file: Record<string, Object> | null = this.asRecord(update[TdField.FILE]);
+    const file: Record<string, Object> | null = TdJson.asRecord(update[TdField.FILE]);
     if (file === null) {
       return;
     }
-    const local: Record<string, Object> | null = this.asRecord(file[TdField.LOCAL]);
+    const local: Record<string, Object> | null = TdJson.asRecord(file[TdField.LOCAL]);
     if (local === null) {
       return;
     }
@@ -590,7 +580,7 @@ export class MessageStore {
     if (localPath.length === 0 || !this.pendingVoiceCleanup.has(localPath)) {
       return;
     }
-    const remote: Record<string, Object> | null = this.asRecord(file['remote']);
+    const remote: Record<string, Object> | null = TdJson.asRecord(file['remote']);
     if (remote === null || remote['is_uploading_completed'] !== true) {
       return;
     }
@@ -613,12 +603,12 @@ export class MessageStore {
     if (cache === undefined) {
       return;
     }
-    const messageId: number = this.readNumber(update, TdField.MESSAGE_ID);
+    const messageId: number = TdJson.readNumber(update, TdField.MESSAGE_ID);
     const message: Record<string, Object> | undefined = this.findById(cache, messageId);
     if (message === undefined) {
       return;
     }
-    const info: Record<string, Object> | null = this.asRecord(update[TdField.INTERACTION_INFO]);
+    const info: Record<string, Object> | null = TdJson.asRecord(update[TdField.INTERACTION_INFO]);
     if (info === null) {
       return;
     }
@@ -807,7 +797,7 @@ export class MessageStore {
     }
     const ids: Array<number> = [];
     for (let i: number = cache.messages.length - 1; i >= 0 && ids.length < VIEW_COUNT_LIMIT; i--) {
-      const id: number = this.readNumber(cache.messages[i], TdField.ID);
+      const id: number = TdJson.readNumber(cache.messages[i], TdField.ID);
       if (id > 0) {
         ids.push(id);
       }
@@ -896,7 +886,7 @@ export class MessageStore {
         const list: Array<Object> = Array.isArray(listObj) ? listObj as Array<Object> : [];
         let inserted: number = 0;
         for (const item of list) {
-          const message: Record<string, Object> | null = this.asRecord(item);
+          const message: Record<string, Object> | null = TdJson.asRecord(item);
           if (message === null) {
             continue;
           }
@@ -1010,7 +1000,7 @@ export class MessageStore {
           return;
         }
         this.removeById(live, localId);
-        const tempMessage: Record<string, Object> | null = this.asRecord(update);
+        const tempMessage: Record<string, Object> | null = TdJson.asRecord(update);
         if (tempMessage !== null) {
           this.insertMessage(live, tempMessage);
         }
@@ -1092,7 +1082,7 @@ export class MessageStore {
           return;
         }
         this.removeById(live, localId);
-        const tempMessage: Record<string, Object> | null = this.asRecord(update);
+        const tempMessage: Record<string, Object> | null = TdJson.asRecord(update);
         if (tempMessage !== null) {
           this.insertMessage(live, tempMessage);
         }
@@ -1168,7 +1158,7 @@ export class MessageStore {
           return;
         }
         this.removeById(live, localId);
-        const tempMessage: Record<string, Object> | null = this.asRecord(update);
+        const tempMessage: Record<string, Object> | null = TdJson.asRecord(update);
         if (tempMessage !== null) {
           this.insertMessage(live, tempMessage);
         }
@@ -1255,7 +1245,7 @@ export class MessageStore {
             reject(new Error(msgText));
             return;
           }
-          const message: Record<string, Object> | null = this.asRecord(update);
+          const message: Record<string, Object> | null = TdJson.asRecord(update);
           const cache: ChatMessageCache = this.ensureCache(chatId);
           if (message !== null) {
             this.insertMessage(cache, message);
@@ -1387,7 +1377,7 @@ export class MessageStore {
         const listObj: Object | undefined = update[TdUpdate.MESSAGES];
         const list: Array<Object> = Array.isArray(listObj) ? listObj as Array<Object> : [];
         for (const item of list) {
-          const message: Record<string, Object> | null = this.asRecord(item);
+          const message: Record<string, Object> | null = TdJson.asRecord(item);
           if (message !== null) {
             this.insertMessage(live, message);
           }
@@ -1649,7 +1639,7 @@ export class MessageStore {
           const cache: ChatMessageCache = this.ensureCache(chatId);
           if (Array.isArray(rawMessages)) {
             for (const raw of rawMessages as Array<Object>) {
-              const message: Record<string, Object> | null = this.asRecord(raw);
+              const message: Record<string, Object> | null = TdJson.asRecord(raw);
               if (message !== null) {
                 this.insertMessage(cache, message);
               }
@@ -1732,7 +1722,7 @@ export class MessageStore {
             reject(new Error(msgText));
             return;
           }
-          const message: Record<string, Object> | null = this.asRecord(update);
+          const message: Record<string, Object> | null = TdJson.asRecord(update);
           if (message !== null) {
             const cache: ChatMessageCache = this.ensureCache(chatId);
             this.insertMessage(cache, message);
@@ -1960,7 +1950,7 @@ export class MessageStore {
             const list: Array<Object> = Array.isArray(messagesObj) ? messagesObj as Array<Object> : [];
             const messages: Array<Record<string, Object>> = new Array<Record<string, Object>>();
             for (const item of list) {
-              const message: Record<string, Object> | null = this.asRecord(item);
+              const message: Record<string, Object> | null = TdJson.asRecord(item);
               if (message !== null) {
                 messages.push(message);
               }
@@ -2025,7 +2015,7 @@ export class MessageStore {
     if (cache === undefined) {
       return; // 非缓存会话：不入库（重激活时重拉首屏补齐）
     }
-    const id: number = this.readNumber(message, TdField.ID);
+    const id: number = TdJson.readNumber(message, TdField.ID);
     // F19：话题视图只收本话题消息——forum 群其他话题的新消息不得混入
     // （修复「General 视图多渲染 1 条他话题消息」：updateNewMessage 无话题过滤）
     if (this.isForeignTopic(cache, message)) {
@@ -2043,7 +2033,7 @@ export class MessageStore {
 
   /** updateMessageSendSucceeded / updateMessageSendFailed：old_message_id 移除 + 结果 message 入库 */
   private handleSendSettled(update: Record<string, Object>, succeeded: boolean): void {
-    const message: Record<string, Object> | null = this.readRecord(update, TdField.MESSAGE);
+    const message: Record<string, Object> | null = TdJson.readRecord(update, TdField.MESSAGE);
     if (message === null) {
       return;
     }
@@ -2056,7 +2046,7 @@ export class MessageStore {
     if (this.isForeignTopic(cache, message)) {
       return;
     }
-    const oldId: number = this.readNumber(update, TdField.OLD_MESSAGE_ID);
+    const oldId: number = TdJson.readNumber(update, TdField.OLD_MESSAGE_ID);
     this.removeById(cache, oldId);
     this.insertMessage(cache, message);
     hilog.info(LOG_DOMAIN, TAG, 'sendSettled: chat=%{public}s old=%{public}d ok=%{public}s',
@@ -2129,7 +2119,7 @@ export class MessageStore {
     // M5 复审 LOW 修复：ChatListStore 已联动同步该存量字段，LRU 淘汰重建后种子不再陈旧）
     const chat: Record<string, Object> | undefined = ChatListStore.getInstance().getChat(chatId);
     if (chat !== undefined) {
-      cache.lastReadOutboxId = this.readNumber(chat, TdField.LAST_READ_OUTBOX_MESSAGE_ID);
+      cache.lastReadOutboxId = TdJson.readNumber(chat, TdField.LAST_READ_OUTBOX_MESSAGE_ID);
     }
     this.caches.set(chatId, cache);
     return cache;
@@ -2168,7 +2158,7 @@ export class MessageStore {
    * 返回是否为新增（分页到底判定用）。
    */
   private insertMessage(cache: ChatMessageCache, message: Record<string, Object>): boolean {
-    const id: number = this.readNumber(message, TdField.ID);
+    const id: number = TdJson.readNumber(message, TdField.ID);
     if (id === 0) {
       return false;
     }
@@ -2176,7 +2166,7 @@ export class MessageStore {
       message[TdField.CHAT_ID] = cache.chatId; // 防御：占位/异常缺 chat_id
     }
     for (let i: number = 0; i < cache.messages.length; i++) {
-      const existingId: number = this.readNumber(cache.messages[i], TdField.ID);
+      const existingId: number = TdJson.readNumber(cache.messages[i], TdField.ID);
       if (existingId === id) {
         cache.messages[i] = message;
         return false;
@@ -2192,7 +2182,7 @@ export class MessageStore {
 
   private removeById(cache: ChatMessageCache, id: number): boolean {
     for (let i: number = 0; i < cache.messages.length; i++) {
-      if (this.readNumber(cache.messages[i], TdField.ID) === id) {
+      if (TdJson.readNumber(cache.messages[i], TdField.ID) === id) {
         cache.messages.splice(i, 1);
         return true;
       }
@@ -2202,7 +2192,7 @@ export class MessageStore {
 
   private findById(cache: ChatMessageCache, id: number): Record<string, Object> | undefined {
     for (let i: number = 0; i < cache.messages.length; i++) {
-      if (this.readNumber(cache.messages[i], TdField.ID) === id) {
+      if (TdJson.readNumber(cache.messages[i], TdField.ID) === id) {
         return cache.messages[i];
       }
     }
@@ -2212,7 +2202,7 @@ export class MessageStore {
   /** 刷新上翻游标：首个正数 id（数组头部，若为本地负数段则跳过取后续正数） */
   private refreshOldestLoaded(cache: ChatMessageCache): void {
     for (let i: number = 0; i < cache.messages.length; i++) {
-      const id: number = this.readNumber(cache.messages[i], TdField.ID);
+      const id: number = TdJson.readNumber(cache.messages[i], TdField.ID);
       if (id > 0) {
         cache.oldestLoadedId = id;
         return;
@@ -2222,7 +2212,7 @@ export class MessageStore {
 
   /** messageText 纯文本提取（content.text.text；富文本渲染见 core/RichText，此处仅取纯文本供重发） */
   private extractText(message: Record<string, Object>): string {
-    const content: Record<string, Object> | null = this.readRecord(message, TdField.CONTENT);
+    const content: Record<string, Object> | null = TdJson.readRecord(message, TdField.CONTENT);
     if (content === null) {
       return '';
     }
@@ -2230,7 +2220,7 @@ export class MessageStore {
     if (typeObj !== TdMessageContent.TEXT) {
       return '';
     }
-    const formatted: Record<string, Object> | null = this.readRecord(content, TdField.TEXT);
+    const formatted: Record<string, Object> | null = TdJson.readRecord(content, TdField.TEXT);
     if (formatted === null) {
       return '';
     }
@@ -2241,19 +2231,7 @@ export class MessageStore {
   // ---------------- 工具 ----------------
 
   private readChatId(source: Record<string, Object>): number {
-    return this.readNumber(source, TdField.CHAT_ID);
-  }
-
-  private readNumber(source: Record<string, Object>, field: string): number {
-    const value: Object | undefined = source[field];
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
-    }
-    return 0;
-  }
-
-  private readRecord(source: Record<string, Object>, field: string): Record<string, Object> | null {
-    return this.asRecord(source[field]);
+    return TdJson.readNumber(source, TdField.CHAT_ID);
   }
 
   /**
@@ -2278,7 +2256,7 @@ export class MessageStore {
               resolve(null);
               return;
             }
-            resolve(this.asRecord((messagesObj as Array<Object>)[0]));
+            resolve(TdJson.asRecord((messagesObj as Array<Object>)[0]));
           })
           .catch((): void => {
             resolve(null);
@@ -2313,7 +2291,7 @@ export class MessageStore {
 
   /** 消息所属论坛话题 id（F19）：messageTopicForum → forum_topic_id；非话题消息为 0 */
   private messageTopicId(message: Record<string, Object>): number {
-    const topic: Record<string, Object> | null = this.readRecord(message, 'topic_id');
+    const topic: Record<string, Object> | null = TdJson.readRecord(message, 'topic_id');
     if (topic === null) {
       return 0;
     }
@@ -2321,14 +2299,7 @@ export class MessageStore {
     if (typeObj !== 'messageTopicForum') {
       return 0;
     }
-    return this.readNumber(topic, 'forum_topic_id');
-  }
-
-  private asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, Object>;
-    }
-    return null;
+    return TdJson.readNumber(topic, 'forum_topic_id');
   }
 
   private notifyChanged(chatId: number): void {

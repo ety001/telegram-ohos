@@ -13,6 +13,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter } from './TdUpdateRouter';
 import { TdReq, TdField, TdType, ErrorType } from './TdConstants';
+import { TdJson } from './TdJson';
 
 const TAG: string = 'StickerStore';
 const LOG_DOMAIN: number = 0x0012;
@@ -64,11 +65,6 @@ export class StickerStore {
     return arr === undefined ? new Array<Record<string, Object>>() : arr;
   }
 
-  static readString(record: Record<string, Object>, field: string): string {
-    const value: Object | undefined = record[field];
-    return typeof value === 'string' ? value : '';
-  }
-
   /** 最近贴纸 */
   getRecent(): Array<Record<string, Object>> {
     return this.recentStickers;
@@ -99,7 +95,7 @@ export class StickerStore {
         const sets: Array<Object> = Array.isArray(setsObj) ? setsObj as Array<Object> : [];
         const parsed: Array<Record<string, Object>> = new Array<Record<string, Object>>();
         for (const item of sets) {
-          const rec: Record<string, Object> | null = this.asRecord(item);
+          const rec: Record<string, Object> | null = TdJson.asRecord(item);
           if (rec !== null) {
             parsed.push(rec);
           }
@@ -216,7 +212,7 @@ export class StickerStore {
     const list: Array<Object> = Array.isArray(listObj) ? listObj as Array<Object> : [];
     const parsed: Array<Record<string, Object>> = new Array<Record<string, Object>>();
     for (const item of list) {
-      const rec: Record<string, Object> | null = this.asRecord(item);
+      const rec: Record<string, Object> | null = TdJson.asRecord(item);
       if (rec !== null) {
         parsed.push(rec);
       }
@@ -249,10 +245,4 @@ export class StickerStore {
     }
   }
 
-  private asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, Object>;
-    }
-    return null;
-  }
 }

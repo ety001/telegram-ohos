@@ -15,6 +15,7 @@
  * 日志红线：本模块不产生日志（text/url 属消息内容）。
  */
 import { TdField, TdTextEntityType } from './TdConstants';
+import { TdJson } from './TdJson';
 
 /** 富文本切片：一段纯文本 + 该段叠加后的样式标记 */
 export class RichSegment {
@@ -59,7 +60,7 @@ export class RichText {
     if (formatted === null) {
       return [];
     }
-    const text: string = RichText.readString(formatted, TdField.TEXT);
+    const text: string = TdJson.readString(formatted, TdField.TEXT);
     if (text.length === 0) {
       return [];
     }
@@ -138,12 +139,12 @@ export class RichText {
     const entities: Array<Object> = entitiesObj as Array<Object>;
     const ranges: Array<EntityRange> = [];
     for (const item of entities) {
-      const entity: Record<string, Object> | null = RichText.asRecord(item);
+      const entity: Record<string, Object> | null = TdJson.asRecord(item);
       if (entity === null) {
         continue;
       }
-      const offset: number = RichText.readNumber(entity, TdField.OFFSET);
-      const length: number = RichText.readNumber(entity, TdField.LENGTH);
+      const offset: number = TdJson.readNumber(entity, TdField.OFFSET);
+      const length: number = TdJson.readNumber(entity, TdField.LENGTH);
       // 钳制：负偏移归零，长度按剩余文本截断；零长度丢弃
       const start: number = Math.max(0, offset);
       const end: number = Math.min(text.length, start + Math.max(0, length));
@@ -151,16 +152,16 @@ export class RichText {
         continue;
       }
       // textEntity{offset,length,type}：type 是**子对象**（键为 'type'），不是判别串 '@type'
-      const typeObj: Record<string, Object> | null = RichText.asRecord(entity[TdField.ENTITY_TYPE]);
+      const typeObj: Record<string, Object> | null = TdJson.asRecord(entity[TdField.ENTITY_TYPE]);
       if (typeObj === null) {
         continue;
       }
       const range: EntityRange = {
         start: start,
         end: end,
-        type: RichText.readString(typeObj, TdField.TYPE),
-        url: RichText.readString(typeObj, TdField.URL),
-        emojiId: RichText.readNumber(typeObj, 'custom_emoji_id')
+        type: TdJson.readString(typeObj, TdField.TYPE),
+        url: TdJson.readString(typeObj, TdField.URL),
+        emojiId: TdJson.readNumber(typeObj, 'custom_emoji_id')
       };
       ranges.push(range);
     }
@@ -232,23 +233,4 @@ export class RichText {
       a.url === b.url && a.emojiId === b.emojiId;
   }
 
-  private static readNumber(source: Record<string, Object>, field: string): number {
-    const value: Object | undefined = source[field];
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
-    }
-    return 0;
-  }
-
-  private static readString(source: Record<string, Object>, field: string): string {
-    const value: Object | undefined = source[field];
-    return typeof value === 'string' ? value : '';
-  }
-
-  private static asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, Object>;
-    }
-    return null;
-  }
 }

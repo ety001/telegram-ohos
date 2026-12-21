@@ -13,6 +13,7 @@ import { TdUpdateRouter } from '../core/TdUpdateRouter';
 import { TdReq, TdField, TdType, ErrorType } from './TdConstants';
 import { FileDownloadStore, DownloadPriority } from './FileDownloadStore';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { TdJson } from './TdJson';
 
 const TAG: string = 'CustomEmojiStore';
 const LOG_DOMAIN: number = 0x0012;
@@ -175,11 +176,11 @@ export class CustomEmojiStore {
     }
     const list: Array<Object> = raw as Array<Object>;
     for (const item of list) {
-      const sticker: Record<string, Object> | null = this.asRecord(item);
+      const sticker: Record<string, Object> | null = TdJson.asRecord(item);
       if (sticker === null) {
         continue;
       }
-      const emojiId: number = this.readNumber(sticker, 'custom_emoji_id');
+      const emojiId: number = TdJson.readNumber(sticker, 'custom_emoji_id');
       if (emojiId === 0) {
         continue;
       }
@@ -188,12 +189,12 @@ export class CustomEmojiStore {
       entry.requested = true;
       const format: string = this.stickerFormat(sticker);
       entry.animated = format === TdType.STICKER_FORMAT_TGS || format === TdType.STICKER_FORMAT_WEBM;
-      const body: Record<string, Object> | null = this.asRecord(sticker['sticker']);
-      const thumb: Record<string, Object> | null = this.asRecord(sticker['thumbnail']);
+      const body: Record<string, Object> | null = TdJson.asRecord(sticker['sticker']);
+      const thumb: Record<string, Object> | null = TdJson.asRecord(sticker['thumbnail']);
       if (!entry.animated && body !== null) {
-        entry.imageFileId = this.readNumber(body, 'id');
+        entry.imageFileId = TdJson.readNumber(body, 'id');
       } else if (thumb !== null) {
-        entry.imageFileId = this.readNumber(thumb, 'id');
+        entry.imageFileId = TdJson.readNumber(thumb, 'id');
       } else if (body !== null) {
         // 动画格式但没有缩略图：行内退化不了，交给调用方保留原字符
         entry.imageFileId = 0;
@@ -227,7 +228,7 @@ export class CustomEmojiStore {
   }
 
   private stickerFormat(sticker: Record<string, Object>): string {
-    const format: Record<string, Object> | null = this.asRecord(sticker['format']);
+    const format: Record<string, Object> | null = TdJson.asRecord(sticker['format']);
     if (format === null) {
       return '';
     }
@@ -249,15 +250,4 @@ export class CustomEmojiStore {
     }
   }
 
-  private asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (value === undefined || value === null || typeof value !== 'object') {
-      return null;
-    }
-    return value as Record<string, Object>;
-  }
-
-  private readNumber(source: Record<string, Object>, field: string): number {
-    const value: Object | undefined = source[field];
-    return typeof value === 'number' ? value as number : 0;
-  }
 }

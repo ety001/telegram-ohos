@@ -6,6 +6,7 @@
  */
 import { ChatUi } from '../pages/ChatUi';
 import { FileDownloadStore, DownloadPriority } from '../core/FileDownloadStore';
+import { TdJson } from '../core/TdJson';
 
 @Component
 export struct StickerCell {
@@ -19,30 +20,18 @@ export struct StickerCell {
   @State ready: boolean = false;
   @State thumbReady: boolean = false;
 
-  private static readNumber(record: Record<string, Object>, field: string): number {
-    const value: Object | undefined = record[field];
-    return typeof value === 'number' && Number.isFinite(value) ? value : 0;
-  }
-
-  private static asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, Object>;
-    }
-    return null;
-  }
-
   private stickerFileId(): number {
-    const file: Record<string, Object> | null = StickerCell.asRecord(this.sticker['sticker']);
-    return file === null ? 0 : StickerCell.readNumber(file, 'id');
+    const file: Record<string, Object> | null = TdJson.asRecord(this.sticker['sticker']);
+    return file === null ? 0 : TdJson.readNumber(file, 'id');
   }
 
   private thumbFileId(): number {
-    const thumb: Record<string, Object> | null = StickerCell.asRecord(this.sticker['thumbnail']);
+    const thumb: Record<string, Object> | null = TdJson.asRecord(this.sticker['thumbnail']);
     if (thumb === null) {
       return 0;
     }
-    const file: Record<string, Object> | null = StickerCell.asRecord(thumb['file']);
-    return file === null ? 0 : StickerCell.readNumber(file, 'id');
+    const file: Record<string, Object> | null = TdJson.asRecord(thumb['file']);
+    return file === null ? 0 : TdJson.readNumber(file, 'id');
   }
 
   private emoji(): string {

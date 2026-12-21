@@ -8,6 +8,7 @@ import { TdField } from '../core/TdConstants';
 import { MessageContent } from '../core/MessageContent';
 import { DraftStore } from '../core/DraftStore';
 import { ThemeStore } from '../core/ThemeStore';
+import { TdJson } from '../core/TdJson';
 
 /** 会话行视图模型：由 TDLib chat 对象按需投影（仅可见行构建，千级列表零全量构建开销） */
 export class ChatRowModel {
@@ -160,7 +161,7 @@ export class ChatUi {
     if (typeof titleObj === 'string') {
       row.title = titleObj;
     }
-    const lastMessage: Record<string, Object> | null = ChatUi.asRecord(chat[TdField.LAST_MESSAGE]);
+    const lastMessage: Record<string, Object> | null = TdJson.asRecord(chat[TdField.LAST_MESSAGE]);
     if (lastMessage !== null) {
       row.preview = MessageContent.previewTextOf(lastMessage);
       const dateObj: Object | undefined = lastMessage[TdField.DATE];
@@ -196,15 +197,15 @@ export class ChatUi {
    * 恒为 inputMessageText{text:formattedText{text}}）；draft_message 可为 null。
    */
   private static cloudDraftText(chat: Record<string, Object>): string {
-    const draft: Record<string, Object> | null = ChatUi.asRecord(chat[TdField.DRAFT_MESSAGE]);
+    const draft: Record<string, Object> | null = TdJson.asRecord(chat[TdField.DRAFT_MESSAGE]);
     if (draft === null) {
       return '';
     }
-    const inputContent: Record<string, Object> | null = ChatUi.asRecord(draft[TdField.DRAFT_INPUT_CONTENT]);
+    const inputContent: Record<string, Object> | null = TdJson.asRecord(draft[TdField.DRAFT_INPUT_CONTENT]);
     if (inputContent === null) {
       return '';
     }
-    const formatted: Record<string, Object> | null = ChatUi.asRecord(inputContent[TdField.TEXT]);
+    const formatted: Record<string, Object> | null = TdJson.asRecord(inputContent[TdField.TEXT]);
     if (formatted === null) {
       return '';
     }
@@ -212,12 +213,6 @@ export class ChatUi {
     return typeof text === 'string' ? text : '';
   }
 
-  private static asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, Object>;
-    }
-    return null;
-  }
 }
 
 /**

@@ -24,6 +24,7 @@ import { MessageStore } from '../core/MessageStore';
 import { promptAction } from '@kit.ArkUI';
 import { TdUpdateRouter } from '../core/TdUpdateRouter';
 import { TdReq, TdField, TdType } from '../core/TdConstants';
+import { TdJson } from '../core/TdJson';
 
 const PAGE_LIMIT: number = 50;
 const LOAD_TIMEOUT_MS: number = 20000;
@@ -53,7 +54,7 @@ struct PhotoGridCell {
   };
 
   aboutToAppear(): void {
-    const content: Record<string, Object> | null = this.asRecord(this.message[TdField.CONTENT]);
+    const content: Record<string, Object> | null = TdJson.asRecord(this.message[TdField.CONTENT]);
     const photo: PhotoInfo | null = content === null ? null : MessageContent.extractPhoto(content);
     if (photo === null) {
       return;
@@ -82,13 +83,6 @@ struct PhotoGridCell {
       (this.mini.length > 0 ? `data:image/jpeg;base64,${this.mini}` : '');
   }
 
-  private asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, Object>;
-    }
-    return null;
-  }
-
   build() {
     Stack({ alignContent: Alignment.Center }) {
       if (this.src.length > 0) {
@@ -104,13 +98,10 @@ struct PhotoGridCell {
       }
     }
     .onClick((): void => {
-      this.onOpen(this.asNumber(this.message[TdField.ID]));
+      this.onOpen(TdJson.asNumber(this.message[TdField.ID], 0));
     })
   }
 
-  private asNumber(value: Object | undefined): number {
-    return typeof value === 'number' && Number.isFinite(value) ? value : 0;
-  }
 }
 
 @Component
@@ -129,7 +120,7 @@ struct VideoRow {
   };
 
   aboutToAppear(): void {
-    const content: Record<string, Object> | null = this.asRecord(this.message[TdField.CONTENT]);
+    const content: Record<string, Object> | null = TdJson.asRecord(this.message[TdField.CONTENT]);
     const video: VideoInfo | null = content === null ? null : MessageContent.extractVideo(content);
     if (video === null) {
       return;
@@ -184,13 +175,6 @@ struct VideoRow {
     this.requested = true;
   }
 
-  private asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, Object>;
-    }
-    return null;
-  }
-
   build() {
     Row({ space: 12 }) {
       Column({ space: 2 }) {
@@ -229,7 +213,7 @@ struct DocumentRow {
   };
 
   aboutToAppear(): void {
-    const content: Record<string, Object> | null = this.asRecord(this.message[TdField.CONTENT]);
+    const content: Record<string, Object> | null = TdJson.asRecord(this.message[TdField.CONTENT]);
     const doc: DocumentInfo | null = content === null ? null : MessageContent.extractDocument(content);
     if (doc === null) {
       return;
@@ -288,13 +272,6 @@ struct DocumentRow {
       .finally((): void => {
         this.saving = false;
       });
-  }
-
-  private asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, Object>;
-    }
-    return null;
   }
 
   build() {
@@ -483,7 +460,7 @@ struct MediaPage {
               }
             })
           }
-        }, (message: Record<string, Object>) => `${this.asNumber(message[TdField.ID])}`)
+        }, (message: Record<string, Object>) => `${TdJson.asNumber(message[TdField.ID], 0)}`)
       }
       .columnsTemplate('1fr 1fr 1fr')
       .layoutWeight(1)
@@ -518,7 +495,7 @@ struct MediaPage {
               this.urlRow(message)
             }
           }
-        }, (message: Record<string, Object>) => `${this.asNumber(message[TdField.ID])}_${kind}`)
+        }, (message: Record<string, Object>) => `${TdJson.asNumber(message[TdField.ID], 0)}_${kind}`)
         ListItem() {
           Row() {
             if (state.loading) {
@@ -700,7 +677,7 @@ struct MediaPage {
     const photos: Array<ViewerPhoto> = new Array<ViewerPhoto>();
     let start: number = 0;
     for (const message of this.photoTab.messages) {
-      const content: Record<string, Object> | null = this.asRecord(message[TdField.CONTENT]);
+      const content: Record<string, Object> | null = TdJson.asRecord(message[TdField.CONTENT]);
       const photo: PhotoInfo | null = content === null ? null : MessageContent.extractPhoto(content);
       if (photo === null) {
         continue;
@@ -724,11 +701,11 @@ struct MediaPage {
   }
 
   private openUrl(message: Record<string, Object>): void {
-    const content: Record<string, Object> | null = this.asRecord(message[TdField.CONTENT]);
+    const content: Record<string, Object> | null = TdJson.asRecord(message[TdField.CONTENT]);
     if (content === null) {
       return;
     }
-    const formatted: Record<string, Object> | null = this.asRecord(content[TdField.TEXT]);
+    const formatted: Record<string, Object> | null = TdJson.asRecord(content[TdField.TEXT]);
     const textObj: Object | undefined = formatted === null ? undefined : formatted[TdField.TEXT];
     const text: string = typeof textObj === 'string' ? textObj : '';
     if (text.startsWith('http://') || text.startsWith('https://')) {
@@ -764,16 +741,6 @@ struct MediaPage {
     state.messages = kept;
   }
 
-  private asNumber(value: Object | undefined): number {
-    return typeof value === 'number' && Number.isFinite(value) ? value : 0;
-  }
-
-  private asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, Object>;
-    }
-    return null;
-  }
 }
 
 /** 标题读取壳（避免 @Entry 组件内多 store 混排） */

@@ -23,6 +23,7 @@ import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter, TdRouteHandler } from './TdUpdateRouter';
 import { TdReq, TdUpdate, TdField, TdChatList, TdType, ErrorType } from './TdConstants';
 import { UserStore } from './UserStore';
+import { TdJson } from './TdJson';
 
 const TAG: string = 'ChatListStore';
 const LOG_DOMAIN: number = 0x0012;
@@ -83,7 +84,7 @@ export class ChatListStore {
 
   // 路由 handler 提为成员：重登录（reset→start）后重复 register 由 Router 去重，防双重分发
   private readonly onNewChat: TdRouteHandler = (update: Record<string, Object>): void => {
-    const newChat: Record<string, Object> | null = this.readRecord(update, TdField.CHAT);
+    const newChat: Record<string, Object> | null = TdJson.readRecord(update, TdField.CHAT);
     if (newChat !== null) {
       this.upsertChat(newChat);
       this.maybeFetchSupergroup(newChat);
@@ -191,7 +192,7 @@ export class ChatListStore {
   // 云端草稿变更（M6-1）：写入 chat.draft_message（可 null）驱动行预览刷新；
   // 本地草稿由 DraftStore 独立管理，行显示优先级在 ChatUi.buildRow 裁决
   private readonly onChatDraftMessage: TdRouteHandler = (update: Record<string, Object>): void => {
-    const chatId: number = this.readNumber(update, TdField.CHAT_ID);
+    const chatId: number = TdJson.readNumber(update, TdField.CHAT_ID);
     const chat: Record<string, Object> | undefined = this.chatById.get(chatId);
     if (chat === undefined) {
       return;
@@ -208,7 +209,7 @@ export class ChatListStore {
     if (chat === undefined) {
       return 0;
     }
-    const type: Record<string, Object> | null = this.asRecord(chat['type']);
+    const type: Record<string, Object> | null = TdJson.asRecord(chat['type']);
     if (type === null) {
       return 0;
     }
@@ -216,7 +217,7 @@ export class ChatListStore {
     if (typeObj !== TdType.CHAT_TYPE_PRIVATE) {
       return 0;
     }
-    return this.readNumber(type, TdField.USER_ID);
+    return TdJson.readNumber(type, TdField.USER_ID);
   }
 
   /** 是否私聊（UI 打磨：私聊不显示发送者昵称，头像用会话头像） */
@@ -236,15 +237,15 @@ export class ChatListStore {
     if (chat === undefined) {
       return 0;
     }
-    const photo: Record<string, Object> | null = this.asRecord(chat[TdField.PHOTO]);
+    const photo: Record<string, Object> | null = TdJson.asRecord(chat[TdField.PHOTO]);
     if (photo === null) {
       return 0;
     }
-    const small: Record<string, Object> | null = this.asRecord(photo[TdField.SMALL]);
+    const small: Record<string, Object> | null = TdJson.asRecord(photo[TdField.SMALL]);
     if (small === null) {
       return 0;
     }
-    return this.readNumber(small, TdField.ID);
+    return TdJson.readNumber(small, TdField.ID);
   }
 
   /** 头像大图 file id（chatPhotoInfo.big.id；资料页 96vp 用；无头像返回 0） */
@@ -253,15 +254,15 @@ export class ChatListStore {
     if (chat === undefined) {
       return 0;
     }
-    const photo: Record<string, Object> | null = this.asRecord(chat[TdField.PHOTO]);
+    const photo: Record<string, Object> | null = TdJson.asRecord(chat[TdField.PHOTO]);
     if (photo === null) {
       return 0;
     }
-    const big: Record<string, Object> | null = this.asRecord(photo[TdField.BIG]);
+    const big: Record<string, Object> | null = TdJson.asRecord(photo[TdField.BIG]);
     if (big === null) {
       return 0;
     }
-    return this.readNumber(big, TdField.ID);
+    return TdJson.readNumber(big, TdField.ID);
   }
 
   /** 头像 minithumbnail 裸 base64（无返回空串；未下载完成时的先行灰度显示） */
@@ -270,11 +271,11 @@ export class ChatListStore {
     if (chat === undefined) {
       return '';
     }
-    const photo: Record<string, Object> | null = this.asRecord(chat[TdField.PHOTO]);
+    const photo: Record<string, Object> | null = TdJson.asRecord(chat[TdField.PHOTO]);
     if (photo === null) {
       return '';
     }
-    const mini: Record<string, Object> | null = this.asRecord(photo[TdField.MINITHUMBNAIL]);
+    const mini: Record<string, Object> | null = TdJson.asRecord(photo[TdField.MINITHUMBNAIL]);
     if (mini === null) {
       return '';
     }
@@ -408,13 +409,13 @@ export class ChatListStore {
     if (Array.isArray(listObj)) {
       const list: Array<Object> = listObj as Array<Object>;
       for (const item of list) {
-        const info: Record<string, Object> | null = this.asRecord(item);
+        const info: Record<string, Object> | null = TdJson.asRecord(item);
         if (info === null) {
           continue;
         }
         const folder: ChatFolder = new ChatFolder();
-        folder.id = this.readNumber(info, TdField.ID);
-        folder.title = this.readStringField(info, TdField.TITLE);
+        folder.id = TdJson.readNumber(info, TdField.ID);
+        folder.title = TdJson.readString(info, TdField.TITLE);
         if (folder.id > 0) {
           folders.push(folder);
         }
@@ -483,11 +484,6 @@ export class ChatListStore {
     };
     TdClient.getInstance().send(request);
     hilog.info(LOG_DOMAIN, TAG, 'getChats folder=%{public}d', folderId);
-  }
-
-  private readStringField(source: Record<string, Object>, field: string): string {
-    const value: Object | undefined = source[field];
-    return typeof value === 'string' ? value : '';
   }
 
   // ---------------- F15 归档 ----------------
@@ -561,11 +557,11 @@ export class ChatListStore {
     if (chat === undefined) {
       return false;
     }
-    const settings: Record<string, Object> | null = this.readRecord(chat, TdField.NOTIFICATION_SETTINGS);
+    const settings: Record<string, Object> | null = TdJson.readRecord(chat, TdField.NOTIFICATION_SETTINGS);
     if (settings === null) {
       return false;
     }
-    return this.readNumber(settings, TdField.MUTE_FOR) > 0;
+    return TdJson.readNumber(settings, TdField.MUTE_FOR) > 0;
   }
 
   // ---------------- 会话操作（M5 菜单：置顶 / 静音 / 删除） ----------------
@@ -600,7 +596,7 @@ export class ChatListStore {
     if (chatId === 0 || chat === undefined) {
       return;
     }
-    const existing: Record<string, Object> | null = this.readRecord(chat, TdField.NOTIFICATION_SETTINGS);
+    const existing: Record<string, Object> | null = TdJson.readRecord(chat, TdField.NOTIFICATION_SETTINGS);
     const settings: Record<string, Object> = {};
     if (existing !== null) {
       const keys: Array<string> = Object.keys(existing);
@@ -624,7 +620,7 @@ export class ChatListStore {
     if (chatId === 0 || chat === undefined) {
       return;
     }
-    const existing: Record<string, Object> | null = this.readRecord(chat, TdField.NOTIFICATION_SETTINGS);
+    const existing: Record<string, Object> | null = TdJson.readRecord(chat, TdField.NOTIFICATION_SETTINGS);
     const settings: Record<string, Object> = {};
     if (existing !== null) {
       // 浅拷贝现有设置全集（Record 无 forEach，经 Object.keys 逐键复制）
@@ -665,7 +661,7 @@ export class ChatListStore {
       return 'private';
     }
     // 注意：TdField.TYPE 是 '@type' 判别串；chat 的子对象字段名是 'type'（同 line 131 用法）
-    const type: Record<string, Object> | null = this.asRecord(chat['type']);
+    const type: Record<string, Object> | null = TdJson.asRecord(chat['type']);
     if (type === null) {
       return 'private';
     }
@@ -711,7 +707,7 @@ export class ChatListStore {
     }
     const chat: Record<string, Object> | undefined = this.chatById.get(chatId);
     const lastMessage: Record<string, Object> | null =
-      chat === undefined ? null : this.readRecord(chat, TdField.LAST_MESSAGE);
+      chat === undefined ? null : TdJson.readRecord(chat, TdField.LAST_MESSAGE);
     const lastMessageIdObj: Object | undefined = lastMessage === null ? undefined : lastMessage['id'];
     const lastMessageId: number = typeof lastMessageIdObj === 'number' ? lastMessageIdObj as number : 0;
     if (lastMessageId === 0) {
@@ -933,7 +929,7 @@ export class ChatListStore {
     if (chatId === 0) {
       return;
     }
-    const position: Record<string, Object> | null = this.readRecord(update, TdField.POSITION);
+    const position: Record<string, Object> | null = TdJson.readRecord(update, TdField.POSITION);
     if (position === null) {
       return;
     }
@@ -1041,7 +1037,7 @@ export class ChatListStore {
     if (chat === undefined) {
       return;
     }
-    const settings: Record<string, Object> | null = this.readRecord(update, TdField.NOTIFICATION_SETTINGS);
+    const settings: Record<string, Object> | null = TdJson.readRecord(update, TdField.NOTIFICATION_SETTINGS);
     if (settings === null) {
       return;
     }
@@ -1066,8 +1062,8 @@ export class ChatListStore {
     if (chat === undefined) {
       return;
     }
-    const lastRead: number = this.readNumber(update, TdField.LAST_READ_OUTBOX_MESSAGE_ID);
-    if (lastRead > this.readNumber(chat, TdField.LAST_READ_OUTBOX_MESSAGE_ID)) {
+    const lastRead: number = TdJson.readNumber(update, TdField.LAST_READ_OUTBOX_MESSAGE_ID);
+    if (lastRead > TdJson.readNumber(chat, TdField.LAST_READ_OUTBOX_MESSAGE_ID)) {
       chat[TdField.LAST_READ_OUTBOX_MESSAGE_ID] = lastRead;
     }
   }
@@ -1093,7 +1089,7 @@ export class ChatListStore {
       }
       const positions: Array<Object> = positionsObj as Array<Object>;
       for (const item of positions) {
-        const position: Record<string, Object> | null = this.asRecord(item);
+        const position: Record<string, Object> | null = TdJson.asRecord(item);
         if (position === null) {
           continue;
         }
@@ -1110,7 +1106,7 @@ export class ChatListStore {
           bucket = new Array<number>();
           buckets.set(folderId, bucket);
         }
-        if (this.readNumber(position, TdField.ORDER) > 0) {
+        if (TdJson.readNumber(position, TdField.ORDER) > 0) {
           bucket.push(chatId);
         }
       }
@@ -1146,7 +1142,7 @@ export class ChatListStore {
     }
     const positions: Array<Object> = positionsObj as Array<Object>;
     for (const item of positions) {
-      const position: Record<string, Object> | null = this.asRecord(item);
+      const position: Record<string, Object> | null = TdJson.asRecord(item);
       if (position === null) {
         continue;
       }
@@ -1222,7 +1218,7 @@ export class ChatListStore {
     }
     const positions: Array<Object> = positionsObj as Array<Object>;
     for (const item of positions) {
-      const position: Record<string, Object> | null = this.asRecord(item);
+      const position: Record<string, Object> | null = TdJson.asRecord(item);
       if (position !== null && this.isMainList(position)) {
         return position;
       }
@@ -1239,7 +1235,7 @@ export class ChatListStore {
     }
     const positions: Array<Object> = positionsObj as Array<Object>;
     for (const item of positions) {
-      const position: Record<string, Object> | null = this.asRecord(item);
+      const position: Record<string, Object> | null = TdJson.asRecord(item);
       if (position === null || this.listKey(position) !== key) {
         continue;
       }
@@ -1261,7 +1257,7 @@ export class ChatListStore {
     const positionsObj: Object | undefined = chat[TdField.POSITIONS];
     const positions: Array<Object> = Array.isArray(positionsObj) ? positionsObj as Array<Object> : [];
     for (let i: number = 0; i < positions.length; i++) {
-      const existing: Record<string, Object> | null = this.asRecord(positions[i]);
+      const existing: Record<string, Object> | null = TdJson.asRecord(positions[i]);
       if (existing !== null && this.listKey(existing) === this.listKey(position)) {
         positions[i] = position;
         chat[TdField.POSITIONS] = positions;
@@ -1286,7 +1282,7 @@ export class ChatListStore {
 
   /** 列表标识：'main' / 'archive' / `folder:<id>` / ''（未知列表） */
   private listKey(position: Record<string, Object>): string {
-    const list: Record<string, Object> | null = this.readRecord(position, TdField.LIST);
+    const list: Record<string, Object> | null = TdJson.readRecord(position, TdField.LIST);
     if (list === null) {
       return '';
     }
@@ -1298,7 +1294,7 @@ export class ChatListStore {
       return 'archive';
     }
     if (typeObj === TdChatList.FOLDER) {
-      const id: number = this.readNumber(list, 'folder_id');
+      const id: number = TdJson.readNumber(list, 'folder_id');
       return `folder:${id}`;
     }
     return '';
@@ -1313,26 +1309,6 @@ export class ChatListStore {
       return idObj;
     }
     return 0;
-  }
-
-  private readNumber(source: Record<string, Object>, field: string): number {
-    const value: Object | undefined = source[field];
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
-    }
-    return 0;
-  }
-
-  private readRecord(source: Record<string, Object>, field: string): Record<string, Object> | null {
-    const value: Object | undefined = source[field];
-    return this.asRecord(value);
-  }
-
-  private asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, Object>;
-    }
-    return null;
   }
 
   /** 通知合批：同一宏任务内多次变更只触发一次 UI 刷新（首屏 50 个 updateNewChat 场景） */

@@ -17,6 +17,7 @@ import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter, TdRouteHandler } from './TdUpdateRouter';
 import { TdReq, TdUpdate, TdField, TdType } from './TdConstants';
 import { TimeFormat } from './TimeFormat';
+import { TdJson } from './TdJson';
 
 const TAG: string = 'UserStore';
 const LOG_DOMAIN: number = 0x0012;
@@ -47,11 +48,11 @@ export class UserStore {
   }
 
   private readonly onUserStatus: TdRouteHandler = (update: Record<string, Object>): void => {
-    const userId: number = this.readNumber(update, TdField.USER_ID);
+    const userId: number = TdJson.readNumber(update, TdField.USER_ID);
     if (userId === 0) {
       return;
     }
-    const status: Record<string, Object> | null = this.asRecord(update[TdField.STATUS]);
+    const status: Record<string, Object> | null = TdJson.asRecord(update[TdField.STATUS]);
     if (status === null) {
       return;
     }
@@ -64,7 +65,7 @@ export class UserStore {
   };
 
   private readonly onUserResult: TdRouteHandler = (update: Record<string, Object>): void => {
-    const userId: number = this.readNumber(update, TdField.ID);
+    const userId: number = TdJson.readNumber(update, TdField.ID);
     if (userId === 0) {
       return;
     }
@@ -137,7 +138,7 @@ export class UserStore {
     const user: Record<string, Object> | undefined = this.users.get(userId);
     let status: Record<string, Object> | null | undefined = undefined;
     if (user !== undefined) {
-      status = this.asRecord(user[TdField.STATUS]);
+      status = TdJson.asRecord(user[TdField.STATUS]);
     }
     if (status === null || status === undefined) {
       status = this.statusByUser.get(userId) ?? null;
@@ -149,7 +150,7 @@ export class UserStore {
     if (typeObj !== TdType.USER_STATUS_ONLINE) {
       return false;
     }
-    const expires: number = this.readNumber(status, TdField.EXPIRES);
+    const expires: number = TdJson.readNumber(status, TdField.EXPIRES);
     return expires === 0 || expires > Math.floor(Date.now() / 1000);
   }
 
@@ -159,7 +160,7 @@ export class UserStore {
     if (user === undefined) {
       return false;
     }
-    const typeObj: Record<string, Object> | null = this.asRecord(user['type']);
+    const typeObj: Record<string, Object> | null = TdJson.asRecord(user['type']);
     if (typeObj === null) {
       return false;
     }
@@ -175,7 +176,7 @@ export class UserStore {
     const user: Record<string, Object> | undefined = this.users.get(userId);
     let status: Record<string, Object> | null | undefined = undefined;
     if (user !== undefined) {
-      status = this.asRecord(user[TdField.STATUS]);
+      status = TdJson.asRecord(user[TdField.STATUS]);
     }
     if (status === null || status === undefined) {
       status = this.statusByUser.get(userId) ?? null;
@@ -189,7 +190,7 @@ export class UserStore {
       return '在线';
     }
     if (type === TdType.USER_STATUS_OFFLINE) {
-      const wasOnline: number = this.readNumber(status, TdField.WAS_ONLINE); // userStatusOffline.was_online
+      const wasOnline: number = TdJson.readNumber(status, TdField.WAS_ONLINE); // userStatusOffline.was_online
       if (wasOnline > 0) {
         return `最后见于 ${UserStore.formatWasOnline(wasOnline)}`;
       }
@@ -221,7 +222,7 @@ export class UserStore {
     if (user === undefined) {
       return '';
     }
-    const usernames: Record<string, Object> | null = this.asRecord(user[TdField.USERNAMES]);
+    const usernames: Record<string, Object> | null = TdJson.asRecord(user[TdField.USERNAMES]);
     if (usernames === null) {
       return '';
     }
@@ -253,8 +254,8 @@ export class UserStore {
     if (user === undefined) {
       return '';
     }
-    const first: string = this.readString(user, TdField.FIRST_NAME);
-    const last: string = this.readString(user, TdField.LAST_NAME);
+    const first: string = TdJson.readString(user, TdField.FIRST_NAME);
+    const last: string = TdJson.readString(user, TdField.LAST_NAME);
     const name: string = `${first} ${last}`.trim();
     return name;
   }
@@ -282,23 +283,4 @@ export class UserStore {
     }
   }
 
-  private readNumber(source: Record<string, Object>, field: string): number {
-    const value: Object | undefined = source[field];
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return value;
-    }
-    return 0;
-  }
-
-  private readString(source: Record<string, Object>, field: string): string {
-    const value: Object | undefined = source[field];
-    return typeof value === 'string' ? value : '';
-  }
-
-  private asRecord(value: Object | undefined): Record<string, Object> | null {
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      return value as Record<string, Object>;
-    }
-    return null;
-  }
 }
