@@ -46,6 +46,7 @@ if (this.chatId !== 0 && !AppStorage.get<boolean>(flag)) {
 | 动作 | 实测结论 |
 |---|---|
 | `uitest uiInput click <x> <y>` | 稳定可用（app 在前台且聚焦时） |
+| `uitest uiInput longClick <x> <y>` | 稳定可用（2026-12-22 F23 实证：长按气泡弹出 bindContextMenu）。**此前"长按菜单不弹"的旧结论是 §十八 空 overlay 吞指针事件所致，勿再归因注入工具** |
 | `uitest uiInput swipe/drag/fling` | 对本工程 ArkUI `List` **不产生滚动**（多次实测位移为 0） |
 | `uitest uiInput doubleClick <x> <y>` | 点标题栏可最大化窗口，最大化后坐标按 `截图坐标 × density` 换算（本机 1.6125，约 ×3） |
 | `uitest uiInput text` | 只支持中文；ASCII 走 `uinput -K -t 'text'` |
@@ -421,3 +422,28 @@ onClick/聚焦。真实用户手势（触摸板/触摸屏/鼠标）在焦点正�
 补充（同轮）：环境 uid 变化后 ssh 报 `Bad owner or permissions on ~/.ssh/config`（文件属主是另一 uid，
 chmod 无效——见 harmonyos-file-permission-quirks）。绕法：git 用绝对路径 +
 `GIT_SSH_COMMAND="/usr/bin/ssh -F /dev/null -o IdentitiesOnly=yes -i ~/.ssh/id_ed25519"`。
+
+## 二十二、伪造 update 注入法：无真实数据环境做 store 级视觉验收（2026-12-22 实案）
+
+测试账号没有文件夹/归档会话/群成员等真实数据时，不用改业务代码——**伪造 TDLib update 记录走真实路由**：
+`TdUpdateRouter.getInstance().dispatch(updateRecord)` 是唯一公开分发入口，路由按 `@type` 分发到
+各 handler（handleChatFolders/handleChatPosition/handleChatReadInbox…），与真实推送零差异。
+AppStorage 闸 + `setTimeout` 启动后延时触发，验证完按 TODO-REMOVE 纪律删净（含临时 import）。
+
+三条铁律（本轮踩出的坑）：
+
+1. **字段类型必须按本工程读取辅助的口味伪造**：`TdJson.readNumber` 只认 JS number，
+   TDLib JSON 的 int64 字符串形式（如 order:"100"）读出来是 0——伪造记录里 `order/folder_id/chat_id`
+   一律写数字字面量；`readString` 同理只认字符串。
+2. **ArkTS 嵌套字面量必须提为显式变量**：`Record<string,Object>` 字面量里的属性值再嵌对象/数组
+   字面量会报 `arkts-no-untyped-obj-literals` / `arkts-no-noninferrable-arr-literals`。
+   先 `const listF1: Record<string,Object> = {...}` 再引用；数组同理（`Array<Object> = [f1, f2]`）。
+3. **注入数据会被真实推送抹掉（注入伪影，勿误判为应用缺陷）**：真实 `updateChatLastMessage`
+   等更新会整体覆写 `chat.positions`（或类似整字段赋值），注入进去的 archive/folder position
+   在打开会话/发消息后瞬间消失。判据：注入数据"自己消失" + hilog 有对应真实推送 =
+   伪影；真实数据不受影响（服务端每次下发都自带完整字段）。验收截图要在注入后、触发真实
+   推送之前抓。
+
+适用面：多列表桶（归档/文件夹）未读角标、tab 过滤、分页请求是否发出（读 `getChats folder=N`
+日志）等 store 级视觉/链路验收。onReachEnd 类交互在数据不足一屏时不会触发——分页熔断等
+路径需真实大数据，注入验证不了要如实记遗留。
