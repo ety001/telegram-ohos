@@ -64,17 +64,32 @@
   行菜单与顶栏菜单共用（**行为修正**：顶栏「查看资料」此前对群一致走 ProfilePage，现与行菜单
   一致——群/频道/基础群进 GroupInfoPage）。
 
-## 三、仍未做
+## 三、第三轮落地（commit 6bebb4e）
 
-1. **TdJson 公共读取辅助**（进行中）：45 份私有同构实现 → `core/TdJson.ets`。
-2. **ChatRowMenu/ChatTopMenu 条目级合并**：两菜单 5 个条目（静音/资料/清空/退出/删除）仍各写一份，
-   handlers 已通过 openChatProfile 消掉主要分叉；条目 UI 合并收益低（各自条目集合不同），暂缓。
-3. **Index/ChatPage currentChatRow/topMenuHandlers**：两份相同的 3-5 行小方法，收益低，暂缓。
-4. **会话行/话题行布局同构**：ArkTS @Builder 不支持 builder 参数传递，强行抽公共行需
-   interface + 回调，复杂度高、回归面大；结论：**不做**，几何常量已统一在 ChatMetrics。
-5. **菜单外观**（背景/圆角 5 处重复 + MediaOverlays 倍速菜单底色 `#262626` 不一致）：
-   属视觉细节，待 UI 终验切片统一。
-6. **MediaPage 4 struct 的 asRecord/asNumber** → 并入第 1 项。
+### TdJson 读取辅助收敛（-633/+434 行，19 文件）
+- 新增 `core/TdJson.ets`：asRecord（统一排除数组）/readRecord/readNumber（有限数校验）/
+  readNumberOr（保留 0 视为缺失语义并标注）/readString/readBool/asNumber。
+- 16 个文件、约 320 个调用点迁移；45 份私有同构实现全部删除（门禁 grep 0 残留）。
+- 头部转发壳同步清除：StickerStore.readString（InputPanel 4 处改 TdJson）、
+  MessageContent.asRecordPublic/readNumberPublic（VideoNoteModel 改 TdJson）。
+- 行为修正：GroupInfoStore/CustomEmojiStore/InlineKeyboardModel 原 asRecord 未排除数组、
+  readNumber 未校验有限数——统一后对数组/NaN 输入返回 null/0（正常 TDLib 数据不受影响）。
+- 真机冒烟：启动、进会话、消息渲染正常。
+
+## 四、裁决不做（有结论，勿重复评估）
+
+1. **ChatRowMenu/ChatTopMenu 条目级合并**：handlers 主分叉已通过 openChatProfile 消除；
+   条目集合本就不同（行菜单有置顶/归档/标已读，顶栏有静音时长子菜单），UI 合并收益低。
+2. **Index/ChatPage currentChatRow/topMenuHandlers**：各 3-5 行的纯转发小方法，合并收益低于
+   调用间接层成本。
+3. **会话行/话题行布局同构**：ArkTS @Builder 不支持 builder 参数传递，抽公共行需 interface+回调，
+   复杂度高、回归面大；几何常量已统一在 ChatMetrics，维持现状。
+
+## 五、剩余小项
+
+1. **菜单外观**（背景/圆角 5 处重复 + MediaOverlays 倍速菜单底色 `#262626` 与 ChatUi.LIST_BG
+   不一致）：视觉细节，留待 UI 终验切片统一。
+2. `readNumberOr` 的「0 视为缺失」语义为兼容保留，后续可单独修正（需同步检查全部调用点）。
 
 ## 三、验证记录
 
