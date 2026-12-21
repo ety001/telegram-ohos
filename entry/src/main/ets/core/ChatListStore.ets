@@ -63,6 +63,9 @@ export class ChatListStore {
   private folderRequested: Set<number> = new Set();
   /** F15：已全部加载完的文件夹（loadChats 404 熔断；主列表用 hasMore） */
   private folderLoadedAll: Set<number> = new Set();
+  /** F15：归档列表分页熔断 / 在途标记 */
+  private archiveLoadedAll: boolean = false;
+  private archiveLoading: boolean = false;
   private observers: Array<ChatListObserver> = [];
   private started: boolean = false;
   private firstPageLoaded: boolean = false;
@@ -808,6 +811,48 @@ export class ChatListStore {
       .catch((reason: string): void => {
         hilog.warn(LOG_DOMAIN, TAG, 'chat action timeout: action=%{public}s chat=%{public}d', action, chatId);
       });
+    TdClient.getInstance().send(request);
+  }
+
+  /** 归档面板分页（loadChats chatListArchive；404 熔断） */
+  canLoadMoreArchive(): boolean {
+    return this.started && !this.archiveLoadedAll && !this.archiveLoading;
+  }
+
+  loadMoreArchive(): void {
+    if (!this.canLoadMoreArchive()) {
+      return;
+    }
+    this.archiveLoading = true;
+    this.actionSeq += 1;
+    const extra: string = `loadChatsArchive_${this.actionSeq}`;
+    TdUpdateRouter.getInstance().waitForExtra(extra, LOAD_CHATS_TIMEOUT_MS)
+      .then((update: Record<string, Object>): void => {
+        this.archiveLoading = false;
+        const typeObj: Object | undefined = update[TdField.TYPE];
+        if (typeObj === ErrorType.INVALID) {
+          const msgObj: Object | undefined = update[TdField.MESSAGE];
+          const msg: string = typeof msgObj === 'string' ? msgObj as string : '';
+          if (msg.toLowerCase().includes(ALL_LOADED_ERROR)) {
+            this.archiveLoadedAll = true;
+            hilog.info(LOG_DOMAIN, TAG, 'loadMoreArchive: all archived loaded (%{public}d)', this.archivedIds.length);
+          } else {
+            hilog.warn(LOG_DOMAIN, TAG, 'loadMoreArchive rejected: %{private}s', msg);
+          }
+        }
+      })
+      .catch((reason: string): void => {
+        this.archiveLoading = false;
+        hilog.warn(LOG_DOMAIN, TAG, 'loadMoreArchive timeout: %{private}s', reason);
+      });
+    const list: Record<string, Object> = {};
+    list['@type'] = TdChatList.ARCHIVE;
+    const request: Record<string, Object> = {
+      ['@type']: TdReq.LOAD_CHATS,
+      'chat_list': list,
+      'limit': PAGE_SIZE
+    };
+    request[TdField.EXTRA] = extra;
     TdClient.getInstance().send(request);
   }
 

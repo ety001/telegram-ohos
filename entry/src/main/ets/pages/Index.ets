@@ -850,6 +850,10 @@ struct Index {
         .width('100%')
         .layoutWeight(1)
         .scrollBar(BarState.Off)
+        // 归档列表分页（loadChats chatListArchive；仓库侧 404 熔断）
+        .onReachEnd((): void => {
+          ChatListStore.getInstance().loadMoreArchive();
+        })
       }
     }
     .width(this.breakpoint === Breakpoint.SM ? '100%' : '31.25%')

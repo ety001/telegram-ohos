@@ -91,3 +91,5 @@ TDLib 的「归档」不是会话属性，而是**另一个 chat list**：`chatL
 - ⚠️ 本账号无会话文件夹、无归档会话，角标与分页未做真机视觉验收（代码路径与主列表同构，
   构建通过；待有真实文件夹后补截图）。
 - 仍未做：文件夹 icon / has_my_invite_links（updateChatFolders 字段未投影，视觉影响小）。
+- **归档面板分页**（本轮补）：`loadChats(chatListArchive)` + 404 熔断（`archiveLoadedAll/archiveLoading`），
+  归档列表 onReachEnd 触发；与主列表/文件夹分页同构。无大量归档会话，未做真机验证。
