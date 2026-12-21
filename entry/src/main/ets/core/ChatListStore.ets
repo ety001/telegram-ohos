@@ -61,6 +61,8 @@ export class ChatListStore {
   private activeFolderId: number = 0;
   /** 已请求过 getChats 的文件夹（避免重复请求） */
   private folderRequested: Set<number> = new Set();
+  /** F15：已全部加载完的文件夹（loadChats 404 熔断；主列表用 hasMore） */
+  private folderLoadedAll: Set<number> = new Set();
   private observers: Array<ChatListObserver> = [];
   private started: boolean = false;
   private firstPageLoaded: boolean = false;
@@ -678,6 +680,27 @@ export class ChatListStore {
     return 'private';
   }
 
+  /** 文件夹未读总数（folderId=0 → 主列表；官方文件夹 tab 未读角标） */
+  folderUnreadTotal(folderId: number): number {
+    const ids: Array<number> = folderId === 0
+      ? this.orderedIds
+      : (this.folderChatIds.get(folderId) === undefined ? new Array<number>() : this.folderChatIds.get(folderId) as Array<number>);
+    let total: number = 0;
+    for (const id of ids) {
+      total += this.unreadCount(id);
+    }
+    return total;
+  }
+
+  /** 归档列表未读总数（官方归档入口行角标：dialogsArchive unread 聚合） */
+  archivedUnreadTotal(): number {
+    let total: number = 0;
+    for (const id of this.archivedIds) {
+      total += this.unreadCount(id);
+    }
+    return total;
+  }
+
   /** 未读数（chat.unread_count） */
   unreadCount(chatId: number): number {
     const chat: Record<string, Object> | undefined = this.chatById.get(chatId);
@@ -789,7 +812,14 @@ export class ChatListStore {
   }
 
   canLoadMore(): boolean {
-    return this.started && this.firstPageLoaded && this.hasMore && !this.loadingMore;
+    if (!this.started || !this.firstPageLoaded || this.loadingMore) {
+      return false;
+    }
+    if (this.activeFolderId !== 0) {
+      // 文件夹分页：首屏已请求且该文件夹未熔断
+      return this.folderRequested.has(this.activeFolderId) && !this.folderLoadedAll.has(this.activeFolderId);
+    }
+    return this.hasMore;
   }
 
   /** 滚动到底分页：loadChats 增量加载；404 = 已全部加载（经 @extra 等待结果判定） */
@@ -809,8 +839,13 @@ export class ChatListStore {
           const msgObj: Object | undefined = update[TdField.MESSAGE];
           const msg: string = typeof msgObj === 'string' ? msgObj : '';
           if (msg.toLowerCase().includes(ALL_LOADED_ERROR)) {
-            this.hasMore = false;
-            hilog.info(LOG_DOMAIN, TAG, 'loadMore: all chats loaded (%{public}d)', this.orderedIds.length);
+            if (this.activeFolderId !== 0) {
+              this.folderLoadedAll.add(this.activeFolderId);
+              hilog.info(LOG_DOMAIN, TAG, 'loadMore: folder %{public}d all loaded', this.activeFolderId);
+            } else {
+              this.hasMore = false;
+              hilog.info(LOG_DOMAIN, TAG, 'loadMore: all chats loaded (%{public}d)', this.orderedIds.length);
+            }
           } else {
             hilog.warn(LOG_DOMAIN, TAG, 'loadMore rejected: %{private}s', msg);
           }
@@ -821,12 +856,17 @@ export class ChatListStore {
         this.loadingMore = false;
         hilog.warn(LOG_DOMAIN, TAG, 'loadMore timeout: %{private}s', reason);
       });
-    // chat_list 缺省 = null = 主列表（TDLib from_json 对可空字段缺省即 null；
-    // 同时规避 ArkTS 对 Object 槽位赋 null 字面量的类型限制）
+    // 主列表不带 chat_list（缺省 null）；文件夹显式带 chatListFolder
     const request: Record<string, Object> = {
       ['@type']: TdReq.LOAD_CHATS,
       'limit': PAGE_SIZE
     };
+    if (this.activeFolderId !== 0) {
+      const list: Record<string, Object> = {};
+      list['@type'] = TdChatList.FOLDER;
+      list['folder_id'] = this.activeFolderId;
+      request['chat_list'] = list;
+    }
     request[TdField.EXTRA] = extra;
     TdClient.getInstance().send(request);
   }

@@ -131,6 +131,10 @@ struct Index {
   @State archivedRows: Array<ChatRowModel> = [];
   /** 归档会话数（@State：if 条件要用它触发重建，不能直接调仓库 getter） */
   @State archivedCount: number = 0;
+  /** 归档会话未读总数（入口行角标） */
+  @State archivedUnread: number = 0;
+  /** 文件夹未读角标刷新信号（listObserver 自增；folderTab 读取建立依赖） */
+  @State unreadRev: number = 0;
   /** F15 会话文件夹 tab（空 = 不显示 tab 栏） */
   @State folders: Array<ChatFolder> = [];
   /** 当前文件夹（0 = 全部） */
@@ -157,6 +161,8 @@ struct Index {
   private readonly listObserver: ChatListObserver = (): void => {
     this.refreshVisibleCount();
     this.archivedCount = ChatListStore.getInstance().archivedCount();
+    this.archivedUnread = ChatListStore.getInstance().archivedUnreadTotal();
+    this.unreadRev += 1;
     this.syncFolders();
     if (this.archivedOpen) {
       this.reloadArchived();
@@ -177,6 +183,7 @@ struct Index {
     NotificationService.getInstance().addChatRouteObserver(this.notificationChatObserver);
     this.refreshVisibleCount();
     this.archivedCount = ChatListStore.getInstance().archivedCount();
+    this.archivedUnread = ChatListStore.getInstance().archivedUnreadTotal();
     // 冷启动点击通知：EntryAbility.onCreate 已暂存 chatId；此时通常未登录（applyPending 内
     // 守卫不消费），待 authState 流转到 READY 由 authObserver 消费路由（复审 HIGH-1）
     this.applyPendingNotificationChat();
@@ -712,16 +719,40 @@ struct Index {
     .alignItems(VerticalAlign.Center)
   }
 
+  /** 文件夹未读（读 unreadRev 建立 build 依赖：未读变化即刷新 tab 角标） */
+  private folderUnreadOf(folderId: number): number {
+    if (this.unreadRev < 0) {
+      return 0;
+    }
+    return ChatListStore.getInstance().folderUnreadTotal(folderId);
+  }
+
   @Builder
   folderTab(folderId: number, label: string) {
     Column() {
       Blank()
-      Text(label)
-        .fontSize(14)
-        .fontWeight(this.activeFolderId === folderId ? FontWeight.Medium : FontWeight.Normal)
-        .fontColor(this.activeFolderId === folderId ? ChatUi.ACCENT : ChatUi.TEXT_SECONDARY)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
+      Row({ space: 4 }) {
+        Text(label)
+          .fontSize(14)
+          .fontWeight(this.activeFolderId === folderId ? FontWeight.Medium : FontWeight.Normal)
+          .fontColor(this.activeFolderId === folderId ? ChatUi.ACCENT : ChatUi.TEXT_SECONDARY)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        if (this.folderUnreadOf(folderId) > 0) {
+          // 紧凑未读角标（38 高 tab 内，字号/高度较提列表角标收一档）
+          Text(this.folderUnreadOf(folderId) > 99 ? '99+' : `${this.folderUnreadOf(folderId)}`)
+            .fontSize(11)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#FFFFFF')
+            .constraintSize({ minWidth: 16 })
+            .height(16)
+            .borderRadius(8)
+            .textAlign(TextAlign.Center)
+            .padding({ left: 4, right: 4 })
+            .backgroundColor(ChatUi.BADGE_BG)
+        }
+      }
+      .alignItems(VerticalAlign.Center)
       Blank()
       // 选中下划线（官方为 3 高的圆角条，宽度贴合文字）
       Row()
@@ -751,6 +782,19 @@ struct Index {
         .fontSize(15)
         .fontColor(ChatUi.TEXT_PRIMARY)
         .layoutWeight(1)
+      if (this.archivedUnread > 0) {
+        // 官方归档入口：未读聚合角标（dialogsUnread* 同款）
+        Text(this.archivedUnread > 99 ? '99+' : `${this.archivedUnread}`)
+          .fontSize(ChatMetrics.BADGE_FONT)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#FFFFFF')
+          .constraintSize({ minWidth: ChatMetrics.BADGE_MIN_WIDTH })
+          .height(ChatMetrics.BADGE_HEIGHT)
+          .borderRadius(ChatMetrics.BADGE_RADIUS)
+          .textAlign(TextAlign.Center)
+          .padding({ left: ChatMetrics.BADGE_PAD_H, right: ChatMetrics.BADGE_PAD_H })
+          .backgroundColor(ChatUi.BADGE_BG)
+      }
       Text(`${this.archivedCount}`)
         .fontSize(13)
         .fontColor(ChatUi.TEXT_SECONDARY)

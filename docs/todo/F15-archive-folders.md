@@ -77,3 +77,17 @@ TDLib 的「归档」不是会话属性，而是**另一个 chat list**：`chatL
 - 归档会话的未读角标未在入口行聚合显示（官方显示总数）。
 - 文件夹：未做 tab 上的未读角标；未做 `updateChatFolders` 里的 icon/`has_my_invite_links`；
   未做文件夹内分页 `loadMore`（当前 loadMore 仍只发 main）；真实文件夹需账号建文件夹才能验证。
+
+## 6 角标与分页补全（2026-12-21）
+
+- **归档入口未读聚合**：`ChatListStore.archivedUnreadTotal()`（归档列表 unread_count 求和）；
+  入口行在数量文本前显示未读角标（dialogsUnread* 同款，>99 显示 99+）。
+- **文件夹 tab 未读角标**：`folderUnreadTotal(folderId)`（0=主列表）；tab 内 label 右侧紧凑角标
+  （11 号/16 高/圆 8）；刷新依赖：listObserver 自增 `unreadRev`，`folderUnreadOf()` 哨兵读取建立
+  build 依赖（同 albumTick 手法）。
+- **文件夹分页**：`loadMore` 按当前列表发 `loadChats`（文件夹带 chatListFolder）；
+  新增 `folderLoadedAll` 熔断集合（404 只熔断对应列表，主列表仍用 hasMore）；
+  `canLoadMore` 按激活列表判定。
+- ⚠️ 本账号无会话文件夹、无归档会话，角标与分页未做真机视觉验收（代码路径与主列表同构，
+  构建通过；待有真实文件夹后补截图）。
+- 仍未做：文件夹 icon / has_my_invite_links（updateChatFolders 字段未投影，视觉影响小）。
