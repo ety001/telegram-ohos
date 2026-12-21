@@ -33,3 +33,11 @@ JS 侧传 `clientId=1` → 机器码把 1 当作 `const char*` → `strlen((char
 3. 崩溃日志属证据：分析归档进 docs，原始日志（含设备指纹/Uid）不入库——
    0cd0b6a 一时夹带进了仓库，本次已 `git rm --cached`；**历史提交中仍存在该文件**，
    若仓库转公开/正式发布，需用 git filter-repo 清史（独立操作，未执行）。
+
+## 附：历史清理（2026-12-21 执行）
+
+`git filter-repo --invert-paths --path logs/cppcrash-…-20261109215800762.log` 已重写全部 260 个
+commit（含全部分支/tags），该文件从历史消失；`--all` 强推完成，远端 HEAD == 本地（`ea0f71e`）。
+- 备份：`/data/storage/el2/base/cache/deveco/telegram-ohos-pre-filter-202612211821.bundle`（38MB，全部引用）；
+- 工具：独立 venv（`…/deveco/gfr-venv`，规避 PEP 668），未污染系统 Python；
+- 注意：GitHub 侧未引用对象可能暂时保留，如需彻底清除需联系 GitHub Support。
