@@ -11,7 +11,6 @@
  *   官方还含「选择提示音 / 关闭提示音 / 自定义时长」，依赖铃声与时长选择 UI，另立任务。
  */
 import { menuIconModifier } from './MenuIcons';
-import { router } from '@kit.ArkUI';
 import { ChatRowModel, ChatUi } from '../pages/ChatUi';
 import { ChatListStore } from '../core/ChatListStore';
 import { openChatProfile, showClearHistoryConfirm, showDeleteChatConfirm, showLeaveConfirm } from './ChatMenuConfirm';
