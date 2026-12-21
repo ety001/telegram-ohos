@@ -417,3 +417,7 @@ onClick/聚焦。真实用户手势（触摸板/触摸屏/鼠标）在焦点正�
 附：同轮还遇到 PATH 前置了坏条目（`/data/storage/el1/bundle/libs/arm64/{node,python}/bin` → Permission denied），
 导致 `node`/`devecocli`/`hdc` 全部 "inaccessible or not found"。规避：命令内联 PATH 前缀，
 显式使用 `<hmos-clt>/node/bin` 与 `<hmos-clt>/sdk/default/openharmony/toolchains`。
+
+补充（同轮）：环境 uid 变化后 ssh 报 `Bad owner or permissions on ~/.ssh/config`（文件属主是另一 uid，
+chmod 无效——见 harmonyos-file-permission-quirks）。绕法：git 用绝对路径 +
+`GIT_SSH_COMMAND="/usr/bin/ssh -F /dev/null -o IdentitiesOnly=yes -i ~/.ssh/id_ed25519"`。
