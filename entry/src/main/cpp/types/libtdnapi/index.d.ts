@@ -3,6 +3,9 @@
  * 实现见 entry/src/main/cpp/tdnapi_bridge.cpp。
  */
 
+/** 打开 TDLib 日志回调（verbosity 0=FATAL..5=DEBUG；经 hilog tag TdlibNative 输出，诊断用） */
+export const initLog: (verbosity: number) => void;
+
 /** 创建 TDLib client，返回 client_id（td_create_client_id） */
 export const createClient: () => number;
 

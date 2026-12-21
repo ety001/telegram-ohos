@@ -956,7 +956,19 @@ export class MessageStore {
     if (chatId === 0 || trimmed.length === 0 || !this.started) {
       return;
     }
-    const replyId: number = replyToMessageId === undefined ? 0 : replyToMessageId;
+    let replyId: number = replyToMessageId === undefined ? 0 : replyToMessageId;
+    // 兜底（2026-12-21）：仅对已确认消息生成 reply_to。对 yet-unsent/local 消息回复会让
+    // TDLib 生成非法 reply_to 并在后续发送/启动重放时 LOG(FATAL)（上游缺陷，见 patches/0004）。
+    if (replyId > 0) {
+      const replyCache: ChatMessageCache | undefined = this.caches.get(chatId);
+      const target: Record<string, Object> | undefined =
+        replyCache === undefined ? undefined : this.findById(replyCache, replyId);
+      if (target !== undefined &&
+        (TdJson.asRecord(target[TdField.SENDING_STATE]) !== null || replyId <= 0)) {
+        hilog.warn(LOG_DOMAIN, TAG, 'sendText: 回复目标未确认，丢弃引用 id=%{public}d', replyId);
+        replyId = 0;
+      }
+    }
     this.localIdSeq += 1;
     const localId: number = LOCAL_ID_BASE - this.localIdSeq;
     const formatted: Record<string, Object> = { ['@type']: TdInputMessage.FORMATTED_TEXT, 'text': trimmed };

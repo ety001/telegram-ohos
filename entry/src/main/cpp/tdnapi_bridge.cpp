@@ -20,6 +20,7 @@
 //        payload 在 call_js_callback（env/js_callback 为 null 的路径）或入队失败分支 delete。
 
 #include <napi/native_api.h>
+#include <hilog/log.h>
 
 #include <atomic>
 #include <memory>
@@ -36,6 +37,10 @@ int td_create_client_id();
 void td_send(int client_id, const char *request);
 const char *td_receive(double timeout);
 const char *td_execute(const char *request);
+// 日志 API（官方 td_json_client.h）：verbosity 0=FATAL..5=DEBUG
+void td_set_log_verbosity_level(int verbosity_level);
+void td_set_log_message_callback(int max_verbosity_level,
+                                 void (*callback)(int verbosity_level, const char *message));
 }
 
 namespace {
@@ -154,6 +159,35 @@ void ThrowError(napi_env env, const char *message) {
 // 导出符号刻意带 tdnapi_ 前缀（extern "C" + 默认可见性）：供交叉编译脚本
 // nm -D 门禁校验；裸名 send 会与 libc send(2) 发生符号抢占，必须避开。
 // JS 侧名字（属性描述符）仍是 createClient/send/executeSync/startReceiving/stopReceiving。
+
+// TDLib 日志回调 → hilog（tag TdlibNative）：崩溃时 faultlog 会带上最后一条
+// fatal/assert 原文，便于定位 cppcrash（不落文件，避免沙盒取证门槛）。
+static void td_log_to_hilog(int verbosity_level, const char *message) {
+  if (message == nullptr) {
+    return;
+  }
+  OH_LOG_Print(LOG_APP, LOG_INFO, 0x0011, "TdlibNative", "[%{public}d] %{public}s",
+               verbosity_level, message);
+}
+
+// JS: initLog(verbosity: number): void —— 打开 TDLib 日志回调（诊断用；默认不开）
+extern "C" napi_value tdnapi_initLog(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1] = {nullptr};
+  napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  if (argc != 1) {
+    ThrowError(env, "initLog: 需要 (verbosity: number)");
+    return nullptr;
+  }
+  int32_t verbosity = 0;
+  if (napi_get_value_int32(env, argv[0], &verbosity) != napi_ok) {
+    ThrowError(env, "initLog: verbosity 不是 number");
+    return nullptr;
+  }
+  td_set_log_verbosity_level(verbosity);
+  td_set_log_message_callback(verbosity, td_log_to_hilog);
+  return nullptr;
+}
 
 // JS: createClient(): number —— td_create_client_id()
 extern "C" napi_value tdnapi_createClient(napi_env env, napi_callback_info /*info*/) {
@@ -305,6 +339,7 @@ extern "C" napi_value tdnapi_inflateGzip(napi_env env, napi_callback_info info);
 // ----------------------------- 模块注册 -----------------------------
 static napi_value Init(napi_env env, napi_value exports) {
   const napi_property_descriptor desc[] = {
+      {"initLog", nullptr, tdnapi_initLog, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"createClient", nullptr, tdnapi_createClient, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"send", nullptr, tdnapi_send, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"executeSync", nullptr, tdnapi_executeSync, nullptr, nullptr, nullptr, napi_default, nullptr},

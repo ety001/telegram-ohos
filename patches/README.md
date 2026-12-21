@@ -22,6 +22,7 @@
 | `0001-add-ohos-platform-support.patch` | `tdutils/td/utils/port/platform.h` 新增 `__OHOS__ → TD_OHOS` 平台识别；`config.h` 把 `TD_OHOS` 并入 epoll/eventfd（Linux）组；`uname.cpp` OS 名返回 `HarmonyOS` | OHOS musl 内核语义与 Linux 一致（epoll/eventfd 可用），但宏需在 `__linux__` 分支之前识别，否则 TDLib 落到通用 Linux 路径 |
 | `0002-disable-thread-affinity-on-ohos.patch` | `tdutils/td/utils/port/detail/ThreadPthread.h` 线程亲和性条件追加 `&& !TD_OHOS` | OHOS musl 不提供 `pthread_setaffinity_np` 等 affinity API，禁用 `TD_HAVE_THREAD_AFFINITY` 后该能力退化为不可用（TDLib 仅在显式设置线程亲和时才调用，默认路径不受影响） |
 | `0003-unversioned-soname-libtdjson-so-on-ohos.patch` | `CMakeLists.txt` 的 `set_property(TARGET tdjson PROPERTY SOVERSION …)` 在 `CMAKE_SYSTEM_NAME STREQUAL "OHOS"` 时跳过 | SONAME 必须与文件名 `libtdjson.so` 一致：NAPI 桥按文件名链接，DT_NEEDED 记录的是 SONAME，版本化 SONAME 会让设备加载器找不到文件。脚本再经 `-DCMAKE_SHARED_LINKER_FLAGS="-Wl,-soname,libtdjson.so"` 显式注入（CMake 自身的 SOVERSION 注入位于链接命令末尾、会覆盖 linker flags，故需本补丁先移除） |
+| `0004-no-abort-on-invalid-reply-target.patch` | `td/telegram/MessageInputReplyTo.cpp`：非法回复目标（yet-unsent/local 消息）由 `LOG(FATAL)` 改为 `LOG(ERROR)` + 丢弃 reply 引用 | 上游对「回复未确认消息」直接 abort；带毒 reply_to 的 unsent 消息会在每次启动重放时 → abort 崩溃循环（2026-12-21 真机实证，应用完全不可用）。降级后消息本体照常发送，崩溃循环解除；客户端同时禁止对未确认消息回复（双保险） |
 
 ## 补丁来源
 

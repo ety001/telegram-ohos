@@ -36,7 +36,7 @@ add_library(tdnapi SHARED tdnapi_bridge.cpp waveform.cpp)
 # libtdjson.so：DT_NEEDED 由链接闭包生成，hvigor 打包时随之进 HAP
 # AVCodec 家族：F29 语音波形提取（TDlib 不做波形，官方客户端自带算法）；
 # AVDemuxer 解封装 + AudioCodec 解码 → PCM → 峰值
-target_link_libraries(tdnapi PRIVATE tdjson libace_napi.z.so
+target_link_libraries(tdnapi PRIVATE tdjson libace_napi.z.so hilog_ndk.z
   libnative_media_core.so
   libnative_media_avsource.so
   libnative_media_avdemuxer.so

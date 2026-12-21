@@ -929,14 +929,19 @@ export struct MessageBubble {
   bubbleMenu() {
     Menu() {
       if (!this.selectionMode) {
-      MenuItem({
-        content: '回复',
-        symbolStartIcon: menuIconModifier($r('sys.symbol.arrowshape_turn_up_left'), ChatUi.TEXT_PRIMARY)
-      })
-        .contentFontColor(ChatUi.TEXT_PRIMARY)
-        .onClick((): void => {
-          this.onReplyAction(this.model.messageId);
+      if (this.model.messageId > 0 && this.model.sendState !== BubbleSendState.SENDING &&
+        this.model.sendState !== BubbleSendState.FAILED) {
+        // 仅已确认消息可回复：对 yet-unsent/local 消息回复会让 TDLib 生成非法 reply_to
+        // （MessageInputReplyTo.cpp 上游 LOG(FATAL)，2026-12-21 崩溃循环实证）
+        MenuItem({
+          content: '回复',
+          symbolStartIcon: menuIconModifier($r('sys.symbol.arrowshape_turn_up_left'), ChatUi.TEXT_PRIMARY)
         })
+          .contentFontColor(ChatUi.TEXT_PRIMARY)
+          .onClick((): void => {
+            this.onReplyAction(this.model.messageId);
+          })
+      }
       if (this.editable()) {
         MenuItem({
           content: '编辑',

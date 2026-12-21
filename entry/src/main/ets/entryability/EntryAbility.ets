@@ -11,6 +11,7 @@ import { BreakpointTool } from '../core/BreakpointTool';
 import { NotificationService } from '../core/NotificationService';
 import { KeepAliveService } from '../core/KeepAliveService';
 import { statusBarManager } from '@kit.DeskTopExtensionKit';
+import { initLog } from 'libtdnapi.so';
 import { image } from '@kit.ImageKit';
 
 const TAG: string = 'EntryAbility';
@@ -25,6 +26,10 @@ export default class EntryAbility extends UIAbility {
   private pendingRestore: boolean = false;
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    // TDLib 日志 → hilog（tag TdlibNative）：WARN/ERROR/FATAL 级别常态开启，
+    // 崩溃时 faultlog 自动携带最后一条 fatal 原文（2026-12-21 cppcrash 复盘结论）。
+    // 深度排查可临时改为 5（DEBUG 全量）。
+    initLog(1);
     hilog.info(LOG_DOMAIN, TAG, 'onCreate, action: %{public}s', want.action ?? '');
     // 配置存储初始化（凭证/代理），先于任何页面使用
     ConfigStore.init(this.context);

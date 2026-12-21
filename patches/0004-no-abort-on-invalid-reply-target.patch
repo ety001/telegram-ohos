@@ -1,0 +1,18 @@
+diff --git a/td/telegram/MessageInputReplyTo.cpp b/td/telegram/MessageInputReplyTo.cpp
+index 00f0374c5..3540db470 100644
+--- a/td/telegram/MessageInputReplyTo.cpp
++++ b/td/telegram/MessageInputReplyTo.cpp
+@@ -146,7 +146,12 @@ telegram_api::object_ptr<telegram_api::InputReplyTo> MessageInputReplyTo::get_in
+     flags |= telegram_api::inputReplyToMessage::POLL_OPTION_MASK;
+   }
+   if (reply_to_message_id != MessageId() && !reply_to_message_id.is_server()) {
+-    LOG(FATAL) << *this << " in " << message_topic << " in " << for_dialog_id << " with flags " << with_flags;
++    // OHOS patch (0004): 非法回复目标（yet-unsent/local 消息）不得进程级 abort。
++    // 上游 LOG(FATAL) 会被「启动重放未发送消息」触发成崩溃循环（消息永久卡在 unsent 队列，
++    // 每次启动都重放→abort，应用不可用）。降级：告警并丢弃回复引用，消息本体照常发送。
++    LOG(ERROR) << *this << " in " << message_topic << " in " << for_dialog_id << " with flags " << with_flags
++               << " (OHOS: reply dropped instead of abort)";
++    reply_to_message_id = MessageId();
+   }
+   auto result = telegram_api::make_object<telegram_api::inputReplyToMessage>(
+       flags, reply_to_message_id.get_server_message_id().get(), top_msg_id, std::move(input_peer), string(), Auto(), 0,
