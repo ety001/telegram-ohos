@@ -47,6 +47,19 @@
   （`Deleting yet unsent message 87.1 ... from add sent message`），unsent 队列清空，无 abort。
 - 客户端：回复菜单对本地占位消息不显示；对正常消息回复不受影响（代码路径未变）。
 
+### 回归验收（2026-12-22 真机，发送链路无回归）
+
+崩溃修复后的发送链路端到端复测（临时钩子走真实管线：`applyProgrammaticInput` + `sendCurrent`，
+钩子已删净）：
+
+| # | 项 | 结果 |
+|---|---|---|
+| 1 | 普通发送 | ✅ `sendText: placeholder=-1000000001` → 气泡出现、单勾 ✓（send_1_result.png） |
+| 2 | 回复已确认消息 | ✅ 回复目标 4.2s 内转为 SENT（reply-target=190840832）→ 第二次 sendText（placeholder=-1000000002）**未触发**「回复目标未确认，丢弃引用」告警，reply 引用保留；气泡带引用头「你 / 回归-普通发送」 |
+| 3 | 无崩溃 | ✅ 全程无 `TdlibNative` fatal、无 SIGABRT，进程存活 |
+
+结论：0004 补丁与客户端双保险对正常发送/回复路径零副作用；回复守卫只拦未确认目标。
+
 ## 教训
 
 1. **不要用符号化赌**：BuildID 不匹配的 unstripped 库会给出完全误导的栈（本轮先是怀疑
