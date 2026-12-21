@@ -101,6 +101,9 @@
 
 见 `docs/todo/REFACTOR-2026-12-code-sweep.md`：已清未用导入/死方法/死字段/退役组件/39 个未用常量、
 导出降级、注释自洽修正，并合并话题解析/话题过滤/占位文案/时间格式/菜单图标/置顶查询六类重复实现。
-**遗留（待独立切片）**：TdJson 45 份读取辅助收敛、头像渲染统一（含 initialOf 与 avatarLetter 行为分叉）、
-双菜单条目/handlers 合并（「查看资料」路由分叉待统一）、删除消息三选菜单、棋盘同构行布局、
-themeRev 订阅链（35 处未读声明）、albumTick/StickerCell 只写不读疑似刷新缺陷。
+**第二轮已完成**：疑似刷新缺陷（albumTick/StickerCell）修复、themeRev 34 处空转声明清理
+（真机验证主题切换仍生效）、头像渲染统一到 ChatAvatar（5 处）、删除消息三选菜单与
+「查看资料」路由统一、TdJson 读取辅助收敛（45 份 → 1 模块，-633/+434 行）。
+**裁决不做**：双菜单条目级合并、currentChatRow/topMenuHandlers 小转发、会话行/话题行抽布局
+（ArkTS @Builder 限制，几何常量已统一）。**剩余**：菜单外观 5 处背景/圆角重复 +
+MediaOverlays 倍速菜单底色不一致（视觉终验顺手处理）；readNumberOr 0 值语义待单独修正。
