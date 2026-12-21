@@ -45,6 +45,7 @@ export class ThemeStore {
     m['SEARCH_BG'] = '#F1F1F1';
     m['INPUT_BG'] = '#FFFFFF';
     m['ACCENT'] = '#3390EC';
+    m['ACCENT_DISABLED'] = '#A9D4F0'; // 浅色禁用按钮（day-blue 系按钮灰化近似）
     m['TEXT_PRIMARY'] = '#000000';
     m['TEXT_SECONDARY'] = '#999999';
     m['ICON_FG'] = '#A0A0A0';

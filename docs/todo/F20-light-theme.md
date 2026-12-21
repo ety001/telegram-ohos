@@ -48,3 +48,12 @@
 - 日间聊天区背景为平铺 `#E6EBEE`，官方日间是墙纸图（渐变/图案），未做。
 - 浅色档未做影子（官方日间气泡/卡片有 `msgInShadow`），当前无阴影。
 - 部分硬编码色（如媒体占位气泡文字色、部分图标色）未全部走 token，浅色下可辨识但非官方值。
+
+## 5 登录页主题化（2026-12-21）
+
+- `pages/AuthUi.ets` 颜色 token 由 `static readonly` 改为 `static get` → `ThemeStore.pick(...)`：
+  CARD_BG→SEARCH_BG、INPUT_BG→INPUT_BG、ACCENT→ACCENT、TEXT_PRIMARY/SECONDARY→同名键、
+  TEXT_ERROR→BUBBLE_ERROR、TEXT_OK→ONLINE_DOT、ACCENT_DISABLED→新增浅色值 `#A9D4F0`。
+- 机制与 ChatUi 相同（普通 getter + 页面重建生效）；登录页仅在未登录时出现，登出即重建。
+- ⚠️ 未做登出态视觉验收（避免真实账号登出需重新收码）；代码路径与 ChatUi 完全同构，
+  构建通过。后续如有登出场景顺手截图复核。

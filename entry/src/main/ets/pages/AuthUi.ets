@@ -1,15 +1,18 @@
 /**
- * 登录流程页共享样式常量（M2）。
+ * 登录流程页共享样式（M2；2026-12 接入主题：颜色 token 走 ThemeStore，与 ChatUi 同法）。
+ * 浅色值复用 ThemeStore.LIGHT 表；登录页仅在未登录时出现，主题切换经页面重建生效。
  */
+import { ThemeStore } from '../core/ThemeStore';
+
 export class AuthUi {
-  static readonly CARD_BG: string = '#232E3C'; // windowBgOver
-  static readonly INPUT_BG: string = '#182533'; // msgInBg（输入框凹底）
-  static readonly ACCENT: string = '#5288C1'; // windowBgActive（对齐 tdesktop Night）
-  static readonly ACCENT_DISABLED: string = '#2B5278';
-  static readonly TEXT_PRIMARY: string = '#F5F5F5';
-  static readonly TEXT_SECONDARY: string = '#708499'; // windowSubTextFg
-  static readonly TEXT_ERROR: string = '#EF5959'; // windowTextFgError
-  static readonly TEXT_OK: string = '#85DE85'; // peer2 绿
+  static get CARD_BG(): string { return ThemeStore.pick('SEARCH_BG', '#232E3C'); } // windowBgOver
+  static get INPUT_BG(): string { return ThemeStore.pick('INPUT_BG', '#182533'); } // msgInBg（输入框凹底）
+  static get ACCENT(): string { return ThemeStore.pick('ACCENT', '#5288C1'); } // windowBgActive
+  static get ACCENT_DISABLED(): string { return ThemeStore.pick('ACCENT_DISABLED', '#2B5278'); }
+  static get TEXT_PRIMARY(): string { return ThemeStore.pick('TEXT_PRIMARY', '#F5F5F5'); }
+  static get TEXT_SECONDARY(): string { return ThemeStore.pick('TEXT_SECONDARY', '#708499'); } // windowSubTextFg
+  static get TEXT_ERROR(): string { return ThemeStore.pick('BUBBLE_ERROR', '#EF5959'); } // windowTextFgError
+  static get TEXT_OK(): string { return ThemeStore.pick('ONLINE_DOT', '#85DE85'); } // peer2 绿
   static readonly CARD_WIDTH: number = 380;
   static readonly INPUT_HEIGHT: number = 44;
 }
