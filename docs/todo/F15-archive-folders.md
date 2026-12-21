@@ -93,3 +93,31 @@ TDLib 的「归档」不是会话属性，而是**另一个 chat list**：`chatL
 - 仍未做：文件夹 icon / has_my_invite_links（updateChatFolders 字段未投影，视觉影响小）。
 - **归档面板分页**（本轮补）：`loadChats(chatListArchive)` + 404 熔断（`archiveLoadedAll/archiveLoading`），
   归档列表 onReachEnd 触发；与主列表/文件夹分页同构。无大量归档会话，未做真机验证。
+
+## 7 角标/分页真机验收（2026-12-22，注入法）
+
+注入手段（临时钩子已删净）：`TdUpdateRouter.dispatch()` 是公开分发入口，伪造
+`updateChatFolders`/`updateChatPosition`/`updateChatReadInbox` 记录即可让数据走**真实路由**
+（handleChatFolders/handleChatPosition/handleChatReadInbox 全链路）。
+
+| # | 验收项 | 结果 |
+|---|---|---|
+| 1 | 归档入口未读聚合角标 | ✅ f15_1_list.png：入口行「已归档会话 7 1」（蓝底角标 7 = 归档列表 unread 求和 + 数量 1） |
+| 2 | 文件夹 tab 未读角标 | ✅ f15_1_list.png：「全部 10 / 工作 3 / 未读(无角标)」——10=主列表 7+3 求和，未读 tab 0 时正确隐藏角标 |
+| 3 | tab 切换过滤 + 下划线 | ✅ f15_2_work.png（工作：仅 kollerfat、下划线迁移）、f15_3_unread.png（未读：仅 F19、无角标） |
+| 4 | 文件夹分页 `loadChats(folder)` | ✅ hilog：点工作 tab → `getChats folder=1`，点未读 tab → `getChats folder=2` |
+| 5 | 归档面板打开 + 点行进会话 | ✅ f15_4_archive.png（标题+ETY001 行）；从面板点 ETY001 正常进入会话 |
+| 6 | 归档分页 `loadChats(chatListArchive)` | ⚠️ 未实测：单条注入数据下 onReachEnd 不满足；404 熔断同构未跑。真实大量归档会话仍缺 |
+
+### 7.1 注入伪影（防误判，非应用缺陷）
+
+真实 `updateChatLastMessage` 会**整体覆写** `chat.positions`（handleChatLastMessage:1049）。
+注入后一旦打开会话/发消息（触发真实 lastMessage 推送），注入的 archive/folder position 被
+真实 positions（仅 main）抹掉 → 归档面板/文件夹桶瞬间清空。真实归档会话不受影响——
+服务端下发的 positions 每次都自带真实 archive 位，数据自洽。判据：注入数据"自己消失"且
+日志有真实 lastMessage 推送 = 注入伪影。
+
+### 7.2 已知偏差（§5 仍有效）
+
+- 归档入口行是列表上方固定行（官方为列表内首行随滚动）；文件夹 tab 激活时入口行仍显示
+  （官方归档行只属于主列表）。均为此前记录的小偏差，本轮未改。
