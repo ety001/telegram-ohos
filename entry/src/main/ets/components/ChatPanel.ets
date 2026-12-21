@@ -150,6 +150,8 @@ export struct ChatPanel {
   private editIsCaption: boolean = false;
   /** 编辑 caption 时原消息 show_caption_above_media 透传（schema 必填） */
   private editShowAbove: boolean = false;
+  /** 进入编辑前的输入框草稿（取消编辑时还原，避免原文残留成新草稿） */
+  private preEditDraft: string = '';
   /** 转发源（M6-3/M7-D3）：待转发消息 id 列表（ForwardPicker 选定目标后消费） */
   private forwardMessageIds: Array<number> = [];
   // 会话内搜索（M6-5）：@Link 由聊天区顶栏 🔍 开关（Index lg / ChatPage sm 双入口）
@@ -341,6 +343,7 @@ export struct ChatPanel {
     this.editPreviewLabel = '';
     this.editIsCaption = false;
     this.editShowAbove = false;
+    this.preEditDraft = '';
     this.forwardMessageIds = [];
     this.overlayKind = OverlayKind.NONE;
     this.panelKind = PanelKind.NONE;
@@ -1879,6 +1882,8 @@ export struct ChatPanel {
     this.editMessageId = messageId;
     const clipped: string = original.length > 40 ? `${original.slice(0, 40)}…` : original;
     this.editPreviewLabel = clipped;
+    // 记住编辑前草稿：取消编辑时还原（发送路径发送成功后另行清空，不受影响）
+    this.preEditDraft = this.inputText;
     // 回复与编辑互斥：进入编辑清回复态（反之亦然）
     this.replyToMessageId = 0;
     this.replyPreviewLabel = '';
@@ -1886,6 +1891,12 @@ export struct ChatPanel {
   }
 
   private cancelEdit(): void {
+    // 仅在编辑态还原草稿（startReply 也会调本方法，非编辑态不得动输入框）；
+    // sendCurrent 编辑分支随后 applyProgrammaticInput('') 再清空，不受影响
+    if (this.editMessageId !== 0) {
+      this.applyProgrammaticInput(this.preEditDraft);
+    }
+    this.preEditDraft = '';
     this.editMessageId = 0;
     this.editPreviewLabel = '';
     this.editIsCaption = false;
