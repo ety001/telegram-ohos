@@ -398,3 +398,22 @@ onClick/聚焦。真实用户手势（触摸板/触摸屏/鼠标）在焦点正�
 
 **判别口诀**：cppcrash 无 JS 栈 + 每次启动必崩 = 持久化毒数据 + TDLib 断言；先开 TDLib 日志，
 再谈符号化。
+
+## 二十一、沙箱里严禁 `hdc kill/start`（会断掉本机设备通道）
+
+2026-12-22 实案：为排查 hdc 异常执行了 `hdc kill` / `hdc start`，结果**本会话永久失去设备通道**
+（`devecocli device list` / `hdc list targets` 全部 "No active devices"），后续所有真机验证被迫中断。
+
+原因链：
+1. 本机设备通道是 **DevEco Code 宿主托管的特权 hdc server**（目标 `127.0.0.1:46405` 的 daemon 仍在监听）；
+2. 沙箱内 hdc 客户端无法自起 server：`libusb opendir /sys/bus/usb/devices errno=13`（无权限）、
+   `bind uds addr fail ret:-13`、`open private key file failed`（依赖 `/data/hdc` 特权目录，不存在）；
+3. 更有陈旧锁 `/storage/Users/currentUser/.HDCServer.pid` 挡住 start（提示 "Other instance"）。
+
+恢复：**重启 DevEco Code**（宿主会重建特权 hdc server）。数据无损。
+纪律：**不要 kill 宿主托管的 hdc**；排查设备问题先用 `devecocli device list` / `devecocli run` 的判断，
+需要重启 server 时交还宿主（重启 IDE），不要在沙箱里操作。
+
+附：同轮还遇到 PATH 前置了坏条目（`/data/storage/el1/bundle/libs/arm64/{node,python}/bin` → Permission denied），
+导致 `node`/`devecocli`/`hdc` 全部 "inaccessible or not found"。规避：命令内联 PATH 前缀，
+显式使用 `<hmos-clt>/node/bin` 与 `<hmos-clt>/sdk/default/openharmony/toolchains`。
