@@ -107,3 +107,10 @@
 **裁决不做**：双菜单条目级合并、currentChatRow/topMenuHandlers 小转发、会话行/话题行抽布局
 （ArkTS @Builder 限制，几何常量已统一）。**收尾完成**：菜单外观统一（MENU_RADIUS 常量 + 倍速菜单底色对齐 LIST_BG，真机采样验证）；
 readNumberOr 语义修正（0 为合法值）。冗余梳理条目全部闭环。
+
+## 崩溃修复（2026-12-21）
+
+`docs/todo/CRASH-2026-12-21-reply-yet-unsent.md`：用户对未确认消息回复 → TDLib `LOG(FATAL)` →
+启动重放毒消息成崩溃循环。已修：TDLib 补丁 `patches/0004`（FATAL → 丢弃非法 reply，解砖）、
+客户端回复入口与 sendText 双保险、NAPI 桥 `initLog` 日志回调常态化（fatal 原文进 hilog/faultlog）。
+入库库已替换并同步 SHA256SUMS（sha256 `6ad93967…`，BuildID `c4f774a8…`）。方法论归档 skill §二十。

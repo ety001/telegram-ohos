@@ -366,3 +366,35 @@ onClick/聚焦。真实用户手势（触摸板/触摸屏/鼠标）在焦点正�
 验证手法（无需人眼）：临时 `onHover` 打日志确认成对触发（同一元素 true→false），
 再 `snapshot_display` + PIL 像素采样：悬停行背景由 #0E1621 变 (28,37,46)
 （#0FFFFFFF 6% 白叠加），移开后复原。注入 `uinput -M -m x1 y1 x2 y2` 可触发 hover。
+
+## 二十、原生 cppcrash 定位：别信符号化，直接开 TDLib 日志（2026-12-21 实案）
+
+现象：应用每次启动数秒内 `SIGABRT` 崩溃循环（`SIGABRT(SI_TKILL)`，栈全在 libtdjson 内部线程，
+无 JS 栈）。符号化一度给出误导栈（OpenSSL/媒体上传），走了弯路。
+
+**根因**：TDLib `LOG(FATAL)` 是进程级地雷——客户端可构造的非法输入（本案例：对 yet-unsent 消息
+回复 → 非法 reply_to）会 abort；带毒消息持久化进 unsent 队列后，**每次启动重放 → 再次 abort**，
+应用永久不可用。
+
+**最快的定位路径（按序）**：
+
+1. **先验符号源**：`llvm-readelf -n` 比对崩溃日志里的库哈希与本地 unstripped 副本的 BuildID。
+   不一致就别符号化——两边 offsets 不匹配，全是假栈。GitHub Release 无 unstripped 时直接跳到第 2 步。
+2. **给 NAPI 桥加 TDLib 日志回调**（一次性投入，永久受益）：
+   `extern "C" { void td_set_log_verbosity_level(int); void td_set_log_message_callback(int, void(*)(int,const char*)); }`
+   + `OH_LOG_Print` 到 hilog（CMake 需 `hilog_ndk.z`），JS 侧 `initLog(verbosity)` 常态开 1
+   （WARN/ERROR/FATAL），复现时临时改 5（DEBUG 全量）。faultlog 尾部/`hilog -x | grep TdlibNative`
+   直接出 fatal 原文（含 `文件:行号`，可回源码断言点）。
+3. 断言源码核对：TDLib 源码树 `~/DevEco/td-src`（pin commit 与 `patches/` 一致），直接看
+   `LOG(FATAL)` 条件判断客户端哪里喂了非法值。
+
+**解砖 & 根治**：
+- 解砖：补丁把 `LOG(FATAL)` 降级 `LOG(ERROR)` + 丢弃非法字段（本案例丢 reply 引用，消息照常发送）。
+  本地增量重编：`ninja -C ~/DevEco/build/td-ohos-arm64 tdjson`（Cellar 里 openssl 旧版本路径缺失时，
+  软链当前版本补齐即可）；产物必须 strip + 等长清洗主机路径（`sanitize_host_paths` 同款脚本）+
+  `strings | grep -E '/home/|/storage/|/Users/'` 门禁 0。
+- 根治：客户端拦截非法输入（UI 不给入口 + 仓库层兜底丢弃字段）。
+- 补丁固化进 `patches/` 并在 README 表格登记；`libs/` 的 SHA256SUMS 同步。
+
+**判别口诀**：cppcrash 无 JS 栈 + 每次启动必崩 = 持久化毒数据 + TDLib 断言；先开 TDLib 日志，
+再谈符号化。
