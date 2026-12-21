@@ -154,7 +154,7 @@ export function chatTopMenuBuilder(item: ChatRowModel, handlers: ChatTopMenuHand
     }
   }
   .backgroundColor(ChatUi.LIST_BG)
-  .radius(12)
+  .radius(ChatUi.MENU_RADIUS)
   .onDisAppear((): void => {
     handlers.onDismiss();
   })

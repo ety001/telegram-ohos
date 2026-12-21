@@ -1086,7 +1086,7 @@ export struct MessageBubble {
     }
     // 应用为固定深色视觉，Menu 默认底色跟随系统会跳浅色——显式对齐列表底色
     .backgroundColor(ChatUi.LIST_BG)
-    .radius(12)
+    .radius(ChatUi.MENU_RADIUS)
   }
 
   /** 当前媒体文件 id（另存为/取消下载的公共目标；非媒体消息为 0） */

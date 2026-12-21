@@ -1795,7 +1795,7 @@ export struct ChatPanel {
         })
     }
     .backgroundColor(ChatUi.LIST_BG)
-    .radius(12)
+    .radius(ChatUi.MENU_RADIUS)
   }
 
   // ---------------- 数据与滚动 ----------------

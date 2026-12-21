@@ -105,5 +105,5 @@
 （真机验证主题切换仍生效）、头像渲染统一到 ChatAvatar（5 处）、删除消息三选菜单与
 「查看资料」路由统一、TdJson 读取辅助收敛（45 份 → 1 模块，-633/+434 行）。
 **裁决不做**：双菜单条目级合并、currentChatRow/topMenuHandlers 小转发、会话行/话题行抽布局
-（ArkTS @Builder 限制，几何常量已统一）。**剩余**：菜单外观 5 处背景/圆角重复 +
-MediaOverlays 倍速菜单底色不一致（视觉终验顺手处理）；readNumberOr 0 值语义待单独修正。
+（ArkTS @Builder 限制，几何常量已统一）。**收尾完成**：菜单外观统一（MENU_RADIUS 常量 + 倍速菜单底色对齐 LIST_BG，真机采样验证）；
+readNumberOr 语义修正（0 为合法值）。冗余梳理条目全部闭环。

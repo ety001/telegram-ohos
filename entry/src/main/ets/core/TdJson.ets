@@ -7,7 +7,8 @@
  * - readNumber：仅接受有限数字（Number.isFinite），其余一律 0；
  * - readString：仅接受 string，其余空串；
  * - readBool：仅接受 boolean，其余 false；
- * - readRecord / readNumberOr 等为组合读取，字段缺失时回退默认值。
+ * - readNumberOr：仅字段缺失/非数字时回退（0 是合法值，不再视为缺失——2026-12 修正）；
+ * - readRecord 为组合读取。
  */
 export class TdJson {
   /** 把任意 update 值收窄为 record；数组、null、原始值均返回 null */
@@ -40,8 +41,11 @@ export class TdJson {
    * 待业务侧明确“0 是否为合法值”后可另行修正，本次保持行为不变。
    */
   static readNumberOr(source: Record<string, Object>, field: string, fallback: number): number {
-    const value: number = TdJson.readNumber(source, field);
-    return value === 0 ? fallback : value;
+    const value: Object | undefined = source[field];
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return value;
+    }
+    return fallback;
   }
 
   /** 读取字符串字段；缺失或非字符串返回空串 */

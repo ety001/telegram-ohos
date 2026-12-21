@@ -100,6 +100,8 @@ export class ChatUi {
    * 群聊发送者昵称色板（historyPeer1..8NameFg，Night palette:218-239；
    * 着色算法 = bareId % 7 → map{0,7,4,1,6,3,5} → palette 1..8，chat_style.cpp:1496-1505）
    */
+  /** 菜单（会话行/顶栏/消息/附件/倍速）圆角：tdesktop Menu radius 12 */
+  static readonly MENU_RADIUS: number = 12;
   static readonly PEER_NAME_COLORS: Array<string> = [
     '#FB6169', '#85DE85', '#F3BC5C', '#65BDF3',
     '#B48BF2', '#FF5694', '#62D4E3', '#FAA357'

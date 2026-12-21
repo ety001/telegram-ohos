@@ -127,5 +127,5 @@ export function chatRowMenuBuilder(item: ChatRowModel, handlers: ChatRowMenuHand
   }
   // 应用为固定深色视觉，Menu 默认底色跟随系统会跳浅色——显式对齐列表底色
   .backgroundColor(ChatUi.LIST_BG)
-  .radius(12)
+  .radius(ChatUi.MENU_RADIUS)
 }

@@ -299,8 +299,8 @@ export struct VideoPlayCover {
           this.applyRate(2);
         })
     }
-    // 显式深色底：菜单默认跟随浅色主题，浅底 + 强调色文字几乎看不清
-    .backgroundColor('#262626')
+    // 显式深色底：菜单默认跟随系统主题会跳色，对齐全局菜单底色（ChatUi.LIST_BG）
+    .backgroundColor(ChatUi.LIST_BG)
   }
 
   private applyRate(rate: number): void {
