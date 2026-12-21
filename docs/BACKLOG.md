@@ -41,7 +41,7 @@
 
 | ID | 项 | 状态 | 现状与阻塞 |
 |---|---|---|---|
-| F15 | 归档会话 + 会话文件夹 | `[~]` | 归档入口未读聚合角标 + 文件夹 tab 未读角标 + 文件夹分页 loadChats 已补（无文件夹环境，未做视觉验收，见 `docs/todo/F15-archive-folders.md` §6）； 归档：chatListArchive 双列表（listKey 泛化 / insertIntoList / replacePosition 按列表比对）+ 列表入口行 + 归档面板 + 菜单归档项（sb1c/sc1c/sh1f/si1c）。文件夹：updateChatFolders 路由 + folder 桶 + getChats(folder) + tab 栏（注入实测 tf1f/tg1c/th1c/ti1c/tj1c，回归 tk1c）。真实归档/文件夹写请求与 getChats 受环境超时阻塞；文件夹角标/分页未做，见 `docs/todo/F15-archive-folders.md` |
+| F15 | 归档会话 + 会话文件夹 | `[~]` | 归档入口未读聚合角标 + 文件夹 tab 未读角标 + 文件夹分页 + 归档面板分页代码完成；**注入真机验收（2026-12-22）**：归档入口角标 7+1、tab 角标 10/3/隐藏、tab 过滤+下划线、文件夹 getChats（folder=1/2）、归档面板打开+点行进会话全过；归档分页 onReachEnd 单条数据未触发（遗留）；注入伪影与真实 updateChatLastMessage 覆写 positions 相关（见 §7.1 防误判）。真实文件夹/大量归档仍缺，见 `docs/todo/F15-archive-folders.md` §7； 归档：chatListArchive 双列表（listKey 泛化 / insertIntoList / replacePosition 按列表比对）+ 列表入口行 + 归档面板 + 菜单归档项（sb1c/sc1c/sh1f/si1c）。文件夹：updateChatFolders 路由 + folder 桶 + getChats(folder) + tab 栏（注入实测 tf1f/tg1c/th1c/ti1c/tj1c，回归 tk1c）。真实归档/文件夹写请求与 getChats 受环境超时阻塞，见 `docs/todo/F15-archive-folders.md` |
 | F16 | 多账号切换 | `[ ]` | 无 |
 | F17 | QR 码登录 | `[ ]` | 仅手机号 + 验证码 + 2FA |
 | F18 | 群/频道管理（成员、订阅、退出） | `[~]` | 群信息页：getSupergroupFullInfo/getSupergroupMembers/getBasicGroupFullInfo 请求链 + 概览/简介/成员列表/角色标 + 退出二次确认（bindContentCover 居中）。菜单「查看群组/频道」分流到该页，私聊仍走资料页。实测：注入渲染 / 真实请求往返（假 supergroup_id）/ error 回复正确判失败 / 退出发 leaveChat 并返回。下半：成员分页（offset=成员数，滚到底自动拉，实测 offset=50）+ 群头像链路（photo→大图/小图/minithumb→首字母）；加入/订阅未做（无法判定已加入）。真实群未验，见 `docs/todo/F18-group-info.md` |
@@ -54,7 +54,7 @@
 | F20 | 浅色主题切换 | `[~]` | 完成：ThemeStore + ChatUi 34 token getter + 设置开关 + 登录页 AuthUi token 主题化；深浅切换/重启保持/深色无回归已截图验证（登录页登出态视觉未验收，避免真实登出）。未做：原地瞬时生效（需重建页面树）、日间墙纸与阴影，见 `docs/todo/F20-light-theme.md` |
 | F21 | 缓存 / 数据存储统计与清理 | `[x]` | 完成：`FileStats` 递归统计 + 设置页「存储占用」区块（数据库/媒体/应用缓存分项）+ 清除缓存（二次确认，不动数据库）；截图 ph1c/pk1c，见 `docs/todo/F21-storage-stats.md` |
 | F22 | 草稿跨重启持久化 | `[x]` | 完成：落盘 `filesDir/drafts.json`（preferences 的 put/flush 在本机不 resolve）；修启动期误清 + 空文本回写抹除；顺带修复「聊天输入栏被挤出窗口」（根容器 Stack→Column+overlay、layoutWeight 撑满）。见 `docs/todo/F22-draft-persistence.md` |
-| F23 | 编辑可用性精确判定 | `[~]` | 已接 `getMessageProperties.can_be_edited`（三态 editState + 缓存 + 异步补查，失败回退 48h 估算）；菜单长按注入在本机不生效，交互未验证，见 `docs/todo/F23-editable.md` §2/§3 |
+| F23 | 编辑可用性精确判定 | `[x]` | 完成：`getMessageProperties.can_be_edited` 三态判定真机闭环（服务端权威值实测往返，can_be_edited=true/false 显隐正确；own 48h 内/对方/超窗三类菜单全部验证）；顺带修取消编辑泄漏原文（9d5a01d）。同 API 扩展 can_be_deleted 等另立任务，见 `docs/todo/F23-editable.md` §2 |
 | F24 | 手机端保活实测（>24h） | `[ ]` | PC 免 ACL；手机端需系统 ACL（被拒，已确定性处理，待实测口径确认） |
 
 ## 五、界面 1:1 细节
@@ -114,3 +114,5 @@ readNumberOr 语义修正（0 为合法值）。冗余梳理条目全部闭环�
 启动重放毒消息成崩溃循环。已修：TDLib 补丁 `patches/0004`（FATAL → 丢弃非法 reply，解砖）、
 客户端回复入口与 sendText 双保险、NAPI 桥 `initLog` 日志回调常态化（fatal 原文进 hilog/faultlog）。
 入库库已替换并同步 SHA256SUMS（sha256 `6ad93967…`，BuildID `c4f774a8…`）。方法论归档 skill §二十。
+**回归验收（2026-12-22）**：普通发送 + 回复已确认消息真机端到端全过（引用保留、单勾、无 fatal、无 abort），
+发送链路无回归。
