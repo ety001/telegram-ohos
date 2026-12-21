@@ -45,7 +45,7 @@
 | F16 | 多账号切换 | `[ ]` | 无 |
 | F17 | QR 码登录 | `[ ]` | 仅手机号 + 验证码 + 2FA |
 | F18 | 群/频道管理（成员、订阅、退出） | `[~]` | 群信息页：getSupergroupFullInfo/getSupergroupMembers/getBasicGroupFullInfo 请求链 + 概览/简介/成员列表/角色标 + 退出二次确认（bindContentCover 居中）。菜单「查看群组/频道」分流到该页，私聊仍走资料页。实测：注入渲染 / 真实请求往返（假 supergroup_id）/ error 回复正确判失败 / 退出发 leaveChat 并返回。下半：成员分页（offset=成员数，滚到底自动拉，实测 offset=50）+ 群头像链路（photo→大图/小图/minithumb→首字母）；加入/订阅未做（无法判定已加入）。真实群未验，见 `docs/todo/F18-group-info.md` |
-| F19 | 论坛话题（forum topics） | `[~]` | P0 服务端链路 + UI 切片落地：建群缺陷绕法（先 megagroup 再 toggleSupergroupIsForum）→ 话题列表页 → 话题内消息流（searchChatMessages(topic_id) 过滤）真机实证。样式返工完成：话题行复用会话行骨架（62/46/68 全套 ChatMetrics 实测对齐）。md/lg 右栏内嵌话题视图完成（左栏常驻）。更新流挂接完成：updateForumTopicInfo upsert + 新消息防抖重拉（修复 General 混入他话题消息；两坑：updateForumTopic 自激循环不挂、临时消息 pending 跳过待确认补拉）。遗留：unread 实时/emoji 图标/General megaphone。见 `docs/todo/F19-forum-topics.md` §3~§7 |
+| F19 | 论坛话题（forum topics） | `[~]` | P0 链路 + UI + 更新流 + md/lg 右栏内嵌全部完成（详见 `docs/todo/F19-forum-topics.md` §1~§8）。话题图标补全：自定义 emoji 图 + General 喇叭符号（真机像素验证）；unread 实时由 activate/新消息防抖重拉覆盖。唯一剩余：删除话题后列表即时缩短（无事件，重进校正）。见 §3~§8 |
 
 ## 四、设置 / 系统
 

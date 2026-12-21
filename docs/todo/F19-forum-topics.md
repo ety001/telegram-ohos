@@ -152,3 +152,19 @@ updateNewMessage 把 forum 群任意话题的新消息插进当前缓存的激�
 
 **遗留**：unread 徽标实时（依赖读标记管线）、话题 emoji 图标（icon.custom_emoji_id 未读）、
 General 圆内 megaphone 图形、删除话题后列表缩短的即时性（无事件，重进校正）。
+
+## 8 话题图标补全（本轮）
+
+- `TopicRow.emojiId`：解析 `forumTopicIcon.custom_emoji_id`（applyInfo 统一两处路径）。
+- ForumTopicsPanel 图标槽升级为 Stack：有自定义 emoji 且图就绪 → 渲染 emoji 图（0.66×圆径）；
+  General → `sys.symbol.horn_fill` 白色 20 号（tdesktop 喇叭/公告语义；HM 符号库无 megaphone，
+  horn_fill 为最近语义）；其余保持纯色圆。
+- 依赖正确性：`topicEmojiUri()` 读取 `emojiTick` 哨兵建立 build 依赖（同 albumTick 手法），
+  CustomEmojiStore 回调后整行重绘；`ensureTopicEmoji()` 合并一次 getCustomEmojiStickers。
+- 真机验证：General 行 SymbolGlyph 节点存在且像素白色占比 19.5%（蓝圆 #6FB9F0 上）；
+  无 emoji 话题保持纯色圆（白像素 0%）。带 emoji 话题暂无测试数据（代码路径与消息内联
+  emoji 渲染同源，留待真实话题出现时复核）。
+
+**遗留修正**：unread 实时在现有设计下已覆盖——进入话题列表 activate() 全量重拉、新消息 1.5s
+防抖重拉均会刷新 unread；`updateForumTopic` 直挂会自激（§7 实测），不再视为缺口。
+剩余真正缺口仅「删除话题后列表即时缩短」（无事件，重进校正）。

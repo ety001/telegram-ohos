@@ -8,6 +8,8 @@ import { router } from '@kit.ArkUI';
 import { TopicListStore, TopicRow } from '../core/TopicListStore';
 import { ChatListObserver } from '../core/ChatListStore';
 import { ChatUi, ChatMetrics } from '../pages/ChatUi';
+import { CustomEmojiStore } from '../core/CustomEmojiStore';
+import { SymbolIcon } from './Icons';
 
 @Component
 export struct ForumTopicsPanel {
@@ -15,19 +17,49 @@ export struct ForumTopicsPanel {
   /** md/lg 右栏内嵌时由宿主接管话题点击（不传则 sm 页面内 router 推 ChatPage） */
   onTopicSelected?: (topicId: number) => void;
   @State topics: Array<TopicRow> = [];
+  /** 自定义 emoji 图就绪版本号（CustomEmojiStore 回调后重建行） */
+  @State emojiTick: number = 0;
   private readonly storeObserver: ChatListObserver = (): void => {
     this.topics = TopicListStore.getInstance().getTopics();
+    this.ensureTopicEmoji();
+  };
+  private readonly emojiObserver: () => void = (): void => {
+    this.emojiTick += 1;
   };
 
   aboutToAppear(): void {
     TopicListStore.getInstance().start();
     TopicListStore.getInstance().addObserver(this.storeObserver);
+    CustomEmojiStore.getInstance().addObserver(this.emojiObserver);
     this.topics = TopicListStore.getInstance().getTopics();
+    this.ensureTopicEmoji();
     TopicListStore.getInstance().activate(this.chatId);
   }
 
   aboutToDisappear(): void {
     TopicListStore.getInstance().removeObserver(this.storeObserver);
+    CustomEmojiStore.getInstance().removeObserver(this.emojiObserver);
+  }
+
+  /** 话题 emoji 图标 URI（读 emojiTick 建立 build 依赖：图就绪后整行重绘） */
+  private topicEmojiUri(row: TopicRow): string {
+    if (this.emojiTick < 0) {
+      return '';
+    }
+    return CustomEmojiStore.getInstance().imageUri(row.emojiId);
+  }
+
+  /** 拉话题自定义 emoji 图标（缺图合并一次请求；就绪后 observer 触发重绘） */
+  private ensureTopicEmoji(): void {
+    const ids: Array<number> = [];
+    for (const t of this.topics) {
+      if (t.emojiId !== 0) {
+        ids.push(t.emojiId);
+      }
+    }
+    if (ids.length > 0) {
+      CustomEmojiStore.getInstance().ensure(ids);
+    }
   }
 
   build() {
@@ -62,12 +94,24 @@ export struct ForumTopicsPanel {
   @Builder
   topicRow(row: TopicRow) {
     Row() {
-      // 图标槽 = photoSize 46：话题色圆（官方 emoji 图标留待后续）
-      Circle()
-        .width(ChatMetrics.ROW_AVATAR)
-        .height(ChatMetrics.ROW_AVATAR)
-        .fill(row.iconColor)
-        .margin({ top: ChatMetrics.ROW_AVATAR_TOP })
+      // 图标槽 = photoSize 46：话题色圆；有自定义 emoji 画 emoji，General 画喇叭，
+      // 其余保持纯色圆（tdesktop：General 使用喇叭/公告图标语义）
+      Stack({ alignContent: Alignment.Center }) {
+        Circle()
+          .width(ChatMetrics.ROW_AVATAR)
+          .height(ChatMetrics.ROW_AVATAR)
+          .fill(row.iconColor)
+        if (this.topicEmojiUri(row).length > 0) {
+          Image(this.topicEmojiUri(row))
+            .width(ChatMetrics.ROW_AVATAR * 0.66)
+            .height(ChatMetrics.ROW_AVATAR * 0.66)
+        } else if (row.isGeneral) {
+          SymbolIcon({ symbol: $r('sys.symbol.horn_fill'), iconSize: 20, iconColor: '#FFFFFF' })
+        }
+      }
+      .width(ChatMetrics.ROW_AVATAR)
+      .height(ChatMetrics.ROW_AVATAR)
+      .margin({ top: ChatMetrics.ROW_AVATAR_TOP })
 
       Column() {
         Row() {

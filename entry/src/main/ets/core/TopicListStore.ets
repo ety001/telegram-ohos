@@ -30,6 +30,8 @@ export class TopicRow {
   topicId: number = 0;
   name: string = '';
   iconColor: number = 0;
+  /** 话题图标自定义 emoji id（0 = 无；CustomEmojiStore 渲染） */
+  emojiId: number = 0;
   isGeneral: boolean = false;
   unreadCount: number = 0;
   /** last_message 预览（与会话列表同一提取器） */
@@ -205,6 +207,8 @@ export class TopicListStore {
       const cObj: Object | undefined = icon['color'];
       const c: number = typeof cObj === 'number' ? cObj as number : 0;
       row.iconColor = c === 0 ? 0xFF6FB9F0 : (c | 0xFF000000);
+      const eObj: Object | undefined = icon['custom_emoji_id'];
+      row.emojiId = typeof eObj === 'number' ? eObj as number : 0;
     }
   }
 
