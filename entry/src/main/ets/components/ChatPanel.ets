@@ -1493,9 +1493,9 @@ export struct ChatPanel {
         }
       }
       .width('100%')
-      // tdesktop compose 区：内容高 44 + 上下各 6 = 56（与实测输入区总高一致）
-      .constraintSize({ minHeight: 44, maxHeight: 152 })
-      .padding({ left: 2, right: 2, top: 6, bottom: 6 })
+      // tdesktop chat_helpers.style:1332 historySendPadding 9px → 内容高 44 + 上下各 9
+      .constraintSize({ minHeight: 44, maxHeight: 158 })
+      .padding({ left: 2, right: 2, top: 9, bottom: 9 })
       .alignItems(VerticalAlign.Center)
     }
     .width('100%')
