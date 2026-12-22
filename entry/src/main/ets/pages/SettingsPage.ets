@@ -26,6 +26,9 @@ const APP_VERSION: string = '0.3.0';
 @Entry
 @Component
 struct SettingsPage {
+  /** F20：主题代次（ThemeStore.setMode 自增）；build 里按奇偶切换分支强制整页重挂载 */
+  @StorageLink('uiThemeRev') themeRev: number = 0;
+
   @State notifyPreview: boolean = true;
   @State tdlibVersion: string = '';
   /** 高德静态地图 Key（F06：为空 = 位置气泡用灰底卡片） */
@@ -108,6 +111,19 @@ struct SettingsPage {
   }
 
   build() {
+    Column() {
+      if (this.themeRev % 2 === 0) {
+        this.pageRoot()
+      } else {
+        this.pageRoot()
+      }
+    }
+      .width('100%')
+      .height('100%')
+  }
+
+  @Builder
+  pageRoot() {
     Column() {
       this.topBar()
       Scroll() {
@@ -259,13 +275,8 @@ struct SettingsPage {
       this.toggleRow('浅色主题', '关闭则使用深色（默认）', this.lightTheme, (isOn: boolean): void => {
         ThemeStore.getInstance().setMode(isOn ? 'light' : 'dark');
         this.lightTheme = isOn;
-        // ArkUI V1：ChatUi.X 是普通 getter，不参与脏检查 → 改主题后已建节点不会重取色，
-        // 只能重建页面树（清栈回会话列表，冷建后配色整体生效）
-        try {
-          this.getUIContext().getRouter().clear();
-          this.getUIContext().getRouter().replaceUrl({ url: 'pages/Index' });
-        } catch (err) {
-        }
+        // ArkUI V1：ChatUi.X 是普通 getter，不参与脏检查 → 重建由 ThemeStore.setMode 自增
+        // uiThemeRev 驱动：各路由页 build 里的 themeRev 奇偶双分支整页重挂载，原地瞬时生效且栈保留
       })
       this.rowDivider()
       this.toggleRow('通知预览', '关闭后通知不显示消息内容', this.notifyPreview,

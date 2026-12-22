@@ -8,6 +8,9 @@ import { AuthUi } from './AuthUi';
 @Entry
 @Component
 struct PasswordPage {
+  /** F20：主题代次（ThemeStore.setMode 自增）；build 里按奇偶切换分支强制整页重挂载 */
+  @StorageLink('uiThemeRev') themeRev: number = 0;
+
   @State passwordText: string = '';
   @State submitting: boolean = false;
   @State errorText: string = '';
@@ -42,6 +45,19 @@ struct PasswordPage {
   }
 
   build() {
+    Column() {
+      if (this.themeRev % 2 === 0) {
+        this.pageRoot()
+      } else {
+        this.pageRoot()
+      }
+    }
+      .width('100%')
+      .height('100%')
+  }
+
+  @Builder
+  pageRoot() {
     Column({ space: 16 }) {
       Text('两步验证')
         .fontSize(20)

@@ -24,6 +24,9 @@ import { ChatRowModel } from './ChatUi';
 @Entry
 @Component
 struct ChatPage {
+  /** F20：主题代次（ThemeStore.setMode 自增）；build 里按奇偶切换分支强制整页重挂载 */
+  @StorageLink('uiThemeRev') themeRev: number = 0;
+
   @State chatId: number = 0;
   /** 论坛话题 id（0 = 普通会话，F19） */
   @State threadId: number = 0;
@@ -138,6 +141,19 @@ struct ChatPage {
   }
 
   build() {
+    Column() {
+      if (this.themeRev % 2 === 0) {
+        this.pageRoot()
+      } else {
+        this.pageRoot()
+      }
+    }
+      .width('100%')
+      .height('100%')
+  }
+
+  @Builder
+  pageRoot() {
     Column() {
       // 顶部栏：返回 + 会话名 + 搜索入口（M6-5）
       Row({ space: 12 }) {

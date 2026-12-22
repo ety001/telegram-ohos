@@ -11,6 +11,9 @@ import { BackIcon } from '../components/Icons';
 @Entry
 @Component
 struct ForumPage {
+  /** F20：主题代次（ThemeStore.setMode 自增）；build 里按奇偶切换分支强制整页重挂载 */
+  @StorageLink('uiThemeRev') themeRev: number = 0;
+
   @State chatId: number = 0;
   @State chatTitle: string = '';
 
@@ -27,6 +30,19 @@ struct ForumPage {
   }
 
   build() {
+    Column() {
+      if (this.themeRev % 2 === 0) {
+        this.pageRoot()
+      } else {
+        this.pageRoot()
+      }
+    }
+      .width('100%')
+      .height('100%')
+  }
+
+  @Builder
+  pageRoot() {
     Column() {
       // 顶部栏与 ChatPage 同规格：返回 + 群名（54 高 / padding 14,16 / 标题 15 Medium）
       Row({ space: 12 }) {

@@ -5,8 +5,9 @@
  * 主题）+ tdesktop Night palette 实测值（深色档沿用 ChatUi 既有常量）。
  * 落盘：`filesDir/theme.json`（与 DraftStore 同法——本机 preferences 的 put/flush 不 resolve）。
  * 生效方式：ChatUi 的颜色 token 为普通 getter 读本单例，**不参与 ArkUI 脏检查**
- * （V1 依赖是 build 读取追踪，未读状态不会触发重绘）——切换主题由 SettingsPage 走
- * router.clear()+replaceUrl 整页重建生效；此前各组件上的 uiThemeRev 订阅声明为空转，已删除。
+ * （V1 依赖是 build 读取追踪，未读状态不会触发重绘）——切换主题由 ThemeStore.setMode
+ * 自增 AppStorage `uiThemeRev`，各路由页根部的 ThemeRebuild 容器按奇偶整页重挂载，
+ * 配色原地瞬时生效且页面栈保留（2026-12-22 起，替代原 router.clear()+replaceUrl）。
  */
 import { fileIo } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -23,6 +24,8 @@ class ThemeMode {
 /** 主题模式存 AppStorage（跨 UIAbility/页面共享；本机验证过单例字段在 ability 与页面侧
  *  不共享，故真源放 AppStorage，ProfileStore 类字段只作落盘路径与便捷封装） */
 const KEY_MODE: string = 'uiThemeMode';
+/** 主题代次：每次真实切换自增；ThemeRebuild 按奇偶整页重挂载（F20 原地瞬时生效） */
+const KEY_REV: string = 'uiThemeRev';
 
 export class ThemeStore {
   private static instance: ThemeStore | null = null;
@@ -104,10 +107,15 @@ export class ThemeStore {
     return m === undefined ? ThemeMode.DARK : m;
   }
 
-  /** 切换并落盘（失败仅记日志；内存态已生效） */
+  /** 切换并落盘（失败仅记日志；内存态已生效）。真实变化时自增 uiThemeRev 驱动整页重建 */
   setMode(mode: string): void {
     const next: string = mode === ThemeMode.LIGHT ? ThemeMode.LIGHT : ThemeMode.DARK;
+    if (this.getMode() === next) {
+      return;
+    }
     AppStorage.setOrCreate<string>(KEY_MODE, next);
+    const prevRev: number | undefined = AppStorage.get<number>(KEY_REV);
+    AppStorage.setOrCreate<number>(KEY_REV, prevRev === undefined ? 1 : prevRev + 1);
     const path: string = `${this.dir}/${FILE_NAME}`;
     if (this.dir.length === 0) {
       return;

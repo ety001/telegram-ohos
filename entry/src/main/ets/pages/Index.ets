@@ -95,6 +95,9 @@ const PAGE_FORUM: string = 'pages/ForumPage';
 @Entry
 @Component
 struct Index {
+  /** F20：主题代次（ThemeStore.setMode 自增）；build 里按奇偶切换分支强制整页重挂载 */
+  @StorageLink('uiThemeRev') themeRev: number = 0;
+
   @State tdStatusText: string = 'TDLib 检测中…';
   @State tdConnected: boolean = false;
   @State authStateText: string = '';
@@ -496,6 +499,19 @@ struct Index {
   }
 
   build() {
+    Column() {
+      if (this.themeRev % 2 === 0) {
+        this.pageRoot()
+      } else {
+        this.pageRoot()
+      }
+    }
+      .width('100%')
+      .height('100%')
+  }
+
+  @Builder
+  pageRoot() {
     Row() {
       this.chatListColumn()
       if (this.breakpoint !== Breakpoint.SM) {
