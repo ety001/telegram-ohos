@@ -73,6 +73,11 @@ export class ChatUi {
   static get BUBBLE_IN(): string { return ThemeStore.pick('BUBBLE_IN', '#182533'); }
   static get BUBBLE_OUT(): string { return ThemeStore.pick('BUBBLE_OUT', '#2B5278'); }
   static get BUBBLE_ERROR(): string { return ThemeStore.pick('BUBBLE_ERROR', '#EF5959'); } // windowTextFgError
+  // 气泡投影（F20 日间：day-base msgInShadow #748ea229 / msgOutShadow #3ac3461d；官方形态为
+  // msgShadow=2px 无模糊硬投影，正下方偏移——ArkUI 以 shadow(radius:0, offsetY:2) 等价落地。
+  // Night 下官方 alpha=00 无投影，回退全透明色保持属性静态）
+  static get BUBBLE_SHADOW_IN(): string { return ThemeStore.pick('BUBBLE_SHADOW_IN', '#00000000'); }
+  static get BUBBLE_SHADOW_OUT(): string { return ThemeStore.pick('BUBBLE_SHADOW_OUT', '#00000000'); }
   // 气泡内时间文字（msgInDateFg/msgOutDateFg palette:270/272）
   static get DATE_TEXT_IN(): string { return ThemeStore.pick('DATE_TEXT_IN', '#6D7F8F'); }
   static get DATE_TEXT_OUT(): string { return ThemeStore.pick('DATE_TEXT_OUT', '#7DA8D3'); }

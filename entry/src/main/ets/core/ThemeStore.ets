@@ -63,6 +63,8 @@ export class ThemeStore {
     // 气泡（msgInBg = windowBg / msgOutBg）
     m['BUBBLE_IN'] = '#FFFFFF';
     m['BUBBLE_OUT'] = '#EFFDDE';
+    m['BUBBLE_SHADOW_IN'] = '#29748EA2'; // day-base msgInShadow #748ea229
+    m['BUBBLE_SHADOW_OUT'] = '#1D3AC346'; // day-base msgOutShadow #3ac3461d
     m['BUBBLE_ERROR'] = '#CC2929';
     m['DATE_TEXT_IN'] = '#A0ACB6';
     m['DATE_TEXT_OUT'] = '#86A8C2';

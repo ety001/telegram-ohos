@@ -1549,6 +1549,12 @@ export struct MessageBubble {
     .padding({ left: 12, right: 10, top: 8, bottom: 8 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
+    .shadow({
+      radius: 2,
+      color: this.model.isOutgoing ? ChatUi.BUBBLE_SHADOW_OUT : ChatUi.BUBBLE_SHADOW_IN,
+      offsetX: 0,
+      offsetY: 2
+    })
     .border(this.bubbleBorder())
   }
 
@@ -2128,6 +2134,12 @@ export struct MessageBubble {
     .padding({ left: 11, right: 11, top: 8, bottom: 8 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
+    .shadow({
+      radius: 2,
+      color: this.model.isOutgoing ? ChatUi.BUBBLE_SHADOW_OUT : ChatUi.BUBBLE_SHADOW_IN,
+      offsetX: 0,
+      offsetY: 2
+    })
     // UI 打磨：outgoing 垂直渐变蓝（覆盖底色）；incoming 发丝描边提层次
     .border(this.bubbleBorder())
     .onClick((): void => {
@@ -2258,6 +2270,12 @@ export struct MessageBubble {
     .padding({ left: 11, right: 11, top: 8, bottom: 8 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
+    .shadow({
+      radius: 2,
+      color: this.model.isOutgoing ? ChatUi.BUBBLE_SHADOW_OUT : ChatUi.BUBBLE_SHADOW_IN,
+      offsetX: 0,
+      offsetY: 2
+    })
     .border(this.bubbleBorder())
     .onClick((): void => {
       if (this.selectionMode) {
@@ -2434,6 +2452,12 @@ export struct MessageBubble {
     .padding({ left: 11, right: 11, top: 8, bottom: 8 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
+    .shadow({
+      radius: 2,
+      color: this.model.isOutgoing ? ChatUi.BUBBLE_SHADOW_OUT : ChatUi.BUBBLE_SHADOW_IN,
+      offsetX: 0,
+      offsetY: 2
+    })
     .border(this.bubbleBorder())
     .alignItems(HorizontalAlign.Start)
   }
@@ -2725,6 +2749,12 @@ export struct MessageBubble {
     .padding({ left: 11, right: 11, top: 8, bottom: 8 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
+    .shadow({
+      radius: 2,
+      color: this.model.isOutgoing ? ChatUi.BUBBLE_SHADOW_OUT : ChatUi.BUBBLE_SHADOW_IN,
+      offsetX: 0,
+      offsetY: 2
+    })
     .border(this.bubbleBorder())
     .alignItems(HorizontalAlign.Start)
   }
@@ -2792,6 +2822,12 @@ export struct MessageBubble {
     .padding({ left: 11, right: 11, top: 8, bottom: 8 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
+    .shadow({
+      radius: 2,
+      color: this.model.isOutgoing ? ChatUi.BUBBLE_SHADOW_OUT : ChatUi.BUBBLE_SHADOW_IN,
+      offsetX: 0,
+      offsetY: 2
+    })
     .border(this.bubbleBorder())
     .alignItems(HorizontalAlign.Start)
   }
@@ -2881,6 +2917,12 @@ export struct MessageBubble {
     .padding({ left: 11, right: 11, top: 8, bottom: 8 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
+    .shadow({
+      radius: 2,
+      color: this.model.isOutgoing ? ChatUi.BUBBLE_SHADOW_OUT : ChatUi.BUBBLE_SHADOW_IN,
+      offsetX: 0,
+      offsetY: 2
+    })
     .border(this.bubbleBorder())
     .alignItems(HorizontalAlign.Start)
   }
@@ -3041,6 +3083,12 @@ export struct MessageBubble {
     .padding({ left: 11, right: 11, top: 8, bottom: 8 })
     .borderRadius(this.groupedRadius())
     .backgroundColor(this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN)
+    .shadow({
+      radius: 2,
+      color: this.model.isOutgoing ? ChatUi.BUBBLE_SHADOW_OUT : ChatUi.BUBBLE_SHADOW_IN,
+      offsetX: 0,
+      offsetY: 2
+    })
     // UI 打磨：outgoing 垂直渐变蓝（覆盖底色）；incoming 发丝描边提层次
     .border(this.bubbleBorder())
     .onClick((): void => {
