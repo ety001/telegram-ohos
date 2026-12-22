@@ -74,10 +74,20 @@ export class ChatUi {
   static get BUBBLE_OUT(): string { return ThemeStore.pick('BUBBLE_OUT', '#2B5278'); }
   static get BUBBLE_ERROR(): string { return ThemeStore.pick('BUBBLE_ERROR', '#EF5959'); } // windowTextFgError
   // 气泡投影（F20 日间：day-base msgInShadow #748ea229 / msgOutShadow #3ac3461d；官方形态为
-  // msgShadow=2px 无模糊硬投影，正下方偏移——ArkUI 以 shadow(radius:0, offsetY:2) 等价落地。
-  // Night 下官方 alpha=00 无投影，回退全透明色保持属性静态）
+  // msgShadow=2px 无模糊硬投影，正下方偏移——ArkUI 以 shadow(radius:2, offsetY:2) 近似落地
+  // （radius:0 不渲染，见 F20 §8）。Night 下官方 alpha=00 无投影，回退全透明色保持属性静态）
   static get BUBBLE_SHADOW_IN(): string { return ThemeStore.pick('BUBBLE_SHADOW_IN', '#00000000'); }
   static get BUBBLE_SHADOW_OUT(): string { return ThemeStore.pick('BUBBLE_SHADOW_OUT', '#00000000'); }
+  // 日间聊天区墙纸（F20：官方 day-base background.jpg 为 512×512 柔和多色渐变——取样
+  // TL 橄榄黄 ≈#C9D18D / 中部薄荷绿 ≈#87B489 / BR 奶油白 ≈#D3D9B7。版权约束：第三方墙纸
+  // 原图不入库，改用自设色标的双停点渐变近似（RightBottom 主轴，布局自设计非官方复刻）。
+  // 深色回退双停点同色 = 原平铺观感）
+  static readonly WALLPAPER_DARK: Array<[string, number]> = [['#0E1621', 0.0], ['#0E1621', 1.0]];
+  static readonly WALLPAPER_LIGHT: Array<[string, number]> =
+    [['#CBD594', 0.0], ['#9FBE97', 0.4], ['#D9DCC2', 0.78], ['#E3E4CE', 1.0]];
+  static wallpaperColors(): Array<[string, number]> {
+    return ThemeStore.getInstance().isLight() ? ChatUi.WALLPAPER_LIGHT : ChatUi.WALLPAPER_DARK;
+  }
   // 气泡内时间文字（msgInDateFg/msgOutDateFg palette:270/272）
   static get DATE_TEXT_IN(): string { return ThemeStore.pick('DATE_TEXT_IN', '#6D7F8F'); }
   static get DATE_TEXT_OUT(): string { return ThemeStore.pick('DATE_TEXT_OUT', '#7DA8D3'); }

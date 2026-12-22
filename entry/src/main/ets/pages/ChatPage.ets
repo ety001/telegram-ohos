@@ -250,6 +250,11 @@ struct ChatPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(ChatUi.CHAT_BG)
+    // F20 日间墙纸：与 ChatPanel 同款渐变近似（深色回退单色）
+    .linearGradient({
+      direction: GradientDirection.RightBottom,
+      colors: ChatUi.wallpaperColors(),
+      repeating: false
+    })
   }
 }

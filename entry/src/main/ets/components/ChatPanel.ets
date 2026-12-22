@@ -638,7 +638,12 @@ export struct ChatPanel {
     }
     .width('100%')
     .layoutWeight(1)
-    .backgroundColor(ChatUi.CHAT_BG)
+    // F20 日间墙纸：自设渐变近似官方日间墙纸（深色回退单色）；静态求值安全——切主题走整页重挂载
+    .linearGradient({
+      direction: GradientDirection.RightBottom,
+      colors: ChatUi.wallpaperColors(),
+      repeating: false
+    })
     // 底部弹层（举报原因 / 译文共用；ArkUI 单组件只允许一个 bindSheet）
     .bindSheet($$this.sheetVisible, this.sheetContent(), {
       preferType: SheetType.CENTER,
