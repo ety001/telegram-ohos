@@ -1483,8 +1483,9 @@ export struct ChatPanel {
           Column({ space: 0 }) {
             SendIcon({ iconSize: 18, iconColor: ChatUi.ACCENT }) // historySendIconFg
           }
+          // chat_helpers.style:1433 historySendSize size(44px,46px)——发送钮比其它图标钮高 2
           .width(44)
-          .height(44)
+          .height(46)
           .justifyContent(FlexAlign.Center)
           .alignItems(HorizontalAlign.Center)
           .onClick((): void => {
