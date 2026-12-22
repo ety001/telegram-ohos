@@ -44,10 +44,10 @@
 
 ## 5 遗留
 
-- 登录流程页主题化的登出态视觉验收（代码路径已同构，见 §5 登录页主题化）。
-- 日间聊天区背景为平铺 `#E6EBEE`，官方日间是墙纸图（渐变/图案），未做。
-- 浅色档未做影子（官方日间气泡/卡片有 `msgInShadow`），当前无阴影。
-- 部分硬编码色（如媒体占位气泡文字色、部分图标色）未全部走 token，浅色下可辨识但非官方值。
+- 登录流程页主题化的登出态视觉验收（代码路径已同构，见 §7 登录页主题化）。
+- ~~日间聊天区背景平铺 `#E6EBEE`~~ → 已做渐变近似（§8.2）
+- ~~浅色档无影子~~ → 已按 msgInShadow 实值落地（§8.1）
+- ~~部分硬编码色未走 token~~ → 已清扫，含浅色不可见真 bug 修复（§8.3）
 
 ## 6 原地瞬时生效（2026-12-22）
 
@@ -86,3 +86,47 @@
 - 机制与 ChatUi 相同（普通 getter + 页面重建生效）；登录页仅在未登录时出现，登出即重建。
 - ⚠️ 未做登出态视觉验收（避免真实账号登出需重新收码）；代码路径与 ChatUi 完全同构，
   构建通过。后续如有登出场景顺手截图复核。
+
+## 8 遗留清扫三件套（2026-12-22，均按 tdesktop-fidelity 取实值）
+
+### 8.1 浅色档气泡投影（de6f03e）
+
+- 官方实值（day-base colors.tdesktop-theme）：`msgInShadow #748ea229` / `msgOutShadow #3ac3461d`，
+  形态为 `msgShadow=2px` **无模糊硬投影**（cached_round_corners.cpp `FillRoundShadow`：气泡正下方
+  2px 实色带 + 底角圆角图）；Night 下两键 alpha=00（无投影）。
+- 落地：token `BUBBLE_SHADOW_IN/OUT`（dark 回退全透明），8 类气泡容器统一挂
+  `.shadow({radius:2, offsetY:2})`（reaction 小胶囊与气泡尾巴除外）。
+- **坑：`shadow radius:0` 在本机不渲染**（任何像素都不出，radius 必须 >0）——改 2 后生效。
+  与官方"零模糊"的偏差：实测投影带 ~5px 软渐变（#D7DFE4→底色），起点色与官方 alpha 混合
+  预测 #D4DCE2 基本一致。已像素验证 in/out 两侧；深色下气泡底→背景干净过渡无投影（零回归）。
+
+### 8.2 日间墙纸（930b114）
+
+- 官方 `day-base/background.jpg` 为 512×512 柔和多色渐变（取样 TL 橄榄黄/中薄荷绿/BR 奶油白）。
+  **版权铁律：第三方原图不入库**。
+- 落地：自设色标渐变近似（非官方复刻布局）——`ChatUi.WALLPAPER_LIGHT` 四停点
+  （#CBD594→#9FBE97→#D9DCC2→#E3E4CE，RightBottom 主轴）+ `ChatPanel` 根容器/`ChatPage` 挂
+  `linearGradient`；深色回退双停点同色 #0E1621（= 原平铺观感，零回归）。
+- 可读性：incoming 白气泡清晰；out 浅绿气泡靠投影+自身色差区分——第一版中段绿色过深
+  （#8FB489）导致 out 对比不足，提亮中段并提前转奶油白后达标。
+- **ArkTS 坑：`linearGradient.colors` 元组是 `[color, stop]` 顺序**（写反编译报 Type not assignable）。
+- 偏差记录：官方为多色斑状 mesh 渐变，我们为单轴四停点线性——整体色调一致但无斑状纹理。
+
+### 8.3 硬编码色清扫（08ba511）
+
+- **真 bug 实证**：out 气泡正文/链接切片基色硬编码 `#E4ECF2`（Night 字色），浅色下叠加在
+  #EFFDDE 气泡上**不可见**（像素采样证实：darkest text px = #E4ECF2）。
+- 修复：新 token `BUBBLE_TEXT_OUT`（dark #E4ECF2 / light #000000，官方 historyTextOutFg=windowFg）
+  ——正文、segmentColorOf、文件名、文件图标墨迹（4 Rect）、下载钮共 10 处替换。
+- 语音波形校准为官方实值 `msgWaveformIn/OutActive·Inactive`：day in=#3390EC/#D4DEE6、
+  out=#5EBD66/#ADE3AE；night in=#549CD7/#4C5661、out=#FFFFFF/#FFFFFF2D（原 #62B2FD/#4B7FB3
+  为非官方近似，一并校准——深色 out 波形外观有变化，属向官方对齐）。
+- **判定保留（主题无关，不强行 token 化）**：媒体遮罩上的白字/时长胶囊（黑色 scrim 两主题
+  通用）、选中染色、投票对错绿、位置卡深色底、F35 主题无关按钮叠加色、错误红点白字。
+- 扫描方法：grep 全部 `#hex` → 按"注释 vs 代码"、"是否 isOutgoing 条件"、"是否黑 scrim 上的
+  白字"三问分类。
+
+## 9 剩余
+
+- 登录流程页主题化的登出态视觉验收。
+- 墙纸斑状纹理近似（当前单轴渐变）；浅色阴影与官方零模糊形态的逐 px 对齐（当前 radius:2 近似）。

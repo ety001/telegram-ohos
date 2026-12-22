@@ -51,7 +51,7 @@
 
 | ID | 项 | 状态 | 现状与阻塞 |
 |---|---|---|---|
-| F20 | 浅色主题切换 | `[~]` | 完成：ThemeStore + ChatUi 34 token getter + 设置开关 + 登录页 AuthUi token 主题化；深浅切换/重启保持/深色无回归已截图验证；**原地瞬时生效（2026-12-22）**：uiThemeRev 奇偶双分支整页重挂载，12 个路由页统一、栈保留、选中会话不丢（a2d4276，含 @BuilderParam 传 this 必崩的方案记录），见 `docs/todo/F20-light-theme.md` §6。未做：日间墙纸与阴影、登出态视觉验收 |
+| F20 | 浅色主题切换 | `[~]` | 完成：ThemeStore + ChatUi 34 token getter + 设置开关 + 登录页 AuthUi token 主题化；深浅切换/重启保持/深色无回归已截图验证；**原地瞬时生效（2026-12-22）**：uiThemeRev 奇偶双分支整页重挂载，12 个路由页统一、栈保留、选中会话不丢（a2d4276，含 @BuilderParam 传 this 必崩的方案记录），见 `docs/todo/F20-light-theme.md` §6。**遗留清扫三件套（同日）**：浅色气泡投影（msgIn/OutShadow 实值+2px 下移，de6f03e）、日间墙纸自设渐变近似（第三方原图不入库，930b114）、出气泡硬编码色 token 化（修复浅色正文不可见真 bug + 波形官方实值校准，08ba511），见 §8。未做：登出态视觉验收、墙纸斑状纹理 |
 | F21 | 缓存 / 数据存储统计与清理 | `[x]` | 完成：`FileStats` 递归统计 + 设置页「存储占用」区块（数据库/媒体/应用缓存分项）+ 清除缓存（二次确认，不动数据库）；截图 ph1c/pk1c，见 `docs/todo/F21-storage-stats.md` |
 | F22 | 草稿跨重启持久化 | `[x]` | 完成：落盘 `filesDir/drafts.json`（preferences 的 put/flush 在本机不 resolve）；修启动期误清 + 空文本回写抹除；顺带修复「聊天输入栏被挤出窗口」（根容器 Stack→Column+overlay、layoutWeight 撑满）。见 `docs/todo/F22-draft-persistence.md` |
 | F23 | 编辑可用性精确判定 | `[x]` | 完成：`getMessageProperties.can_be_edited` 三态判定真机闭环（服务端权威值实测往返，can_be_edited=true/false 显隐正确；own 48h 内/对方/超窗三类菜单全部验证）；顺带修取消编辑泄漏原文（9d5a01d）。同 API 扩展 can_be_deleted 等另立任务，见 `docs/todo/F23-editable.md` §2 |

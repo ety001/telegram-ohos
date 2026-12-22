@@ -82,3 +82,40 @@ Scroll → Column(padding left/right 12)
    浅色 `#F1F1F1` 在 `#FFFFFF` 卡上几乎不可见 → 按钮"退化成纯文字"。
    要跨主题就用**与底色无关的淡色叠加**：危险 `#2AEF5959`、主色 `#265288C1`；
    自检方法：浅色主题下截图看按钮边界是否还存在。
+
+## 六、day 主题实值速查（F20 §8 落地，勿重复推导）
+
+解包副本：`/data/storage/el2/base/cache/deveco/theme_extract/day-base/colors.tdesktop-theme`
+（Night 同目录 night-base；官方深浅两套都在里面，键名一致，直接 grep 对比即可，别猜"浅色下
+这个色应该是什么"）：
+
+| 键 | day | night |
+|---|---|---|
+| historyTextIn/OutFg | windowFg（=黑/白） | 浅蓝白系 |
+| historyFileIn/OutIconFg | msgInBg/msgOutBg | 同左 |
+| msgWaveformInActive | windowBgActive | #549cd7 |
+| msgWaveformInInactive | #d4dee6 | #4c5661 |
+| msgWaveformOutActive | #5ebd66 | #ffffff |
+| msgWaveformOutInactive | #ade3ae | #ffffff2d |
+| msgInShadow / msgOutShadow | #748ea229 / #3ac3461d | alpha=00（无投影） |
+| shadowFg | #00000018 | #04080e56 |
+
+气泡投影形态（cached_round_corners.cpp `FillRoundShadow`）：`msgShadow=2px` **无模糊**实色带
+画在气泡正下方 + 底角圆角图。ArkUI 落地 `.shadow({radius:2, offsetY:2, color})`——
+**radius:0 在真机不渲染任何像素**（必 >0）；radius 2 ≈ 3.2px 羽化带，像素实测 5px 渐变带，
+起点色与官方 alpha 混合值一致。
+
+## 七、浅色适配的"白字假定"陷阱（F20 §8.3 扫描法）
+
+深色主题时代写的 `isOutgoing ? '#FFFFFF' : X` / `'#E4ECF2' : X` 一类**假定 out 气泡是深底**的
+条件色，切浅色后全部踩雷（白字叠 #EFFDDE 不可见——像素采样 darkest=#E4ECF2 实证过）。
+清扫分类三问：
+
+1. 出现在注释还是代码？（grep 行内 `//` 前置判断）
+2. 是否 `isOutgoing` 条件色？→ 假定深底的分支需换 token（dark 值=原硬编码，light 值查
+   day-base 对应键）
+3. 是否黑 scrim 遮罩上的白字（媒体时长/播放钮/选中染色等）？→ 两主题通用，**保留不 token 化**
+   （别过度改造）。
+
+判定保留清单：媒体遮罩白字/时长胶囊、投票对错绿、位置卡深底、错误红点白字、
+主题无关按钮叠加色（F35：#265288C1 / #2AEF5959）。
