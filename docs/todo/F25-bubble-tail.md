@@ -53,3 +53,47 @@
   暂未放行，需要先确认图片气泡的圆角/阴影路径。
 - 尾巴颜色取纯色 `BUBBLE_OUT/IN`；将来若给气泡加渐变，尾巴要一起取渐变端点色。
 - 尾巴上没有阴影（tdesktop 有 `msgShadow` 细阴影带）。
+
+## 5 媒体尾巴（2026-12-22，cd3710b）
+
+### 官方语义核实（tdesktop 源码，非"媒体都有尾"）
+
+`Media::skipBubbleTail()`（history_view_photo.h:95 / history_view_media_grouped.h:84 /
+history_view_gif.h:126）：
+
+| 媒体形态 | 官方 | 我们 |
+|---|---|---|
+| 贴底无 caption 的 photo/video/gif（无评论钮） | 媒体角自圆（isRoundedInBubbleBottom）→ **无尾** | 保持无尾 ✓（原实现歪打正着） |
+| **带 caption 的 photo/video**（媒体不贴底） | **有尾** | 补上 ✓ |
+| 相册 **Collinear（2-3 并排）** | **有尾** | 补上 ✓ |
+| 相册 Grid（4+ 三列） | 圆角 → 无尾 | 保持无尾 ✓ |
+| 评论钮存在时 | 贴底也有尾 | 我们无评论钮 UI，按无钮处理 |
+
+### 实现
+
+- `tailVisible()` 按上表放行；`mediaBubble()` 重构：captioned 时套气泡容器（bg + groupedRadius
+  尾侧底角归零 + §8.1 投影），图片底角归零融入 caption 区，caption 下方加泡内时间行
+  （bubbleTimeRow，官方 captioned 样式）；贴底裸图维持裸图+图上时间胶囊。
+- 相册走既有 albumBubble 容器（bg+radius+shadow 已备），仅 tailVisible 放行。
+
+### 验收（注入法，深浅两主题像素扫描）
+
+测试数据：伪造 updateNewMessage（sizes 带虚高 fileId → 下载失败 → 灰底占位），间隔 700s
+（>10min 分组阈值，排除 groupedWithNext 干扰——首测全同秒导致相册首条被分组抑制无尾，属
+注入伪影非缺陷）。
+
+| # | 项 | 深色 | 浅色 |
+|---|---|---|---|
+| 1 | out captioned 尾：右外扩 8-10px（≈6vp，2px 步进采样）| ✅ | ✅ 且尾色 #EFFDDE 系随主题 |
+| 2 | in captioned 尾：左外扩 10px | ✅ | 同上 |
+| 3 | collinear 相册尾 | ✅ 10px | ✅ |
+| 4 | grid 相册无尾 | ✅ -2px 噪声 | ✅ |
+| 5 | caption 文字浅色可读 | — | ✅ 最暗 #000000 |
+
+### 两个坑
+
+1. **`bubbleTimeRow` 自带 `.width('100%')`**（album/location 定宽容器专用）——放进 hug 容器
+   会把气泡拉满全宽（color-bisect 上色定位：红=时间行全宽）。captioned 气泡容器必须
+   `constraintSize(maxWidth = 图片宽)` 先定宽。
+2. **注入伪造 photo 的 sizes 键名是 `photo.sizes`**（写成 photo_sizes 时 extractPhoto 返回
+   null → 全落 mediaPlaceholderBubble——该 builder 丢弃 caption 是预存缺口，真图路径不受影响）。
