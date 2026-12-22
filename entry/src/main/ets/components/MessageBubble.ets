@@ -1751,11 +1751,11 @@ export struct MessageBubble {
   private waveBandWidth: number = 0;
 
   private voiceBarActiveColor(): string {
-    return this.model.isOutgoing ? '#62B2FD' : '#549CD7';
+    return this.model.isOutgoing ? ChatUi.WAVE_OUT_ACTIVE : ChatUi.WAVE_IN_ACTIVE;
   }
 
   private voiceBarInactiveColor(): string {
-    return this.model.isOutgoing ? '#4B7FB3' : '#3A4D61';
+    return this.model.isOutgoing ? ChatUi.WAVE_OUT_INACTIVE : ChatUi.WAVE_IN_INACTIVE;
   }
 
   /** 播放时间文本（播放中 显示 已播/总长；静止显示总长） */
@@ -2053,11 +2053,11 @@ export struct MessageBubble {
         // 文件图标（自绘：圆角方块 + 文本行笔画，沿导航条/时钟的免 emoji 风格）
         Column({ space: 3 }) {
           Row({ space: 2 }) {
-            Rect({ width: 12, height: 2 }).fill(this.model.isOutgoing ? '#FFFFFF' : ChatUi.TEXT_PRIMARY)
-            Rect({ width: 4, height: 2 }).fill(this.model.isOutgoing ? '#FFFFFF' : ChatUi.TEXT_PRIMARY)
+            Rect({ width: 12, height: 2 }).fill(this.model.isOutgoing ? ChatUi.BUBBLE_TEXT_OUT : ChatUi.TEXT_PRIMARY)
+            Rect({ width: 4, height: 2 }).fill(this.model.isOutgoing ? ChatUi.BUBBLE_TEXT_OUT : ChatUi.TEXT_PRIMARY)
           }
-          Rect({ width: 18, height: 2 }).fill(this.model.isOutgoing ? '#FFFFFF' : ChatUi.TEXT_PRIMARY)
-          Rect({ width: 14, height: 2 }).fill(this.model.isOutgoing ? '#FFFFFF' : ChatUi.TEXT_PRIMARY)
+          Rect({ width: 18, height: 2 }).fill(this.model.isOutgoing ? ChatUi.BUBBLE_TEXT_OUT : ChatUi.TEXT_PRIMARY)
+          Rect({ width: 14, height: 2 }).fill(this.model.isOutgoing ? ChatUi.BUBBLE_TEXT_OUT : ChatUi.TEXT_PRIMARY)
         }
         .width(42)
         .height(42)
@@ -2069,7 +2069,7 @@ export struct MessageBubble {
         Column({ space: 2 }) {
           Text(this.docDisplayName())
             .fontSize(14)
-            .fontColor(this.model.isOutgoing ? '#FFFFFF' : ChatUi.TEXT_PRIMARY)
+            .fontColor(this.model.isOutgoing ? ChatUi.BUBBLE_TEXT_OUT : ChatUi.TEXT_PRIMARY)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           Text(this.docStatusText())
@@ -2084,7 +2084,7 @@ export struct MessageBubble {
         // 动作位：下载图标 / 进度 / 完成勾
         Text(this.docActionMark())
           .fontSize(16)
-          .fontColor(this.model.isOutgoing ? '#FFFFFF' : ChatUi.ACCENT)
+          .fontColor(this.model.isOutgoing ? ChatUi.BUBBLE_TEXT_OUT : ChatUi.ACCENT)
           .width(30)
           .height(30)
           .textAlign(TextAlign.Center)
@@ -3156,7 +3156,7 @@ export struct MessageBubble {
       Text(plain)
         .fontSize(fontSize)
         .lineHeight(lineHeight)
-        .fontColor(this.model.isOutgoing ? '#E4ECF2' : ChatUi.TEXT_PRIMARY)
+        .fontColor(this.model.isOutgoing ? ChatUi.BUBBLE_TEXT_OUT : ChatUi.TEXT_PRIMARY)
         .textAlign(TextAlign.Start)
     }
   }
@@ -3192,7 +3192,7 @@ export struct MessageBubble {
     if (segment.link) {
       return this.model.isOutgoing ? ChatUi.LINK_OUT : ChatUi.LINK_IN;
     }
-    return this.model.isOutgoing ? '#E4ECF2' : ChatUi.TEXT_PRIMARY;
+    return this.model.isOutgoing ? ChatUi.BUBBLE_TEXT_OUT : ChatUi.TEXT_PRIMARY;
   }
 
   /**

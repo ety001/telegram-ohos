@@ -91,6 +91,15 @@ export class ChatUi {
   // 气泡内时间文字（msgInDateFg/msgOutDateFg palette:270/272）
   static get DATE_TEXT_IN(): string { return ThemeStore.pick('DATE_TEXT_IN', '#6D7F8F'); }
   static get DATE_TEXT_OUT(): string { return ThemeStore.pick('DATE_TEXT_OUT', '#7DA8D3'); }
+  // out 气泡内正文/墨迹（historyTextOutFg：Night=#E4ECF2 浅色字，day=windowFg 黑字——
+  // 原硬编码 '#E4ECF2' 在日间浅绿气泡上不可见，F20 清扫项）
+  static get BUBBLE_TEXT_OUT(): string { return ThemeStore.pick('BUBBLE_TEXT_OUT', '#E4ECF2'); }
+  // 语音波形（msgWaveformIn/OutActive·Inactive 官方两主题实值；原 out 侧 #62B2FD/#4B7FB3
+  // 为非官方近似，一并校准。day: inActive=windowBgActive inInactive=#d4dee6 out=#5ebd66/#ade3ae）
+  static get WAVE_IN_ACTIVE(): string { return ThemeStore.pick('WAVE_IN_ACTIVE', '#549CD7'); }
+  static get WAVE_IN_INACTIVE(): string { return ThemeStore.pick('WAVE_IN_INACTIVE', '#4C5661'); }
+  static get WAVE_OUT_ACTIVE(): string { return ThemeStore.pick('WAVE_OUT_ACTIVE', '#FFFFFF'); }
+  static get WAVE_OUT_INACTIVE(): string { return ThemeStore.pick('WAVE_OUT_INACTIVE', '#FFFFFF2D'); }
   // service 文本（转发标签等，msgInServiceFg/msgOutServiceFg palette:262/264）
   static get SERVICE_TEXT_IN(): string { return ThemeStore.pick('SERVICE_TEXT_IN', '#71BAFA'); }
   static get SERVICE_TEXT_OUT(): string { return ThemeStore.pick('SERVICE_TEXT_OUT', '#90CAFF'); }

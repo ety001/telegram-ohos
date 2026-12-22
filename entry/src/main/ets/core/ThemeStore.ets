@@ -68,6 +68,11 @@ export class ThemeStore {
     m['BUBBLE_ERROR'] = '#CC2929';
     m['DATE_TEXT_IN'] = '#A0ACB6';
     m['DATE_TEXT_OUT'] = '#86A8C2';
+    m['BUBBLE_TEXT_OUT'] = '#000000'; // historyTextOutFg = windowFg
+    m['WAVE_IN_ACTIVE'] = '#3390EC'; // msgWaveformInActive = windowBgActive
+    m['WAVE_IN_INACTIVE'] = '#D4DEE6'; // msgWaveformInInactive
+    m['WAVE_OUT_ACTIVE'] = '#5EBD66'; // msgWaveformOutActive
+    m['WAVE_OUT_INACTIVE'] = '#ADE3AE'; // msgWaveformOutInactive
     m['SERVICE_TEXT_IN'] = '#168ACD';
     m['SERVICE_TEXT_OUT'] = '#168ACD';
     m['LINK_IN'] = '#168ACD';
