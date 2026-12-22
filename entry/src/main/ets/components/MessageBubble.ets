@@ -775,17 +775,27 @@ export struct MessageBubble {
    * incoming 收左上/左下，outgoing 收右上/右下。
    */
   /**
-   * 气泡型消息（text/document/voice）组尾显示尾巴（M7-C1）——媒体 skipBubbleTail 语义不加尾。
-   * 尾挂在 sender 侧底角：该角归零与尾图无缝衔接。
+   * 气泡型消息（text/document/voice）组尾显示尾巴（M7-C1）——尾挂在 sender 侧底角：该角归零
+   * 与尾图无缝衔接。媒体尾巴按官方 skipBubbleTail 语义（history_view_photo.h:95 /
+   * history_view_media_grouped.h:84）：贴底无 caption 的 photo/video 媒体角自圆 → 无尾；
+   * 带 caption（媒体不贴底）→ 有尾；相册 Collinear(2-3) → 有尾、Grid(4+) → 圆角无尾。
    */
   private tailVisible(): boolean {
     if (this.model.groupedWithNext || this.model.reactionEmojis.length > 0) {
       return false;
     }
-    return this.model.mediaKind === MediaKind.NONE ||
-      this.model.mediaKind === MediaKind.DOCUMENT ||
-      this.model.mediaKind === MediaKind.VOICE ||
-      this.model.mediaKind === MediaKind.AUDIO;
+    const mk: MediaKind = this.model.mediaKind;
+    if (mk === MediaKind.NONE || mk === MediaKind.DOCUMENT ||
+      mk === MediaKind.VOICE || mk === MediaKind.AUDIO) {
+      return true;
+    }
+    if (this.model.albumItems.length > 1) {
+      return this.model.albumItems.length <= 3;
+    }
+    if (mk === MediaKind.PHOTO || mk === MediaKind.VIDEO) {
+      return this.model.caption.length > 0;
+    }
+    return false;
   }
 
   /**
@@ -1269,97 +1279,127 @@ export struct MessageBubble {
 
   @Builder
   mediaBubble() {
-    Stack({ alignContent: Alignment.BottomEnd }) {
-      Column() {
-        Stack({ alignContent: Alignment.Center }) {
-          if (this.mediaSrc().length > 0) {
-            Image(this.mediaSrc())
-              .objectFit(ImageFit.Cover)
+    Column() {
+      Stack({ alignContent: Alignment.BottomEnd }) {
+        Column() {
+          Stack({ alignContent: Alignment.Center }) {
+            if (this.mediaSrc().length > 0) {
+              Image(this.mediaSrc())
+                .objectFit(ImageFit.Cover)
+                .width(MEDIA_WIDTH)
+                .height(this.mediaHeight())
+                // 解码降采样（M3-media 复审修复）：仅目标小于源图时生效（mini 小图不受影响，
+                // 无放大副作用）。上限取展示尺寸 2 倍（240vp 宽 / 320vp 高上限），1080 档照片
+                // 解码内存约降 3/4，画质在 240vp 泡内无肉眼差异；全屏预览走独立 Image 不受限
+                .sourceSize({ width: MEDIA_WIDTH * 2, height: MEDIA_MAX_HEIGHT * 2 })
+                // 官方 captioned 媒体不贴气泡底：底角融入 caption 区（归零）；贴底裸图保持全圆角
+                .borderRadius(this.model.caption.length > 0
+                  ? { topLeft: 12, topRight: 12, bottomLeft: 0, bottomRight: 0 } : 12)
+                .clip(true)
+            } else {
+              // 无任何可显示源（minithumbnail 也缺）：灰底占位（不崩溃兜底）
+              Stack({ alignContent: Alignment.Center }) {
+                Text(this.model.mediaKind === MediaKind.VIDEO ? '[视频]' : '[图片]')
+                  .fontSize(13)
+                  .fontColor(ChatUi.TEXT_SECONDARY)
+              }
               .width(MEDIA_WIDTH)
               .height(this.mediaHeight())
-              // 解码降采样（M3-media 复审修复）：仅目标小于源图时生效（mini 小图不受影响，
-              // 无放大副作用）。上限取展示尺寸 2 倍（240vp 宽 / 320vp 高上限），1080 档照片
-              // 解码内存约降 3/4，画质在 240vp 泡内无肉眼差异；全屏预览走独立 Image 不受限
-              .sourceSize({ width: MEDIA_WIDTH * 2, height: MEDIA_MAX_HEIGHT * 2 })
-              .borderRadius(12)
-              .clip(true)
-          } else {
-            // 无任何可显示源（minithumbnail 也缺）：灰底占位（不崩溃兜底）
-            Stack({ alignContent: Alignment.Center }) {
-              Text(this.model.mediaKind === MediaKind.VIDEO ? '[视频]' : '[图片]')
-                .fontSize(13)
-                .fontColor(ChatUi.TEXT_SECONDARY)
+              .borderRadius(this.model.caption.length > 0
+                ? { topLeft: 12, topRight: 12, bottomLeft: 0, bottomRight: 0 } : 12)
+              .backgroundColor(ChatUi.SEARCH_BG)
             }
-            .width(MEDIA_WIDTH)
-            .height(this.mediaHeight())
-            .borderRadius(12)
-            .backgroundColor(ChatUi.SEARCH_BG)
+
+            // 下载中：中心进度胶囊（有 minithumbnail 底图时半透明遮罩）
+            if (this.mediaProgressText().length > 0) {
+              Text(this.mediaProgressText())
+                .fontSize(12)
+                .fontColor('#FFFFFF')
+                .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+                .borderRadius(11)
+                .backgroundColor('#88000000')
+            }
+
+            // 视频播放按钮覆盖
+            if (this.model.mediaKind === MediaKind.VIDEO) {
+              Stack({ alignContent: Alignment.Center }) {
+                Circle({ width: 46, height: 46 })
+                  .fill('#66000000')
+                PlayIcon({ iconSize: 18, iconColor: '#FFFFFF' })
+              }
+              .width(46)
+              .height(46)
+            }
+
+            // 视频时长角标（左上）
+            if (this.model.mediaKind === MediaKind.VIDEO && this.model.videoDurationText.length > 0) {
+              Text(this.model.videoDurationText)
+                .fontSize(11)
+                .fontColor('#FFFFFF')
+                .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+                .borderRadius(7)
+                .backgroundColor('#54000000')
+                .position({ x: 8, y: 8 })
+            }
           }
 
-          // 下载中：中心进度胶囊（有 minithumbnail 底图时半透明遮罩）
-          if (this.mediaProgressText().length > 0) {
-            Text(this.mediaProgressText())
+          if (this.model.caption.length > 0) {
+            Column() {
+              this.richBody(this.model.captionSegments, this.model.caption, 16, 21)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .margin({ top: 5, left: 11, right: 11 }) // mediaCaptionSkip（入泡后左右对齐官方 padding）
+          }
+
+          if (this.model.sendState === BubbleSendState.FAILED) {
+            Text(this.model.errorText.length > 0 ? this.model.errorText : '发送失败')
+              .fontSize(11)
+              .maxLines(1)
+              .fontColor(ChatUi.BUBBLE_ERROR)
+              .margin({ top: 2, left: 4 })
+          }
+        }
+        .alignItems(HorizontalAlign.Start)
+
+        // 底部时间覆盖层（官方：仅贴底无 caption 媒体把时间盖在图上；captioned 走泡内时间行）
+        if (this.model.caption.length === 0) {
+          Row({ space: 4 }) {
+            Text(this.model.timeText)
               .fontSize(12)
               .fontColor('#FFFFFF')
-              .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-              .borderRadius(11)
-              .backgroundColor('#88000000')
+            this.stateMark()
           }
-
-          // 视频播放按钮覆盖
-          if (this.model.mediaKind === MediaKind.VIDEO) {
-            Stack({ alignContent: Alignment.Center }) {
-              Circle({ width: 46, height: 46 })
-                .fill('#66000000')
-              PlayIcon({ iconSize: 18, iconColor: '#FFFFFF' })
-            }
-            .width(46)
-            .height(46)
-          }
-
-          // 视频时长角标（左上）
-          if (this.model.mediaKind === MediaKind.VIDEO && this.model.videoDurationText.length > 0) {
-            Text(this.model.videoDurationText)
-              .fontSize(11)
-              .fontColor('#FFFFFF')
-              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
-              .borderRadius(7)
-              .backgroundColor('#54000000')
-              .position({ x: 8, y: 8 })
-          }
-        }
-
-        if (this.model.caption.length > 0) {
-          Column() {
-            this.richBody(this.model.captionSegments, this.model.caption, 16, 21)
-          }
-          .alignItems(HorizontalAlign.Start)
-          .margin({ top: 5, left: 4, right: 4 }) // mediaCaptionSkip
-        }
-
-        if (this.model.sendState === BubbleSendState.FAILED) {
-          Text(this.model.errorText.length > 0 ? this.model.errorText : '发送失败')
-            .fontSize(11)
-            .maxLines(1)
-            .fontColor(ChatUi.BUBBLE_ERROR)
-            .margin({ top: 2, left: 4 })
+          .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+          .borderRadius(10)
+          .backgroundColor('#54000000')
+          .margin(4)
         }
       }
-      .alignItems(HorizontalAlign.Start)
+      .constraintSize({ maxWidth: 464 })
 
-      // 底部时间覆盖层（简版：图上右下角胶囊）
-      Row({ space: 4 }) {
-        Text(this.model.timeText)
-          .fontSize(12)
-          .fontColor('#FFFFFF')
-        this.stateMark()
+      // captioned：时间行在 caption 下方泡内右对齐（官方样式）；不写 width('100%')——
+      // 百分比会 hug 失效把气泡拉满全宽（F35 同款陷阱）
+      if (this.model.caption.length > 0) {
+        Row() {
+          this.bubbleTimeRow()
+        }
+        .padding({ left: 11, right: 11, top: 4, bottom: 8 })
       }
-      .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-      .borderRadius(10)
-      .backgroundColor('#54000000')
-      .margin(4)
     }
-    .constraintSize({ maxWidth: 464 })
+    .alignItems(this.model.isOutgoing ? HorizontalAlign.End : HorizontalAlign.Start)
+    // F25：captioned 媒体为真气泡（官方 caption 区承载 msgInBg/OutBg + 尾巴）；贴底裸图无泡
+    .backgroundColor(this.model.caption.length > 0
+      ? (this.model.isOutgoing ? ChatUi.BUBBLE_OUT : ChatUi.BUBBLE_IN) : Color.Transparent)
+    .constraintSize({ maxWidth: this.model.caption.length > 0 ? MEDIA_WIDTH : undefined })
+    .borderRadius(this.model.caption.length > 0 ? this.groupedRadius() : 0)
+    .shadow({
+      radius: 2,
+      color: this.model.caption.length > 0
+        ? (this.model.isOutgoing ? ChatUi.BUBBLE_SHADOW_OUT : ChatUi.BUBBLE_SHADOW_IN)
+        : '#00000000',
+      offsetX: 0,
+      offsetY: 2
+    })
     .onClick((): void => {
       if (this.consumeLinkClick()) {
         return; // 链接切片点击已消费（见 linkClickConsumed 注释）
