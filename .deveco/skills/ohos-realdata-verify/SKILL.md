@@ -447,3 +447,50 @@ AppStorage 闸 + `setTimeout` 启动后延时触发，验证完按 TODO-REMOVE �
 适用面：多列表桶（归档/文件夹）未读角标、tab 过滤、分页请求是否发出（读 `getChats folder=N`
 日志）等 store 级视觉/链路验收。onReachEnd 类交互在数据不足一屏时不会触发——分页熔断等
 路径需真实大数据，注入验证不了要如实记遗留。
+
+## 二十三、"V1 属性静态化"页面级重建的统一配方与两个必崩写法（2026-12-22 实案）
+
+背景见 §十一：`ChatUi.X` 这类普通 static getter 不参与脏检查，改主题后必须**整页重挂载**。
+本轮做 F20 原地瞬时生效（栈保留、任意页面深度），试了三种写法，两条死路一条正解：
+
+**❌ 写法一：公共组件 + 尾随闭包**
+```
+ThemeRebuild() { Column() { ...this.xxx()... } }   // 编译期报错
+```
+尾随闭包按 standalone function 校验（arkts-no-standalone-this），页面内容必然引用 `this`，此路不通。
+
+**❌ 写法二：公共组件 + @Builder 方法引用（编译过、运行必崩）**
+```
+ThemeRebuild({ content: this.pageRoot })   // @BuilderParam
+```
+编译全绿，真机 jscrash：`Cannot read property bind of undefined`——@BuilderParam 在**子组件
+上下文**里被调用时 `this` 为 undefined，pageRoot 内第一个 `this.xxx()` 就炸，且崩溃发生在
+首帧（应用启动即死、无窗口）。**教训：编译过 ≠ 可用，凡是"页面内容走子组件 @BuilderParam"
+的方案都要先真机冷启动验证再继续投入。**
+
+**✅ 正解：if/else 写在页面自己的 build 里（skill §十一 配方 2 的落地形）**
+```
+build() {
+  Column() {                                   // 静态根，零主题色属性
+    if (this.themeRev % 2 === 0) {
+      this.pageRoot()
+    } else {
+      this.pageRoot()
+    }
+  }
+    .width('100%')
+    .height('100%')
+}
+
+@Builder
+pageRoot() { <原 build 正文原样搬入> }
+
+@StorageLink('uiThemeRev') themeRev: number = 0;   // 真源自 AppStorage，setMode 自增
+```
+要点：
+- 翻转由 ifElseBranchUpdateFunction 销毁旧分支整棵子树、重建新分支，token 全部重新求值；
+- 页面 struct 的 @State 成员**存活**（重建的只是节点树）——实测 Index 的选中会话、右栏面板
+  在重挂载后不丢；节点级状态（滚动位置等）会重置，属可接受代价；
+- 12 个路由页用脚本统一机械变换（定位 `  build() {` → brace 配对找闭 → 正文搬 @Builder），
+  多 struct 页面（如 MediaPage）要按 `@Entry` 注解行定位目标 build，别取文件里第一个 build；
+- 脚本重排后的插入位置在 struct 声明行之后找（重排会移动行号，先插入字段再算偏移会错位）。
