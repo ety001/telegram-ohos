@@ -119,3 +119,14 @@ Scroll → Column(padding left/right 12)
 
 判定保留清单：媒体遮罩白字/时长胶囊、投票对错绿、位置卡深底、错误红点白字、
 主题无关按钮叠加色（F35：#265288C1 / #2AEF5959）。
+
+## 八、输入区实值补遗（2026-12-22 落地，勿重复推导）
+
+| 对象 | 官方符号 = 值（chat_helpers.style） | 我们的落地 |
+|---|---|---|
+| 输入区上下 padding | historySendPadding 9px（:1332） | 容器 padding top/bottom 9 ✓ |
+| 发送钮 | historySendSize size(44px,46px)（:1433） | 44×46 ✓（其余图标钮 44×44） |
+
+注意：`bubbleTimeRow`（F08 相册时间行）自带 `.width('100%')`——放进 **hug 容器**会把气泡拉满
+全宽（F25 媒体尾巴踩坑：captioned 气泡被拉到聊天区全宽，color-bisect 上色定位）。复用前先确认
+宿主容器是定宽（album/location 均定宽 padding 容器所以没问题）。
