@@ -46,6 +46,9 @@ export class ThemeStore {
     m['LIST_BG'] = '#FFFFFF';
     m['CHAT_BG'] = '#E6EBEE';
     m['SEARCH_BG'] = '#F1F1F1';
+    m['PAGE_BG'] = '#FFFFFF'; // F17/F38：官方 login/intro 整窗 windowBg（day #ffffff）
+    m['INPUT_FIELD_BG'] = '#FFFFFF'; // 官方浅色输入框白底（凹入靠描边区分）
+    m['INPUT_FIELD_BORDER'] = '#1F000000'; // 官方浅色输入框浅灰描边（windowFg 黑 12% 近似）
     m['INPUT_BG'] = '#FFFFFF';
     m['ACCENT'] = '#3390EC';
     m['ACCENT_DISABLED'] = '#A9D4F0'; // 浅色禁用按钮（day-blue 系按钮灰化近似）

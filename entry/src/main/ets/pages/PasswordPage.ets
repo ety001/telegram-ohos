@@ -69,7 +69,7 @@ struct PasswordPage {
 
       TextInput({ text: this.passwordText, placeholder: '两步验证密码' })
           .placeholderColor(AuthUi.TEXT_SECONDARY)
-        .placeholderColor(AuthUi.TEXT_SECONDARY)
+          .border({ width: 1, color: AuthUi.INPUT_BORDER })
         .type(InputType.Password)
         .height(AuthUi.INPUT_HEIGHT)
         .backgroundColor(AuthUi.INPUT_BG)

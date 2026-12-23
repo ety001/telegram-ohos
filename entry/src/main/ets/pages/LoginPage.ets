@@ -63,7 +63,7 @@ struct LoginPage {
 
       TextInput({ text: this.phoneText, placeholder: '例如 +86 138 0000 0000' })
           .placeholderColor(AuthUi.TEXT_SECONDARY)
-        .placeholderColor(AuthUi.TEXT_SECONDARY)
+          .border({ width: 1, color: AuthUi.INPUT_BORDER })
         .type(InputType.PhoneNumber)
         .height(AuthUi.INPUT_HEIGHT)
         .backgroundColor(AuthUi.INPUT_BG)

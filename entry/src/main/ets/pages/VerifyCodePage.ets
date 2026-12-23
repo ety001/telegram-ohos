@@ -120,7 +120,7 @@ struct VerifyCodePage {
 
       TextInput({ text: this.codeText, placeholder: '验证码' })
           .placeholderColor(AuthUi.TEXT_SECONDARY)
-        .placeholderColor(AuthUi.TEXT_SECONDARY)
+          .border({ width: 1, color: AuthUi.INPUT_BORDER })
         .type(InputType.Number)
         .height(AuthUi.INPUT_HEIGHT)
         .backgroundColor(AuthUi.INPUT_BG)
