@@ -502,3 +502,27 @@ pageRoot() { <原 build 正文原样搬入> }
 - 12 个路由页用脚本统一机械变换（定位 `  build() {` → brace 配对找闭 → 正文搬 @Builder），
   多 struct 页面（如 MediaPage）要按 `@Entry` 注解行定位目标 build，别取文件里第一个 build；
 - 脚本重排后的插入位置在 struct 声明行之后找（重排会移动行号，先插入字段再算偏移会错位）。
+
+## 二十四、TDLib 定时消息与"服务端立即投递"判读（F14 实案）
+
+**现象**：sendMessage + options.scheduling_state=SendAtDate(+30min) → TDLib resp 回带
+scheduling_state（本地已调度）→ 数秒后消息却以 ✓ 单勾出现在普通流。
+
+**判读**：双证据并存才是完整结论——
+1. 副本气泡（创建时刻出现）：客户端泄漏伪影（updateMessageSendSucceeded 对定时创建也会到，
+   不隔离就会画进普通流——已修：handleSendSettled 对 sched!=null 的消息隔离进 scheduledCache）；
+2. 定时点准点开火的正身气泡（单勾）：服务端调度**工作正常**。
+只有副本无正身 = 服务端没调度；只有正身 = 客户端隔离正常。别把副本误判成"调度失败"。
+
+**坑**：TDLib 对定时创建会先后发 updateNewMessage 与 updateMessageSendSucceeded，两路径的
+message **id 不同**——scheduledCache 去重按"id **或** send_date"匹配替换，按 id 去重必出双条目。
+
+**getChatScheduledMessages 本机静默**：异步响应不可达（10s 静默）；executeSync 同请求返回
+"The method can't be executed synchronously"——证明方法存在、@extra 正确。面板刷新改依赖
+update 流（updateNewMessage 隔离 + updateDeleteMessages 同步清 + updateChatHasScheduledMessages
+flag），API 响应仅作锦上添花。真机判定 TDLib 方法是否存在/请求是否合法：executeSync 打一次，
+错误文本直接给答案（注意仅限纯内存请求）。
+
+**子窗层注入盲区**：DatePickerDialog/TimePickerDialog 及一切 promptAction 弹窗（子窗渲染）——
+uitest uiInput 与 uinput 双路点击均不可达（各按钮实测零命中）。验收用选择类交互一律改用
+**内嵌组件**（DatePicker/TimePicker 组件可进 build()）+ 程序化预置（§九 草稿法/§十六 程序化输入）。

@@ -35,7 +35,7 @@
 | F11 | 动画贴纸（tgs/webm 播放） | `[~]` | **tgs 已播**：native `inflateGzip`（ArkTS zlib 只吃 zip）+ `@ohos/lottie` Canvas 渲染（onReady 后才 load）+ 失败回退缩略图 + 本体预载放行 tgs；合成 tgs 实测 60fps 且逐帧变化。**webm 平台无解封装**（支持清单无 webm，VP9 解码器有），保持静态缩略图。收尾：视口内才播（onVisibleAreaChange→@Prop playing→pause/play，实测暂停后两帧 md5 相同）+ 播放态不挂「动效」角标。见 `docs/todo/F11-animated-stickers.md` |
 | F12 | 内联键盘 / reply_markup | `[~]` | 已实现：`replyMarkupInlineKeyboard` 渲染（行/列、超长省略、incoming 让出头像位）+ callback/url/copy 分发（url 实测拉起浏览器、callback 链路实测通）。**真实机器人消息端到端待验**（本客户端 `searchPublicChat(s)` 超时，拿不到带按钮的机器人消息），见 `docs/todo/F12-inline-keyboard.md` §5 |
 | F13 | 语音转文字（transcribe） | `[~]` | 完成：recognizeSpeech 接线 + 三种 result 状态渲染（注入实测 text/pending，error 同路径未单测）；真实转写因服务端超时未跑通（⚠️）。见 `docs/todo/F13-voice-transcribe.md` |
-| F14 | 定时发送消息 | `[ ]` | 无 |
+| F14 | 定时发送消息 | `[~]` | 完成：发送钮菜单定时入口 + 内嵌 DatePicker/TimePicker 面板 + 会话顶部入口条 + scheduled 面板三操作（发送/改时间/删除）；1.8.63 调度 API 全链路真机验证（含 +30min 准点开火+单勾）；环境特性与坑记录见 `docs/todo/F14-scheduled-messages.md` §5/§6。遗留：SendWhenOnline 模式、官方月历样式 |
 
 ## 三、会话 / 账号
 
