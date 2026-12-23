@@ -526,3 +526,18 @@ flag），API 响应仅作锦上添花。真机判定 TDLib 方法是否存在/�
 **子窗层注入盲区**：DatePickerDialog/TimePickerDialog 及一切 promptAction 弹窗（子窗渲染）——
 uitest uiInput 与 uinput 双路点击均不可达（各按钮实测零命中）。验收用选择类交互一律改用
 **内嵌组件**（DatePicker/TimePicker 组件可进 build()）+ 程序化预置（§九 草稿法/§十六 程序化输入）。
+
+## 二十五、Promise reject 传 string 的 err.message 陷阱（F17 实案）
+
+封装层 `reject("xxx timeout")` 传 **string**，调用方 `catch((err: Error) => err.message)`
+拿到 **undefined**（string 无 message 属性）——页面只显示"失败: undefined"，真实原因（超时？
+服务端拒绝原因？）全部丢失。修法：封装层统一 `reject(new Error(msg))`；Promise reject 参数
+类型声明放宽（`(reason: Object) => void`）——ArkTS limited-throw 不管 reject，Error 可直接传。
+判定特征：页面显示"失败: undefined" = 上游 reject 了非 Error。
+
+## 二十六、@Builder 内 onClick「偶发」不响应（§十二坑2 补充）
+
+坑2（builder 在 if 分支复用时 onClick 不响应）实际表现为**偶发**——同一条 F14 面板入口条
+onClick 时灵时不灵（同 build 内多次点击结果不同）。修法同坑2：点击上移到 build 内固定的
+wrapper 节点（`Column() { this.xxxBuilder() }.onClick(...)`）。凡 @Builder 深处（≥2 层嵌套）
+的交互节点，一律 wrapper 式挂点击，别赌偶发性。
