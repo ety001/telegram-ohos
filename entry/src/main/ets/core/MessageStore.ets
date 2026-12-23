@@ -37,7 +37,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { TdClient } from '../tdlib/TdClient';
 import { TdUpdateRouter, TdRouteHandler } from './TdUpdateRouter';
 import { ChatListStore } from './ChatListStore';
-import { TdReq, TdUpdate, TdField, TdMessageContent, TdInputMessage, TdMessageSource, TdSendingState, TdType, ErrorType } from './TdConstants';
+import { TdReq, TdUpdate, TdField, TdMessageContent, TdInputMessage, TdMessageSource, TdSendingState, TdSchedulingState, TdType, ErrorType } from './TdConstants';
 import { CallbackAnswer } from './InlineKeyboardModel';
 import { TdJson } from './TdJson';
 
@@ -113,6 +113,10 @@ export class MessageStore {
   private recentChatIds: Array<number> = [];
   private observers: Array<MessageStoreObserver> = [];
   private started: boolean = false;
+  /** F14：scheduled 消息缓存（chatId → 服务端序列表；与正常历史 cache 严格隔离） */
+  private scheduledCache: Map<number, Array<Record<string, Object>>> = new Map();
+  /** F14：会话是否存在 scheduled 消息（updateChatHasScheduledMessages 驱动） */
+  private hasScheduledFlag: Map<number, boolean> = new Map();
   private activeChatId: number = 0;
   /** 当前激活的话题 id（0 = 普通会话视图；sendText/requestHistory 依此路由） */
   private activeThreadId: number = 0;
@@ -197,6 +201,20 @@ export class MessageStore {
       hilog.info(LOG_DOMAIN, TAG, 'deleteMessages: chat=%{public}s removed=%{public}d', `${chatId}`, removed);
       this.notifyChanged(chatId);
     }
+  };
+
+  // F14：scheduled 消息首条/清空 → 入口条可见性翻转；面板打开态由调用方重拉列表
+  private readonly onHasScheduled: TdRouteHandler = (update: Record<string, Object>): void => {
+    const chatId: number = this.readChatId(update);
+    if (chatId === 0) {
+      return;
+    }
+    const flag: boolean = update[TdField.HAS_SCHEDULED_MESSAGES] === true;
+    this.hasScheduledFlag.set(chatId, flag);
+    if (!flag) {
+      this.scheduledCache.delete(chatId);
+    }
+    this.notifyChanged(chatId);
   };
 
   private readonly onChatReadOutbox: TdRouteHandler = (update: Record<string, Object>): void => {
@@ -629,6 +647,7 @@ export class MessageStore {
     router.register(TdUpdate.MESSAGE_CONTENT, this.onMessageContent);
     router.register(TdUpdate.DELETE_MESSAGES, this.onDeleteMessages);
     router.register(TdUpdate.CHAT_READ_OUTBOX, this.onChatReadOutbox);
+    router.register(TdUpdate.CHAT_HAS_SCHEDULED_MESSAGES, this.onHasScheduled);
     router.register(TdUpdate.MESSAGE_EDITED, this.onMessageEdited);
     router.register(TdUpdate.MESSAGE_INTERACTION_INFO, this.onMessageInteractionInfo);
     router.register(TdUpdate.UPDATE_FILE, this.onVoiceFileUploaded);
@@ -648,6 +667,8 @@ export class MessageStore {
     this.recentChatIds = [];
     this.pendingSends.clear();
     this.pendingVoiceCleanup.clear();
+    this.scheduledCache.clear();
+    this.hasScheduledFlag.clear();
     this.activeChatId = 0;
     this.started = false;
     for (const chatId of affected) {
@@ -1273,6 +1294,225 @@ export class MessageStore {
       } catch (err) {
         TdUpdateRouter.getInstance().rejectExtra(extra, 'sendPoll send failed');
         reject(new Error('发送失败'));
+      }
+    });
+  }
+
+  // ---------------- 定时消息（F14） ----------------
+
+  /**
+   * 定时发送文本（F14）：sendMessage + options.scheduling_state=SendAtDate。
+   * 与 sendText 不同：**不做本地占位**——scheduled 消息由 TDLib/服务端持有（message.scheduling_state
+   * 非空、date=0），响应即 scheduled 形态；UI 侧响应后 loadScheduled 重拉权威列表。
+   */
+  scheduleText(chatId: number, text: string, sendDate: number): Promise<void> {
+    return new Promise<void>((resolve: () => void, reject: (e: Error) => void): void => {
+      const trimmed: string = text.trim();
+      if (chatId === 0 || trimmed.length === 0 || !this.started) {
+        reject(new Error('发送失败'));
+        return;
+      }
+      const formatted: Record<string, Object> = {
+        ['@type']: TdInputMessage.FORMATTED_TEXT, 'text': trimmed
+      };
+      const inputContent: Record<string, Object> = {
+        ['@type']: TdInputMessage.INPUT_MESSAGE_TEXT, 'text': formatted
+      };
+      const schedState: Record<string, Object> = {
+        ['@type']: TdSchedulingState.SEND_AT_DATE, 'send_date': sendDate, 'repeat_period': 0
+      };
+      const options: Record<string, Object> = {
+        ['@type']: 'messageSendOptions', 'scheduling_state': schedState
+      };
+      this.actionSeq += 1;
+      const extra: string = `scheduleMessage_${this.actionSeq}`;
+      const request: Record<string, Object> = {
+        ['@type']: TdReq.SEND_MESSAGE, 'chat_id': chatId, 'options': options,
+        'input_message_content': inputContent
+      };
+      request[TdField.EXTRA] = extra;
+      TdUpdateRouter.getInstance().waitForExtra(extra, SEND_TIMEOUT_MS)
+        .then((): void => {
+          this.loadScheduled(chatId);
+          resolve();
+        })
+        .catch((): void => {
+          reject(new Error('定时发送超时'));
+        });
+      try {
+        TdClient.getInstance().send(request);
+      } catch (err) {
+        TdUpdateRouter.getInstance().rejectExtra(extra, 'scheduleMessage send failed');
+        reject(new Error('发送失败'));
+      }
+    });
+  }
+
+  /** F14：拉取 scheduled 列表（getChatScheduledMessages）并刷新缓存/flag/观察者 */
+  loadScheduled(chatId: number): void {
+    if (!this.started || chatId === 0) {
+      return;
+    }
+    this.actionSeq += 1;
+    const extra: string = `getChatScheduledMessages_${this.actionSeq}`;
+    const request: Record<string, Object> = {
+      ['@type']: TdReq.GET_CHAT_SCHEDULED_MESSAGES, 'chat_id': chatId
+    };
+    request[TdField.EXTRA] = extra;
+    TdUpdateRouter.getInstance().waitForExtra(extra, SEND_TIMEOUT_MS)
+      .then((resp: Record<string, Object>): void => {
+        const msgsObj: Object | undefined = resp['messages'];
+        const list: Array<Record<string, Object>> = Array.isArray(msgsObj)
+          ? msgsObj as Array<Record<string, Object>> : [];
+        this.scheduledCache.set(chatId, list);
+        this.hasScheduledFlag.set(chatId, list.length > 0);
+        this.notifyChanged(chatId);
+      })
+      .catch((): void => {
+      });
+  }
+
+  /** F14：scheduled 列表（按 send_date 升序；scheduling_state.send_date 为展示/排序时间） */
+  getScheduled(chatId: number): Array<Record<string, Object>> {
+    const list: Array<Record<string, Object>> | undefined = this.scheduledCache.get(chatId);
+    if (list === undefined) {
+      return [];
+    }
+    return list.slice().sort((a: Record<string, Object>, b: Record<string, Object>): number => {
+      const da: number = this.scheduledSendDateOf(a);
+      const db: number = this.scheduledSendDateOf(b);
+      return da - db;
+    });
+  }
+
+  /** F14：会话是否存在 scheduled 消息（入口条可见性） */
+  hasScheduledFlagOf(chatId: number): boolean {
+    return this.hasScheduledFlag.get(chatId) === true;
+  }
+
+  /** F14：scheduled 消息的定时发送时间（scheduling_state.send_date；缺失 0） */
+  scheduledSendDateOf(message: Record<string, Object>): number {
+    const state: Record<string, Object> | null = TdJson.asRecord(message[TdField.SCHEDULING_STATE]);
+    if (state === null) {
+      return 0;
+    }
+    return TdJson.readNumber(state, TdField.SEND_DATE);
+  }
+
+  /** F14：立即发送（scheduling_state=null 由 TDLib 立即投递） */
+  sendScheduledNow(chatId: number, messageId: number): Promise<void> {
+    return this.editScheduling(chatId, messageId, null, '立即发送失败');
+  }
+
+  /** F14：修改定时时间 */
+  changeScheduledTime(chatId: number, messageId: number, sendDate: number): Promise<void> {
+    const state: Record<string, Object> = {
+      ['@type']: TdSchedulingState.SEND_AT_DATE, 'send_date': sendDate, 'repeat_period': 0
+    };
+    return this.editScheduling(chatId, messageId, state, '修改定时失败');
+  }
+
+  private editScheduling(chatId: number, messageId: number,
+    state: Record<string, Object> | null, errLabel: string): Promise<void> {
+    return new Promise<void>((resolve: () => void, reject: (e: Error) => void): void => {
+      if (!this.started || chatId === 0 || messageId <= 0) {
+        reject(new Error(errLabel));
+        return;
+      }
+      this.actionSeq += 1;
+      const extra: string = `editSched_${this.actionSeq}`;
+      const request: Record<string, Object> = {
+        ['@type']: TdReq.EDIT_MESSAGE_SCHEDULING_STATE,
+        'chat_id': chatId, 'message_id': messageId
+      };
+      // scheduling_state=null（立即发送）在 tdjson 里=缺省字段（可空字段缺省即 null）
+      if (state !== null) {
+        request[TdField.SCHEDULING_STATE] = state;
+      }
+      request[TdField.EXTRA] = extra;
+      TdUpdateRouter.getInstance().waitForExtra(extra, SEND_TIMEOUT_MS)
+        .then((): void => {
+          this.loadScheduled(chatId);
+          resolve();
+        })
+        .catch((): void => {
+          reject(new Error(errLabel));
+        });
+      try {
+        TdClient.getInstance().send(request);
+      } catch (err) {
+        TdUpdateRouter.getInstance().rejectExtra(extra, errLabel);
+        reject(new Error('操作失败'));
+      }
+    });
+  }
+
+  /** F14：删除 scheduled 消息（deleteMessages revoke=true；scheduled 无投递对象） */
+  deleteScheduled(chatId: number, messageId: number): Promise<void> {
+    return new Promise<void>((resolve: () => void, reject: (e: Error) => void): void => {
+      if (!this.started || chatId === 0 || messageId <= 0) {
+        reject(new Error('删除失败'));
+        return;
+      }
+      this.actionSeq += 1;
+      const extra: string = `delSched_${this.actionSeq}`;
+      const ids: Array<number> = [messageId];
+      const request: Record<string, Object> = {
+        ['@type']: TdReq.DELETE_MESSAGES, 'chat_id': chatId,
+        'message_ids': ids, 'revoke': true
+      };
+      request[TdField.EXTRA] = extra;
+      TdUpdateRouter.getInstance().waitForExtra(extra, SEND_TIMEOUT_MS)
+        .then((): void => {
+          this.loadScheduled(chatId);
+          resolve();
+        })
+        .catch((): void => {
+          reject(new Error('删除失败'));
+        });
+      try {
+        TdClient.getInstance().send(request);
+      } catch (err) {
+        TdUpdateRouter.getInstance().rejectExtra(extra, 'deleteScheduled send failed');
+        reject(new Error('删除失败'));
+      }
+    });
+  }
+
+  /** F14：编辑 scheduled 文本（editMessageText 对 scheduled id 同样适用） */
+  editScheduledText(chatId: number, messageId: number, text: string): Promise<void> {
+    return new Promise<void>((resolve: () => void, reject: (e: Error) => void): void => {
+      const trimmed: string = text.trim();
+      if (!this.started || chatId === 0 || messageId <= 0 || trimmed.length === 0) {
+        reject(new Error('编辑失败'));
+        return;
+      }
+      const formatted: Record<string, Object> = {
+        ['@type']: TdInputMessage.FORMATTED_TEXT, 'text': trimmed
+      };
+      const inputContent: Record<string, Object> = {
+        ['@type']: TdInputMessage.INPUT_MESSAGE_TEXT, 'text': formatted
+      };
+      this.actionSeq += 1;
+      const extra: string = `editSchedText_${this.actionSeq}`;
+      const request: Record<string, Object> = {
+        ['@type']: TdReq.EDIT_MESSAGE_TEXT, 'chat_id': chatId,
+        'message_id': messageId, 'input_message_content': inputContent
+      };
+      request[TdField.EXTRA] = extra;
+      TdUpdateRouter.getInstance().waitForExtra(extra, SEND_TIMEOUT_MS)
+        .then((): void => {
+          this.loadScheduled(chatId);
+          resolve();
+        })
+        .catch((): void => {
+          reject(new Error('编辑失败'));
+        });
+      try {
+        TdClient.getInstance().send(request);
+      } catch (err) {
+        TdUpdateRouter.getInstance().rejectExtra(extra, 'editScheduledText send failed');
+        reject(new Error('编辑失败'));
       }
     });
   }
@@ -2023,6 +2263,23 @@ export class MessageStore {
       return;
     }
     const chatId: number = this.readChatId(message);
+    // F14：scheduled 消息隔离——带 scheduling_state 的新消息不入正常历史 cache
+    // （否则污染消息流/未读联动），进 scheduledCache 供定时面板渲染；
+    // 到时后的真消息 scheduling_state=null，走下方常规插入路径
+    const schedObj: Object | undefined = message[TdField.SCHEDULING_STATE];
+    if (schedObj !== undefined && schedObj !== null) {
+      const list: Array<Record<string, Object>> = this.scheduledCache.get(chatId) ?? [];
+      const sid: number = TdJson.readNumber(message, TdField.ID);
+      const dup: boolean = list.some((m: Record<string, Object>): boolean =>
+        TdJson.readNumber(m, TdField.ID) === sid);
+      if (!dup) {
+        list.push(message);
+        this.scheduledCache.set(chatId, list);
+      }
+      this.hasScheduledFlag.set(chatId, true);
+      this.notifyChanged(chatId);
+      return;
+    }
     const cache: ChatMessageCache | undefined = this.caches.get(chatId);
     if (cache === undefined) {
       return; // 非缓存会话：不入库（重激活时重拉首屏补齐）

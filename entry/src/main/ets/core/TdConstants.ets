@@ -67,6 +67,12 @@ export class TdReq {
   // 消息操作（M6-3）
   // 1.8.63 schema：editMessageText(chat_id, message_id, reply_markup:ReplyMarkup 可空, input_message_content) = Message
   static readonly EDIT_MESSAGE_TEXT: string = 'editMessageText';
+  // F14 定时消息
+  // 1.8.63 schema：getChatScheduledMessages(chat_id:int53) = Messages（scheduled 消息列表）
+  static readonly GET_CHAT_SCHEDULED_MESSAGES: string = 'getChatScheduledMessages';
+  // 1.8.63 schema：editMessageSchedulingState(chat_id, message_id, scheduling_state 可空；
+  // scheduling_state=null = 立即发送) = Ok
+  static readonly EDIT_MESSAGE_SCHEDULING_STATE: string = 'editMessageSchedulingState';
   // 1.8.63 schema：editMessageCaption(chat_id, message_id, reply_markup, caption:formattedText,
   // show_caption_above_media:Bool——必须从原消息 content 透传，否则原上方 caption 被移回下方)
   static readonly EDIT_MESSAGE_CAPTION: string = 'editMessageCaption';
@@ -160,6 +166,8 @@ export class TdUpdate {
   // （td_api.tl:10514 注释），用户端走 updateMessageInteractionInfo 整对象下发）
   static readonly MESSAGE_INTERACTION_INFO: string = 'updateMessageInteractionInfo';
   static readonly CHAT_READ_OUTBOX: string = 'updateChatReadOutbox';
+  // F14 定时消息：scheduled 首条/清空时下发（入口条可见性）
+  static readonly CHAT_HAS_SCHEDULED_MESSAGES: string = 'updateChatHasScheduledMessages';
   // getChatHistory 的结果对象（@type=messages，含完整 message 数组；与 update 走同一分发入口）
   static readonly MESSAGE: string = 'message';
   static readonly MESSAGES: string = 'messages';
@@ -229,6 +237,12 @@ export class TdMessageContent {
 export class TdSendingState {
   static readonly PENDING: string = 'messageSendingStatePending';
   static readonly FAILED: string = 'messageSendingStateFailed';
+}
+
+/** MessageSchedulingState 子类型（message.scheduling_state['@type']；F14 定时消息） */
+export class TdSchedulingState {
+  // td_api.tl:5427 messageSchedulingStateSendAtDate send_date:int32 repeat_period:int32
+  static readonly SEND_AT_DATE: string = 'messageSchedulingStateSendAtDate';
 }
 
 /** InputMessageContent 子类型与配套包装类型名（sendMessage 入参用） */
@@ -417,6 +431,10 @@ export class TdField {
   static readonly NEW_CONTENT: string = 'new_content';
   static readonly OLD_MESSAGE_ID: string = 'old_message_id';
   static readonly SENDING_STATE: string = 'sending_state';
+  // F14 定时消息（td_api.tl:2854 message.scheduling_state 可空；:9929 update 字段）
+  static readonly SCHEDULING_STATE: string = 'scheduling_state';
+  static readonly HAS_SCHEDULED_MESSAGES: string = 'has_scheduled_messages';
+  static readonly SEND_DATE: string = 'send_date';
   static readonly IS_OUTGOING: string = 'is_outgoing';
   static readonly CAN_RETRY: string = 'can_retry';
   // 内联键盘（F12；1.8.63 message.reply_markup: ReplyMarkup）
