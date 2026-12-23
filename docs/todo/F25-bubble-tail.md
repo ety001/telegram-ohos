@@ -65,9 +65,15 @@ history_view_gif.h:126）：
 |---|---|---|
 | 贴底无 caption 的 photo/video/gif（无评论钮） | 媒体角自圆（isRoundedInBubbleBottom）→ **无尾** | 保持无尾 ✓（原实现歪打正着） |
 | **带 caption 的 photo/video**（媒体不贴底） | **有尾** | 补上 ✓ |
-| 相册 **Collinear（2-3 并排）** | **有尾** | 补上 ✓ |
-| 相册 Grid（4+ 三列） | 圆角 → 无尾 | 保持无尾 ✓ |
+| 相册（photo/video，2-10 张） | Grid 模式（DetectMode：photo/video 恒 Grid）+ 无 caption 时 `computeNeedBubble`=false → **整组无气泡、无尾**；带 caption 才有泡+尾（t572 history_view_media_grouped.cpp:874/128） | 2-3 有尾、4+ 无尾（**有意偏差**，见下） |
+| 文档相册（document 混排） | Column 模式 → 气泡+尾 | 我们无此形态 |
 | 评论钮存在时 | 贴底也有尾 | 我们无评论钮 UI，按无钮处理 |
+
+**相册尾巴是有意偏差，不是官方 caption-less 语义**（2026-12-23 复核纠正：早先写的
+"官方 Collinear(2-3) 有尾" 不成立——官方源码没有 Collinear 模式，GroupedMedia 只有
+Grid/Column 两态，photo/video 相册恒 Grid）。官方 caption-less 相册连气泡都没有；
+我们的 albumBubble 恒为气泡（F08 设计：拼图 + 泡底时间行），取"最接近的官方形态 =
+带 caption 相册（泡+尾）"，2-3 给尾、4+ 保持圆角无尾，视觉统一性权衡后落地。
 
 ### 实现
 

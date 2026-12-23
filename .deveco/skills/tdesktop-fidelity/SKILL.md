@@ -48,7 +48,7 @@ description: 从 telegram-desktop 源码取真实样式实值并核对我们 Ark
 | 气泡圆角 | `bubbleRadiusLarge 16`；`bubbleRadiusSmall = roundRadiusLarge`(12) | `groupedRadius()` ✓ |
 | 气泡尾巴 | 图标 `bubble_tail@2x` = 6×10vp，内下角对齐气泡外下角 | SVG + overlay ✓ |
 | 服务消息 | `msgServicePadding(12,3,12,4)` / `msgServiceMargin(10,10,10,2)` / `semibold 14` / **胶囊(半高)** | ✓（F28） |
-| 发送按钮 | `historySendSize size(44,46)`，图标位 (10,11) | 44×44 居中（近似，未逐 px 核） |
+| 发送按钮 | t572：发送钮继承 `historyAttach` = 44×46（chat_helpers.style:1046；新版符号名 historySendSize） | 44×46 ✓（c95c103，dumpLayout 复测） |
 
 ## 五、列表/设置类页面的骨架约定（F35）
 
@@ -122,10 +122,14 @@ Scroll → Column(padding left/right 12)
 
 ## 八、输入区实值补遗（2026-12-22 落地，勿重复推导）
 
-| 对象 | 官方符号 = 值（chat_helpers.style） | 我们的落地 |
+| 对象 | 官方符号 = 值（t572 pin 实证，勿引新版符号名） | 我们的落地 |
 |---|---|---|
-| 输入区上下 padding | historySendPadding 9px（:1332） | 容器 padding top/bottom 9 ✓ |
-| 发送钮 | historySendSize size(44px,46px)（:1433） | 44×46 ✓（其余图标钮 44×44） |
+| 输入区上下 padding | `historySendPadding: 9px`（ui/chat/chat.style:314；compose_controls.cpp:2594 使用） | 容器 padding top/bottom 9 ✓（dumpLayout 62vp=44+9×2 / 64vp=46+9×2 复测） |
+| 发送钮 | 无 historySendSize 符号——t572 里发送钮继承 `historyAttach: IconButton` `width:44px height:46px`（chat_helpers.style:1046-1048）；"historySendSize" 是新版才有的名字 | 44×46 ✓（dumpLayout 71×74px） |
+
+**查 style 符号先 grep 本地 pin 快照**：本地两份副本（deveco/tdesktop 为新 master、
+t572 为 pin 版）符号名不同（新版才有 historySendSize），写进文档前必须在 t572 里
+grep 确认符号存在，否则后人复核会扑空。
 
 注意：`bubbleTimeRow`（F08 相册时间行）自带 `.width('100%')`——放进 **hug 容器**会把气泡拉满
 全宽（F25 媒体尾巴踩坑：captioned 气泡被拉到聊天区全宽，color-bisect 上色定位）。复用前先确认

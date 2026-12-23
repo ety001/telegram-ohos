@@ -61,7 +61,7 @@
 
 | ID | 项 | 状态 | 现状与阻塞 |
 |---|---|---|---|
-| F25 | 气泡尾巴 | `[x]` | 媒体尾巴已补（2026-12-22 cd3710b）：官方 skipBubbleTail 语义——captioned 媒体与 collinear 拼图有尾、贴底裸图与 grid 无尾，深浅像素验证；见 `docs/todo/F25-bubble-tail.md` §5。素材 alpha 全 255，轮廓在**灰度**里 → 逐行取点转 6×10 SVG（in/out 镜像两份），`Image.fillColor` 上色，`Column.overlay` + 图片 `translate(±6)` 外移；有尾侧底角归零。实测 out/in 均 6vp 宽、底边齐平（ui1_out/ui1_in）。坑：overlay 负 offset 不生效、Path 被缩放、镜像是必须的。媒体尾巴已按官方语义落地（见 §5）|
+| F25 | 气泡尾巴 | `[x]` | 媒体尾巴已补（2026-12-22 cd3710b）：官方 skipBubbleTail 语义——captioned 媒体有尾、贴底裸图无尾；相册 2-3 有尾/4+ 无尾为**有意偏差**（官方 caption-less 相册整组无气泡，我们恒为气泡取带 caption 形态，2026-12-23 复核纠正），深浅像素验证；见 `docs/todo/F25-bubble-tail.md` §5。素材 alpha 全 255，轮廓在**灰度**里 → 逐行取点转 6×10 SVG（in/out 镜像两份），`Image.fillColor` 上色，`Column.overlay` + 图片 `translate(±6)` 外移；有尾侧底角归零。实测 out/in 均 6vp 宽、底边齐平（ui1_out/ui1_in）。坑：overlay 负 offset 不生效、Path 被缩放、镜像是必须的。媒体尾巴已落地（见 §5）|
 | F26 | 在线点尺寸对齐 | `[x]` | 完成：10vp 实心 + 2vp 间隙，右贴头像右缘/下内缩 2vp（对齐 `dialogs.style` 的 size/stroke/skip）；去掉导致半悬的 markAnchor。出现动画未做，见 `docs/todo/F26-online-dot.md` |
 | F27 | 存量 Path 图标重画 | `[x]` | 完成：SendIcon→Polygon、BackIcon/DownIcon→Polyline（坐标按 iconSize 现算），墨迹尺寸恢复正常；截图 nc1k/na1i，见 `docs/todo/F27-path-icons.md` |
 | F28 | 服务消息居中样式 | `[x]` | 完成：建群/改名/加人/置顶/主题等 20+ 服务类型 → 居中灰底圆角提示条（`MessageContent.isServiceContent/serviceTextOf` + `MessageBubble.serviceMessage`），见 `docs/todo/F28-service-messages.md` |
