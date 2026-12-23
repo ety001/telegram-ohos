@@ -73,6 +73,10 @@ struct PasswordPage {
           .placeholderColor(AuthUi.TEXT_SECONDARY)
           .border({ width: 1, color: AuthUi.INPUT_BORDER })
         .type(InputType.Password)
+        .enterKeyType(EnterKeyType.Done)
+        .onSubmit((enterKey: EnterKeyType): void => {
+          this.submit();
+        })
         .height(AuthUi.INPUT_HEIGHT)
         .backgroundColor(AuthUi.INPUT_BG)
         .fontColor(AuthUi.TEXT_PRIMARY)

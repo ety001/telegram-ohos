@@ -87,6 +87,10 @@ struct CredentialsPage {
           .placeholderColor(AuthUi.TEXT_SECONDARY)
           .border({ width: 1, color: AuthUi.INPUT_BORDER })
           .type(InputType.Number)
+          .enterKeyType(EnterKeyType.Done)
+          .onSubmit((enterKey: EnterKeyType): void => {
+            this.submit();
+          })
           .height(AuthUi.INPUT_HEIGHT)
           .backgroundColor(AuthUi.INPUT_BG)
           .fontColor(AuthUi.TEXT_PRIMARY)
@@ -98,6 +102,10 @@ struct CredentialsPage {
         TextInput({ text: this.apiHashText, placeholder: '32 位十六进制字符串' })
           .placeholderColor(AuthUi.TEXT_SECONDARY)
           .border({ width: 1, color: AuthUi.INPUT_BORDER })
+          .enterKeyType(EnterKeyType.Done)
+          .onSubmit((enterKey: EnterKeyType): void => {
+            this.submit();
+          })
           .height(AuthUi.INPUT_HEIGHT)
           .backgroundColor(AuthUi.INPUT_BG)
           .fontColor(AuthUi.TEXT_PRIMARY)
