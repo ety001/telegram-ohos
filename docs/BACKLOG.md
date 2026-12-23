@@ -42,7 +42,7 @@
 | ID | 项 | 状态 | 现状与阻塞 |
 |---|---|---|---|
 | F15 | 归档会话 + 会话文件夹 | `[~]` | 归档入口未读聚合角标 + 文件夹 tab 未读角标 + 文件夹分页 + 归档面板分页代码完成；**注入真机验收（2026-12-22）**：归档入口角标 7+1、tab 角标 10/3/隐藏、tab 过滤+下划线、文件夹 getChats（folder=1/2）、归档面板打开+点行进会话全过；归档分页 onReachEnd 单条数据未触发（遗留）；注入伪影与真实 updateChatLastMessage 覆写 positions 相关（见 §7.1 防误判）。真实文件夹/大量归档仍缺，见 `docs/todo/F15-archive-folders.md` §7； 归档：chatListArchive 双列表（listKey 泛化 / insertIntoList / replacePosition 按列表比对）+ 列表入口行 + 归档面板 + 菜单归档项（sb1c/sc1c/sh1f/si1c）。文件夹：updateChatFolders 路由 + folder 桶 + getChats(folder) + tab 栏（注入实测 tf1f/tg1c/th1c/ti1c/tj1c，回归 tk1c）。真实归档/文件夹写请求与 getChats 受环境超时阻塞，见 `docs/todo/F15-archive-folders.md` |
-| F16 | 多账号切换 | `[ ]` | 无 |
+| F16 | 多账号切换 | `[ ]` | 无。设计备忘：多账号形态下「登出」UX 应回账号选择器而非登录页（2026-12-24 登出链路修复时预留，见 F35 附录）|
 | F17 | QR 码登录 | `[x]` | 完成：登录页「二维码登录」入口 + requestQrCode 接线 + QrLoginPage（Scan Kit generateBarcode 渲染、link 轮换重绘、连接态真实映射文案、20s 超时提示代理）+ **登录前自动恢复已存代理**（QR 超时根因修复，2128d0b）；**真实扫码登录全链路通过**（2026-12-24 用户实证：扫码/确认/2FA/主界面）；密码回车提交已修（497c47d，下次登录复验），见 `docs/todo/F17-qr-login.md` §5/§6/§7 |
 | F38 | 2in1 桌面窗口与登录页形态 | `[~]` | 完成：2in1 自由窗口（默认 900×720vp、记住窗口化尺寸、删 maximize workaround）、AuthUi 卡片自适应（窄撑满宽封顶 520）、五页 placeholder 主题化；resize 被系统 clamp 至 520×683 待观察；手机形态零改动待人工回归，见 `docs/todo/F38-desktop-window.md` |
 | F18 | 群/频道管理（成员、订阅、退出） | `[~]` | 群信息页：getSupergroupFullInfo/getSupergroupMembers/getBasicGroupFullInfo 请求链 + 概览/简介/成员列表/角色标 + 退出二次确认（bindContentCover 居中）。菜单「查看群组/频道」分流到该页，私聊仍走资料页。实测：注入渲染 / 真实请求往返（假 supergroup_id）/ error 回复正确判失败 / 退出发 leaveChat 并返回。下半：成员分页（offset=成员数，滚到底自动拉，实测 offset=50）+ 群头像链路（photo→大图/小图/minithumb→首字母）；加入/订阅未做（无法判定已加入）。真实群未验，见 `docs/todo/F18-group-info.md` |

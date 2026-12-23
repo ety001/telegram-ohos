@@ -85,4 +85,9 @@ Scroll
 15s；官方语义只发请求，状态机推进（WAIT_OTHER_DEVICE 到达 → Index 路由 QR 页）才是 UI 信号，
 不等待响应。
 
-**遗留验证（需登录态）**：用户扫码登录后点登出钮 → 对话框应弹出（点「取消」保护会话即可）。
+**遗留验证完成 ✅（2026-12-24，真实登出全链路）**：用户扫码登录后点登出钮 → 对话框弹出 ✓；
+确认「登出」后曾暴露**第二层缺陷**（logOut → LoggingOut → Closed 后 TDLib 实例死亡、无重建、
+LOGGING_OUT/CLOSED 无路由 → UI 停设置页）→ 修：TdClient.restart()（换新 client）、Index
+LOGGING_OUT/CLOSED 路由回登录页（2862969）。真机闭环验证：logOut → 登录页自动返回 ✓。
+另确认：sendAction reject string 陷阱的 err.message=undefined 同样影响 logOut 超时反馈（已随
+reject(new Error) 修复）。
