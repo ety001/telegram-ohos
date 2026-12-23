@@ -88,6 +88,18 @@ export class AuthService {
       (update: Record<string, Object>): void => {
         this.handleAuthStateUpdate(update);
       });
+    // F17：TDLib 连接状态 → AppStorage（QR 页映射显示：经代理连接/等待网络等）
+    TdUpdateRouter.getInstance().register('updateConnectionState',
+      (update: Record<string, Object>): void => {
+        const st: Object | undefined = update['state'];
+        if (typeof st === 'object' && st !== null) {
+          const stRec: Record<string, Object> = st as Record<string, Object>;
+          const stType: Object | undefined = stRec[TdField.TYPE];
+          if (typeof stType === 'string') {
+            AppStorage.setOrCreate<string>('tdConnectionState', stType);
+          }
+        }
+      });
     TdUpdateRouter.getInstance().registerFallback((update: Record<string, Object>): void => {
       this.dispatchActionReply(update);
     });
@@ -100,6 +112,15 @@ export class AuthService {
       // 引导失败 = td_send 链路故障，记录后交由 probeTdlib 错误态暴露（不打断页面构建）
       hilog.error(LOG_DOMAIN, TAG, 'kickstart getAuthorizationState failed: %{private}s', JSON.stringify(err));
     }
+    // F17：登录前自动恢复已存代理——缺此链路时 TDLib 实例直连挂起（QR 登录超时根因）；
+    // addProxy(enable=true) 后 TDLib 网络层自动按新代理重连，晚于连接开始亦生效
+    ConfigStore.getProxy().then((proxy: ProxyConfig | null): void => {
+      if (proxy !== null) {
+        hilog.info(LOG_DOMAIN, TAG, 'restore saved proxy (enable)');
+        this.applyProxy(proxy);
+      }
+    }).catch((): void => {
+    });
     hilog.info(LOG_DOMAIN, TAG, 'AuthService started');
   }
 

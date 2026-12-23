@@ -29,6 +29,8 @@ struct QrLoginPage {
   /** link 是否已到达（超时判定用） */
   @State linkArrived: boolean = false;
   private timeoutTimer: number = -1;
+  /** F17：TDLib 连接态（真实原因映射显示） */
+  @StorageLink('tdConnectionState') connState: string = '';
   private authObserver: AuthStateObserver = (appState: string, rawState: Record<string, Object>): void => {
     if (appState === AppAuthState.WAIT_OTHER_DEVICE) {
       const linkObj: Object | undefined = rawState['link'];
@@ -38,6 +40,22 @@ struct QrLoginPage {
       }
     }
   };
+
+  /** 连接态 → 用户文案（真实原因；未知态回退通用连接中） */
+  private connectingLabel(): string {
+    switch (this.connState) {
+      case 'connectionStateWaitingForNetwork':
+        return '等待网络——请检查代理/网络配置';
+      case 'connectionStateConnectingToProxy':
+        return '正在经代理连接…';
+      case 'connectionStateConnecting':
+        return '连接 TDLib 中…';
+      case 'connectionStateUpdating':
+        return '已连接，同步数据中…';
+      default:
+        return '连接 TDLib 中…';
+    }
+  }
 
   aboutToAppear(): void {
     AuthService.getInstance().onAuthState(this.authObserver);
@@ -107,7 +125,7 @@ struct QrLoginPage {
             .objectFit(ImageFit.Contain)
         } else {
           Column({ space: 8 }) {
-            Text(this.errorText.length > 0 ? this.errorText : '连接 TDLib 中…')
+            Text(this.errorText.length > 0 ? this.errorText : this.connectingLabel())
               .fontSize(13)
               .fontColor(this.errorText.length > 0 ? AuthUi.TEXT_ERROR : AuthUi.TEXT_SECONDARY)
               .textAlign(TextAlign.Center)
