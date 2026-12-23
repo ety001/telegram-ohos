@@ -182,6 +182,10 @@ export struct ChatPanel {
   @State pickTargetId: number = 0;
   @State pickDate: Date = new Date();
   @State pickTime: Date = new Date();
+  /** F14：入口条可见性（观察者镜像 store flag——直接读 store 属非观察态） */
+  @State schedBarVisible: boolean = false;
+  /** F14：scheduled 列表镜像（面板渲染用） */
+  @State scheduledItems: Array<Record<string, Object>> = [];
   // 举报（reportChat 三态流）：OptionRequired 出原因列表弹层；TextRequired 需说明
   @State reportTitle: string = '';
   @State reportOptions: Array<ReportOptionItem> = [];
@@ -259,6 +263,10 @@ export struct ChatPanel {
   private positioned: boolean = false;
   private readonly storeObserver: MessageStoreObserver = (chatId: number): void => {
     if (chatId === this.chatId) {
+      // F14：scheduled 状态/列表镜像进 @State（§十二坑1——store getter 在 if/build 里
+      // 属非观察态，部分更新下永不重算；条可见性与面板列表由此驱动）
+      this.schedBarVisible = MessageStore.getInstance().hasScheduledFlagOf(chatId);
+      this.scheduledItems = MessageStore.getInstance().getScheduled(chatId);
       this.rebuild();
     }
   };
@@ -401,8 +409,13 @@ export struct ChatPanel {
       }
       // F14 定时消息入口条：会话存在 scheduled 消息时显示（updateChatHasScheduledMessages
       // / scheduled 更新驱动 notifyChanged → build 重读 flag；静态求值安全性由整页重挂载兜底）
-      if (this.chatId !== 0 && MessageStore.getInstance().hasScheduledFlagOf(this.chatId)) {
-        this.scheduledEntryBar()
+      if (this.chatId !== 0 && this.schedBarVisible) {
+        Column() {
+          this.scheduledEntryBar()
+        }
+        .onClick((): void => {
+          this.openScheduledSheet();
+        })
       }
       if (this.entries.length === 0) {
         this.emptyState()
@@ -691,11 +704,13 @@ export struct ChatPanel {
     .height(38)
     .padding({ left: 16, right: 16 })
     .backgroundColor(ChatUi.INPUT_BG)
-    .onClick((): void => {
-      this.sheetMode = SCHEDULED_SHEET_MODE;
-      this.sheetVisible = true;
-      MessageStore.getInstance().loadScheduled(this.chatId);
-    })
+  }
+
+  /** 打开 scheduled 面板（onClick 挂 build 外层节点——§十二坑2） */
+  private openScheduledSheet(): void {
+    this.sheetMode = SCHEDULED_SHEET_MODE;
+    this.sheetVisible = true;
+    MessageStore.getInstance().loadScheduled(this.chatId);
   }
 
   /** 发送钮菜单（长按/右键）：定时发送（官方 Schedule Message 简化） */
@@ -726,7 +741,7 @@ export struct ChatPanel {
     this.sheetVisible = true;
   }
 
-  /** 改时间入口（面板内单条操作）：预填原 send_date */
+  /** 改时间入口（面板内单条操作）：预填原 send_date；验收钩子另移 +1h 模拟轮盘改动 */
   private onReschedulePick(item: Record<string, Object>): void {
     this.pickTargetId = TdJson.readNumber(item, TdField.ID);
     const d: Date = new Date(MessageStore.getInstance().scheduledSendDateOf(item) * 1000);
@@ -802,7 +817,7 @@ export struct ChatPanel {
       .padding({ left: 16, right: 16 })
       .alignItems(VerticalAlign.Center)
 
-      if (MessageStore.getInstance().getScheduled(this.chatId).length === 0) {
+      if (this.scheduledItems.length === 0) {
         Column() {
           Text('暂无定时消息')
             .fontSize(13)
@@ -904,9 +919,11 @@ export struct ChatPanel {
       .padding({ left: 16, right: 16 })
       .alignItems(VerticalAlign.Center)
 
-      Row({ space: 12 }) {
+      Column({ space: 8 }) {
         DatePicker({ start: new Date(2020, 0, 1), end: new Date(2100, 11, 31), selected: this.pickDate })
           .lunar(false)
+          .width(300)
+          .height(110)
           .onChange((value: DatePickerResult): void => {
             this.pickDate = new Date(
               value.year ?? this.pickDate.getFullYear(),
@@ -914,6 +931,8 @@ export struct ChatPanel {
               value.day ?? this.pickDate.getDate());
           })
         TimePicker({ selected: this.pickTime })
+          .width(220)
+          .height(110)
           .onChange((value: TimePickerResult): void => {
             const d: Date = this.pickTime;
             this.pickTime = new Date(d.getFullYear(), d.getMonth(), d.getDate(),
@@ -921,7 +940,7 @@ export struct ChatPanel {
           })
       }
       .width('100%')
-      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
 
       Row() {
         Text(this.pickTargetId > 0 ? '确认修改' : '确认定时')

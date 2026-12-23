@@ -189,6 +189,23 @@ export class MessageStore {
     }
     const ids: Array<Object> = idsObj as Array<Object>;
     let removed: number = 0;
+    // F14：真删除同步清理 scheduledCache（deleteScheduled 的列表刷新依赖
+    // getChatScheduledMessages 响应，本机 TDLib 下该响应不可达——见 F14 文档 §5）
+    const schedList: Array<Record<string, Object>> | undefined = this.scheduledCache.get(chatId);
+    if (schedList !== undefined) {
+      const left: Array<Record<string, Object>> = schedList.filter((m: Record<string, Object>): boolean =>
+        !ids.some((i: Object): boolean => typeof i === 'number' &&
+          TdJson.readNumber(m, TdField.ID) === i as number));
+      if (left.length !== schedList.length) {
+        if (left.length === 0) {
+          this.scheduledCache.delete(chatId);
+        } else {
+          this.scheduledCache.set(chatId, left);
+        }
+        this.hasScheduledFlag.set(chatId, left.length > 0);
+        this.notifyChanged(chatId);
+      }
+    }
     for (const item of ids) {
       if (typeof item !== 'number') {
         continue;
@@ -2270,12 +2287,19 @@ export class MessageStore {
     if (schedObj !== undefined && schedObj !== null) {
       const list: Array<Record<string, Object>> = this.scheduledCache.get(chatId) ?? [];
       const sid: number = TdJson.readNumber(message, TdField.ID);
-      const dup: boolean = list.some((m: Record<string, Object>): boolean =>
-        TdJson.readNumber(m, TdField.ID) === sid);
-      if (!dup) {
-        list.push(message);
-        this.scheduledCache.set(chatId, list);
+      // 同 id 已存在 → 替换（editMessageSchedulingState 的 updateNewMessage 携新 send_date）
+      let replaced: boolean = false;
+      for (let i: number = 0; i < list.length; i++) {
+        if (TdJson.readNumber(list[i], TdField.ID) === sid) {
+          list[i] = message;
+          replaced = true;
+          break;
+        }
       }
+      if (!replaced) {
+        list.push(message);
+      }
+      this.scheduledCache.set(chatId, list);
       this.hasScheduledFlag.set(chatId, true);
       this.notifyChanged(chatId);
       return;
@@ -2300,10 +2324,44 @@ export class MessageStore {
     this.notifyChanged(chatId);
   }
 
+  /**
+   * F14：scheduled 消息隔离进 scheduledCache（不入正常历史）。
+   * 同一性：id 或 send_date 匹配即替换——TDLib 对定时创建会先后发 updateNewMessage 与
+   * updateMessageSendSucceeded（两路径 id 不同），按 id 去重会产生双条目。
+   */
+  private isolateScheduled(chatId: number, message: Record<string, Object>): void {
+    const list: Array<Record<string, Object>> = this.scheduledCache.get(chatId) ?? [];
+    const sid: number = TdJson.readNumber(message, TdField.ID);
+    const sd: number = this.scheduledSendDateOf(message);
+    let replaced: boolean = false;
+    for (let i: number = 0; i < list.length; i++) {
+      const sameId: boolean = TdJson.readNumber(list[i], TdField.ID) === sid;
+      const sameDate: boolean = this.scheduledSendDateOf(list[i]) === sd && sd > 0;
+      if (sameId || sameDate) {
+        list[i] = message;
+        replaced = true;
+        break;
+      }
+    }
+    if (!replaced) {
+      list.push(message);
+    }
+    this.scheduledCache.set(chatId, list);
+    this.hasScheduledFlag.set(chatId, true);
+    this.notifyChanged(chatId);
+  }
+
   /** updateMessageSendSucceeded / updateMessageSendFailed：old_message_id 移除 + 结果 message 入库 */
   private handleSendSettled(update: Record<string, Object>, succeeded: boolean): void {
     const message: Record<string, Object> | null = TdJson.readRecord(update, TdField.MESSAGE);
     if (message === null) {
+      return;
+    }
+    // F14：scheduled 消息的 settle 结果（TDLib 对定时创建也发 SendSucceeded）不入正常历史
+    // cache——隔离进 scheduledCache（与 handleNewMessage 同语义），否则普通流出现定时气泡
+    const schedObj: Object | undefined = message[TdField.SCHEDULING_STATE];
+    if (schedObj !== undefined && schedObj !== null) {
+      this.isolateScheduled(this.readChatId(message), message);
       return;
     }
     const chatId: number = this.readChatId(message);
