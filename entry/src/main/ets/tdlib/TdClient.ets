@@ -134,6 +134,22 @@ export class TdClient {
     TdUpdateRouter.getInstance().register(TdUpdate.AUTHORIZATION_STATE, closedWatcher);
   }
 
+  /**
+   * F17/F38：登出后重建客户端。TDLib logOut 契约：authorizationStateClosed 后该实例关闭，
+   * 后续 send/receive 全部无效——必须换新 client 继续应用生命周期（触发点：
+   * AuthService CLOSED 分支）。桥侧无 destroy API，旧实例由系统回收（一次性，可接受）。
+   */
+  restart(): void {
+    if (this.receiving) {
+      stopReceiving();
+      this.receiving = false;
+    }
+    this.disposed = false;
+    this.clientId = createClient();
+    this.ensureReceiving();
+    hilog.info(LOG_DOMAIN, TAG, '客户端已重建（登出后），新 clientId=%{public}d', this.clientId);
+  }
+
   /** 首次注册时启动接收线程；startReceiving 桥侧幂等 */
   private ensureReceiving(): void {
     if (this.receiving || this.disposed) {

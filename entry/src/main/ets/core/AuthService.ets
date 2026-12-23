@@ -205,6 +205,9 @@ export class AuthService {
         break;
       case AuthStateType.CLOSED:
         this.setState(AppAuthState.CLOSED, state);
+        // F17/F38：登出完成后 TDLib 实例即关闭（tdjson 契约）——重建客户端，
+        // 后续状态机从头推进（waitTdlibParameters→凭证→waitPhoneNumber→登录页）
+        TdClient.getInstance().restart();
         break;
       default:
         this.setState(type, state);

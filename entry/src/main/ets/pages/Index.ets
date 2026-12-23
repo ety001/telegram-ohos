@@ -376,6 +376,11 @@ struct Index {
         // F17：QR 登录页（同态防重保证 link 轮换不重复路由；页面自订观察者吃新 link 重绘）
         this.routeToPage(PAGE_QR_LOGIN);
         break;
+      case AuthStateType.LOGGING_OUT:
+      case AuthStateType.CLOSED:
+        // F38：登出/客户端重建——回登录页（登出确认后 UI 无流转的缺陷修复）
+        this.routeToPage(PAGE_LOGIN);
+        break;
       case AppAuthState.READY:
         // 登录完成：清登录流程栈，回到本页（重建实例重新探测，无害）
         if (Number.parseInt(router.getLength()) > 1) {
