@@ -125,7 +125,11 @@ err.message=undefined——"请求失败: undefined" 即此）。同批修：设
 | 3 | link 轮换重绘 | ✅ 30s 前后图案指纹 9a41d2→d4d744 完全变化（重绘生效）|
 | 4 | 连接态真实映射 | ✅ connectionState Connecting 日志 + 文案映射接线 |
 
-### 待人工（用户扫码）
+### 待人工（用户扫码）→ 已完成 ✅
 
-QR 现于屏上轮换中——手机 Telegram 扫码 → 确认 → 本端状态机推进（READY 或 waitPassword）→
-自动进主界面/密码页。扫码后如遇异常抓 hilog authorizationState 流即可定位。
+**真实扫码登录 ✅（2026-12-24 用户实证）**：扫码 → 另一设备确认 → 2FA 密码 → 主界面，
+全链路通过。
+- 唯一缺陷：密码页 TextInput 无回车接线（回车无响应，只能点按钮）——已修
+  （497c47d：Password/Verify/Credentials 三页补 enterKeyType+onSubmit 接 submit）；
+  端到端复验留待下次登录（真机已装 497c47d 构建应用）
+- 已登录态下 QR 页不可达（路由仅在未登录流程）——符合官方语义（已登录无需 QR）
