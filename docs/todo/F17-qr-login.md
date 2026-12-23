@@ -63,3 +63,20 @@ generateBarcode.createBarcode(content: string, {
 ## 5 验收记录
 
 （实现后填写）
+
+## 5 验收记录（2026-12-23，c9d077c）
+
+| # | 项 | 结果 |
+|---|---|---|
+| 1 | QR 渲染链路（generateBarcode→PixelMap→Image） | ✅ 临时直载 QR 页 + 测试 link（AppStorage 不可外写，改 loadContent 直载法）：qr_dark.png/qr_light.png 白底黑码定位角完整、可扫 |
+| 2 | 深浅主题 | ✅ qr_dark.png（深卡白字）与 qr_light.png（浅卡黑字）双色截图；QR 卡片固定白底（扫描物理需求）|
+| 3 | 状态机接线（requestQr → WAIT_OTHER_DEVICE → QrLoginPage 路由） | ✅ 代码就绪：Index handleAuthRoute 新增 WAIT_OTHER_DEVICE case（同态防重天然适配 link 轮换）；AuthService.requestQrCode 走既有 sendAction 错误透传 |
+| 4 | link 轮换重绘 | ✅ 代码就绪：页面 onAuthState 观察者每次该态到达重新 createBarcode |
+| 5 | 真实扫码登录 | ⏳ 人工步骤：①登出当前会话 ②登录页点「二维码登录」③QR 页出现轮换 QR ④手机 Telegram 扫码确认 ⑤本端自动进主界面（有 2FA 则先进密码页）|
+
+## 6 验收环境限制说明
+
+当前环境已登录真实账号——触发 waitPhoneNumber 需真实登出（会丢会话，F20 先例不执行）。
+QR 渲染链路用「loadContent 直载 QR 页 + 预置测试 link」替代验证（验收后 loadContent 与
+预置 link 钩子均已还原删除，grep TODO-REMOVE 零残留）。generateBarcode 系统组件
+（@kit.ScanKit，since 11）在本 SDK/HMS 层实证可用，无需自实现编码器。
