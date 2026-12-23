@@ -1,0 +1,65 @@
+# F17 QR 码登录
+
+> BACKLOG 条目：`F17 | QR 码登录 | [ ] 仅手机号 + 验证码 + 2FA`
+
+## 0 官方交互形态
+
+tdesktop 登录页：手机号输入旁「Log in via QR code」链接 → QR 页（白卡居中 QR 图 +
+「Log in by phone」返回链接 + 说明文案）→ 手机 Telegram 扫码 → 确认 → 本端登录完成。
+QR 的 tg:// link 会频繁轮换（安全），轮换时整图重绘。
+
+## 1 TDLib 链路（1.8.63 schema 实证，td-src@f06b0bac6）
+
+| 用途 | API（td_api.tl 行号） |
+|---|---|
+| 请求 QR 登录 | `requestQrCodeAuthentication other_user_ids:vector<int53> = Ok`（:10630）——仅在 waitPhoneNumber（或 waitPremiumPurchase/waitEmailAddress/waitCode/waitRegistration/waitPassword 且无 pending query）态可调 |
+| QR 态 | `authorizationStateWaitOtherDeviceConfirmation link:string`（:183）——link 为 tg:// URL，**会被服务端频繁更新**（每次更新=同一 AuthorizationState 重发，rawState.link 换新） |
+| 成功 | 状态机正常推进：waitOtherDeviceConfirmation → ready（无密码账号）或 → waitPassword（有 2FA）——既有 Index 路由已覆盖 |
+
+现有代码已把 WAIT_OTHER_DEVICE 透传为 `AppAuthState.WAIT_OTHER_DEVICE`（AuthService:162），
+rawState 原样携带 link——只差 UI 与入口。
+
+## 2 QR 生成（鸿蒙系统 API 实证）
+
+**Scan Kit `generateBarcode.createBarcode`**（`@hms.core.scan.generateBarcode`，since 11；
+经 `@kit.ScanKit` 导出）：
+
+```ts
+generateBarcode.createBarcode(content: string, {
+  scanType: scanCore.ScanType.QR_CODE,  // scanCore.d.ts:140 QR_CODE = 11
+  height: px, width: px
+}): Promise<image.PixelMap>
+```
+
+返回 PixelMap 直接喂 ArkUI `Image()`。无需自实现 QR 编码器（任务规则满足：系统 API 优先）。
+
+## 3 实现设计
+
+- **AuthService.requestQrCode()**：`sendAction({['@type']: 'requestQrCodeAuthentication', 'other_user_ids': []}, 'qr')`——错误经既有 dispatchActionReply 透传。
+- **入口**：LoginPage 加「二维码登录」链接（官方位置：提交按钮下方）→ 调 requestQrCode()；
+  错误 → errorText（如"已有待处理的登录请求"重复点击场景）。
+- **路由**：Index `handleAuthRoute` 新增 `case AuthStateType.WAIT_OTHER_DEVICE → pages/QrLoginPage`
+  （lastRoutedState 同态防重天然适配 link 轮换——同态不重复路由，页面自订观察者吃新 link）。
+- **QrLoginPage**（新页，main_pages.json 注册）：
+  - `AuthService.onAuthState` 订阅：WAIT_OTHER_DEVICE → `rawState['link']` →
+    createBarcode → `@State qrPixelMap` → `Image(qrPixelMap)` 渲染；每次 link 更新重生成重绘 ✓。
+  - 成功路径：零额外接线——状态迁移后 Index 既有路由接管（READY 清栈回主页 / WAIT_PASSWORD
+    推 PasswordPage ✓ 自动）。
+  - 失败/过期态：link 轮换即刷新（无独立过期 UI）；「使用手机号登录」= `router.back()` 回
+    LoginPage（状态仍 waitOtherDevice；此时提交手机号若 TDLib 拒绝会经 errorText 透传——
+    官方同款语义）。
+- **主题**：AuthUi token；QR 卡片固定白底（QR 扫描物理需求，黑白码对比度与主题无关，注释说明）。
+
+## 4 验收边界与方式
+
+| # | 项 | 方式 |
+|---|---|---|
+| 1 | QR 渲染链路（generateBarcode → PixelMap → Image） | ✅ 可自动：debug 门控预置测试 link 渲染截图（不动登录状态机），验收后删钩子 |
+| 2 | 状态机接线（requestQr → WAIT_OTHER_DEVICE → QrLoginPage 路由） | 代码就绪；**当前环境已登录，触发 waitPhoneNumber 需真实登出（会丢会话，不执行）** → 待人工：登出后走 QR 入口观察路由 |
+| 3 | link 轮换重绘 | 代码就绪（observer 每次重发重生成）；人工复核 |
+| 4 | 真实扫码登录 | 人工步骤：另一已登录 Telegram 设备扫 QR → 确认 → 本端进主界面 |
+| 5 | 深浅两主题 | ✅ 截图 |
+
+## 5 验收记录
+
+（实现后填写）
