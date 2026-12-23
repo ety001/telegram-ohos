@@ -269,9 +269,10 @@ export class AuthService {
    *  UI 由状态机推进驱动（WAIT_OTHER_DEVICE 到达 → Index 路由 QR 页） */
   requestQrCode(): void {
     const ids: Array<number> = [];
-    TdClient.getInstance().send({
+    const request: Record<string, Object> = {
       ['@type']: TdReq.REQUEST_QR_CODE_AUTHENTICATION, 'other_user_ids': ids
-    });
+    };
+    TdClient.getInstance().send(request);
   }
 
   requestCode(code: string): Promise<Record<string, Object>> {

@@ -91,13 +91,14 @@ struct LoginPage {
           this.submit();
         })
 
-      // F17：QR 登录入口（官方 Log in via QR code 位置）——requestQrCode 为 fire-and-forget，
-      // 点击即发请求，状态机推进 waitOtherDeviceConfirmation 后由 Index 路由观察者跳转 QR 页
+      // F17：QR 登录入口（官方 Log in via QR code 位置）——点击立即进 QR 页（页内显示
+      // 连接中状态，官方同款）；requestQrCode 同步发出，link 到达后页内出码
       Text('二维码登录')
         .fontSize(13)
         .fontColor(AuthUi.ACCENT)
         .onClick((): void => {
           AuthService.getInstance().requestQrCode();
+          router.pushUrl({ url: 'pages/QrLoginPage' });
         })
 
       Text('代理设置')

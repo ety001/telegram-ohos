@@ -26,10 +26,14 @@ struct QrLoginPage {
 
   @State qrPixelMap: image.PixelMap | null = null;
   @State errorText: string = '';
+  /** link 是否已到达（超时判定用） */
+  @State linkArrived: boolean = false;
+  private timeoutTimer: number = -1;
   private authObserver: AuthStateObserver = (appState: string, rawState: Record<string, Object>): void => {
     if (appState === AppAuthState.WAIT_OTHER_DEVICE) {
       const linkObj: Object | undefined = rawState['link'];
       if (typeof linkObj === 'string' && (linkObj as string).length > 0) {
+        this.linkArrived = true;
         this.renderQr(linkObj as string);
       }
     }
@@ -37,10 +41,20 @@ struct QrLoginPage {
 
   aboutToAppear(): void {
     AuthService.getInstance().onAuthState(this.authObserver);
+    // F17：20s 无 link → 超时提示（多因网络/代理未通；官方 QR 页同款等待语义）
+    this.timeoutTimer = setTimeout((): void => {
+      if (!this.linkArrived && this.qrPixelMap === null) {
+        this.errorText = '连接超时：请检查网络，或先在代理设置中配置代理后重试';
+      }
+    }, 20000);
   }
 
   aboutToDisappear(): void {
     AuthService.getInstance().offAuthState(this.authObserver);
+    if (this.timeoutTimer >= 0) {
+      clearTimeout(this.timeoutTimer);
+      this.timeoutTimer = -1;
+    }
   }
 
   /** link → QR PixelMap（失败置 errorText；link 属登录凭据不打日志） */
@@ -92,10 +106,11 @@ struct QrLoginPage {
             .height(220)
             .objectFit(ImageFit.Contain)
         } else {
-          Column() {
-            Text(this.errorText.length > 0 ? this.errorText : '二维码生成中…')
+          Column({ space: 8 }) {
+            Text(this.errorText.length > 0 ? this.errorText : '连接 TDLib 中…')
               .fontSize(13)
               .fontColor(this.errorText.length > 0 ? AuthUi.TEXT_ERROR : AuthUi.TEXT_SECONDARY)
+              .textAlign(TextAlign.Center)
           }
           .width(220)
           .height(220)

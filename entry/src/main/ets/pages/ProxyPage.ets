@@ -154,6 +154,8 @@ struct ProxyPage {
 
       TextInput({ text: this.host, placeholder: '服务器地址' })
         .height(AuthUi.INPUT_HEIGHT)
+        .placeholderColor(AuthUi.TEXT_SECONDARY)
+        .border({ width: 1, color: AuthUi.INPUT_BORDER })
         .backgroundColor(AuthUi.INPUT_BG)
         .fontColor(AuthUi.TEXT_PRIMARY)
         .onChange((value: string): void => {
@@ -163,6 +165,8 @@ struct ProxyPage {
       TextInput({ text: this.portText, placeholder: '端口（如 7890）' })
         .type(InputType.Number)
         .height(AuthUi.INPUT_HEIGHT)
+        .placeholderColor(AuthUi.TEXT_SECONDARY)
+        .border({ width: 1, color: AuthUi.INPUT_BORDER })
         .backgroundColor(AuthUi.INPUT_BG)
         .fontColor(AuthUi.TEXT_PRIMARY)
         .onChange((value: string): void => {
@@ -172,6 +176,8 @@ struct ProxyPage {
       if (this.proxyType === TYPE_SOCKS5) {
         TextInput({ text: this.user, placeholder: '用户名（可选）' })
           .height(AuthUi.INPUT_HEIGHT)
+          .placeholderColor(AuthUi.TEXT_SECONDARY)
+          .border({ width: 1, color: AuthUi.INPUT_BORDER })
           .backgroundColor(AuthUi.INPUT_BG)
           .fontColor(AuthUi.TEXT_PRIMARY)
           .onChange((value: string): void => {
@@ -180,6 +186,8 @@ struct ProxyPage {
         TextInput({ text: this.password, placeholder: '密码（可选）' })
           .type(InputType.Password)
           .height(AuthUi.INPUT_HEIGHT)
+          .placeholderColor(AuthUi.TEXT_SECONDARY)
+          .border({ width: 1, color: AuthUi.INPUT_BORDER })
           .backgroundColor(AuthUi.INPUT_BG)
           .fontColor(AuthUi.TEXT_PRIMARY)
           .onChange((value: string): void => {
@@ -188,6 +196,8 @@ struct ProxyPage {
       } else {
         TextInput({ text: this.password, placeholder: 'MTProto Secret' })
           .height(AuthUi.INPUT_HEIGHT)
+          .placeholderColor(AuthUi.TEXT_SECONDARY)
+          .border({ width: 1, color: AuthUi.INPUT_BORDER })
           .backgroundColor(AuthUi.INPUT_BG)
           .fontColor(AuthUi.TEXT_PRIMARY)
           .onChange((value: string): void => {
@@ -212,8 +222,10 @@ struct ProxyPage {
         Button('连通测试')
           .layoutWeight(1)
           .height(44)
-          .backgroundColor(AuthUi.CARD_BG)
-          .fontColor(AuthUi.TEXT_PRIMARY)
+          // 官方 secondary button 形态：透明底 + 描边 + 主色文字（原 CARD_BG 底=页面底，隐形）
+          .backgroundColor(Color.Transparent)
+          .border({ width: 1, color: AuthUi.ACCENT })
+          .fontColor(AuthUi.ACCENT)
           .enabled(!this.busy)
           .onClick((): void => {
             this.test();
