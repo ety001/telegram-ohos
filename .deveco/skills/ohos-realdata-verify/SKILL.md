@@ -165,6 +165,14 @@ hdc shell "uitest dumpLayout -p /data/local/tmp/l.json" && hdc file recv ...
 `fileIo.openSync(path, CREATE|READ_WRITE|TRUNC)` + `writeSync(string)` + `closeSync`
 （`util.TextDecoder` 解码读回），行为确定、可直接用 `cat` 验证。
 
+### 9.4 草稿预置法：让"有文字才出现"的控件现身（F25 量发送钮实证）
+
+发送钮（切麦克风）、菜单项等只在**输入框非空**时出现，而 TextArea 注入不聚焦（§9.1/§十六）。
+绕法：直接 `printf` 覆盖沙盒 `files/drafts.json`（格式 `{"<chatId>":"<文本>"}`，F22 的键是
+chatId 数字字符串）→ `aa force-stop` + `aa start` → 进会话时草稿自动恢复进输入框 →
+目标控件出现，`dumpLayout`/像素量测照常做。验完把 drafts.json 写回 `{}`，别给用户留脏草稿。
+
+
 ## 十、`layoutWeight` / `height('100%')` 的容器测量陷阱（比 F32 更普遍）
 
 诊断口诀：**dumpLayout 里某个本该 40~60px 的区块只有 2~3px → 它是被前面的 `layoutWeight` 子项吃掉了**。
