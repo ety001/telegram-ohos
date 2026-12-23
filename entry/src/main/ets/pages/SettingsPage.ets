@@ -9,6 +9,7 @@
  *   （二次确认 AlertDialog，防误触——比原 Index 菜单直出更稳）。
  */
 import { router } from '@kit.ArkUI';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { ChatUi } from './ChatUi';
 import { AuthService } from '../core/AuthService';
 import { ConfigStore } from '../core/ConfigStore';
@@ -471,23 +472,30 @@ struct SettingsPage {
   @Builder
   sectionAccount() {
     this.sectionHeader('账号')
-    Text('登出账号')
-      .fontSize(15)
-      .fontWeight(FontWeight.Medium)
-      .fontColor(ChatUi.BUBBLE_ERROR)
-      .textAlign(TextAlign.Center)
-      .width('100%')
-      .height(46)
-      .borderRadius(12)
-      .backgroundColor('#2EEF5959')
-      .onClick((): void => {
-        this.confirmLogout();
-      })
+    // 点击挂外层 wrapper（§十二坑2 处方：builder 深处 onClick 偶发不响应）
+    Column() {
+      Text('登出账号')
+        .fontSize(15)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(ChatUi.BUBBLE_ERROR)
+        .textAlign(TextAlign.Center)
+        .width('100%')
+        .height(46)
+    }
+    .width('100%')
+    .borderRadius(12)
+    .backgroundColor('#2EEF5959')
+    .onClick((): void => {
+      hilog.info(0x0012, 'SettingsPage', 'TODO-REMOVE-LOGOUT onClick fired');
+      this.confirmLogout();
+    })
   }
 
   /** 登出二次确认（AlertDialog）：logOut 触发授权状态机流转自动回登录页 */
   private confirmLogout(): void {
+    hilog.info(0x0012, 'SettingsPage', 'TODO-REMOVE-LOGOUT confirmLogout entered');
     this.getUIContext().showAlertDialog({
+
       title: '登出账号',
       message: '确定退出当前账号？本地登录态将清除（消息数据库保留，重新登录后可继续查看）。',
       autoCancel: true,
@@ -504,6 +512,7 @@ struct SettingsPage {
         }
       }
     });
+    hilog.info(0x0012, 'SettingsPage', 'TODO-REMOVE-LOGOUT showAlertDialog called');
   }
 
   /** td_execute 同步探测 TDLib 版本（1.8.63 契约：getOption(version) 可同步调用） */

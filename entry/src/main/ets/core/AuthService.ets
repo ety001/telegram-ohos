@@ -51,7 +51,7 @@ export type AuthStateObserver = (appState: string, rawState: Record<string, Obje
 interface ExtraWaiter {
   extra: string;
   resolve: (update: Record<string, Object>) => void;
-  reject: (reason: string) => void;
+  reject: (reason: Object) => void;
   timerId: number;
 }
 
@@ -264,12 +264,14 @@ export class AuthService {
   }
 
   /** F17 QR 登录：请求二维码（waitPhoneNumber 态可调）；成功后状态机推进
-   *  authorizationStateWaitOtherDeviceConfirmation（rawState.link 为 tg:// QR 内容，会频繁轮换） */
-  requestQrCode(): Promise<Record<string, Object>> {
+   *  authorizationStateWaitOtherDeviceConfirmation（rawState.link 为 tg:// QR 内容，会频繁轮换）。
+   *  fire-and-forget：不等 Ok 响应（TDLib 需联网生成 QR token，慢网络下响应可能远超 15s），
+   *  UI 由状态机推进驱动（WAIT_OTHER_DEVICE 到达 → Index 路由 QR 页） */
+  requestQrCode(): void {
     const ids: Array<number> = [];
-    return this.sendAction({
+    TdClient.getInstance().send({
       ['@type']: TdReq.REQUEST_QR_CODE_AUTHENTICATION, 'other_user_ids': ids
-    }, 'qr');
+    });
   }
 
   requestCode(code: string): Promise<Record<string, Object>> {
@@ -349,10 +351,10 @@ export class AuthService {
     const full: Record<string, Object> = request;
     full[TdField.EXTRA] = extra;
     const waiterPromise: Promise<Record<string, Object>> = new Promise<Record<string, Object>>(
-      (resolve: (v: Record<string, Object>) => void, reject: (r: string) => void): void => {
+      (resolve: (v: Record<string, Object>) => void, reject: (r: Object) => void): void => {
         const timerId: number = setTimeout((): void => {
           this.actionWaiters.delete(extra);
-          reject(`${extraKey} timeout`);
+          reject(new Error(`${extraKey} timeout`));
         }, ACTION_TIMEOUT_MS);
         const waiter: ExtraWaiter = { extra: extra, resolve: resolve, reject: reject, timerId: timerId };
         this.actionWaiters.set(extra, waiter);
@@ -379,8 +381,8 @@ export class AuthService {
     if (type === ErrorType.INVALID) {
       const msgObj: Object | undefined = update[TdField.MESSAGE];
       const msg: string = typeof msgObj === 'string' ? msgObj as string : 'request failed';
-      hilog.warn(LOG_DOMAIN, TAG, 'action rejected: %{private}s', msg);
-      waiter.reject(msg);
+      hilog.warn(LOG_DOMAIN, TAG, 'action rejected: %{public}s', msg);
+      waiter.reject(new Error(msg));
       return;
     }
     waiter.resolve(update);

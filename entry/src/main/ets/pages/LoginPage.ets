@@ -16,6 +16,7 @@ struct LoginPage {
   @State submitting: boolean = false;
   @State errorText: string = '';
 
+
   private submit(): void {
     // 规范化为纯数字国际格式（如 8613800000000）
     const digits: string = this.phoneText.replace(/[^0-9]/g, '');
@@ -86,22 +87,13 @@ struct LoginPage {
           this.submit();
         })
 
-      // F17：QR 登录入口（官方 Log in via QR code 位置）——点击后状态机推进到
-      // waitOtherDeviceConfirmation，由 Index 路由跳转 QrLoginPage
+      // F17：QR 登录入口（官方 Log in via QR code 位置）——requestQrCode 为 fire-and-forget，
+      // 点击即发请求，状态机推进 waitOtherDeviceConfirmation 后由 Index 路由观察者跳转 QR 页
       Text('二维码登录')
         .fontSize(13)
         .fontColor(AuthUi.ACCENT)
         .onClick((): void => {
-          this.submitting = true;
-          AuthService.getInstance().requestQrCode()
-            .then((): void => {
-              this.submitting = false;
-              // 状态推进到 waitOtherDeviceConfirmation 后由 Index 路由观察者跳转 QR 页
-            })
-            .catch((err: Error): void => {
-              this.submitting = false;
-              this.errorText = `二维码登录请求失败: ${err.message}`;
-            });
+          AuthService.getInstance().requestQrCode();
         })
 
       Text('代理设置')
