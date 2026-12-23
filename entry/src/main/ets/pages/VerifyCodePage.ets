@@ -105,6 +105,8 @@ struct VerifyCodePage {
     }
       .width('100%')
       .height('100%')
+      // F38：页面底上移到根（整窗 windowBg 平铺）——背景涂限宽内层会两侧露底
+      .backgroundColor(AuthUi.CARD_BG)
   }
 
   @Builder
@@ -152,7 +154,7 @@ struct VerifyCodePage {
     .width('100%').constraintSize({ maxWidth: AuthUi.CARD_MAX_WIDTH })
     .padding(24)
     .borderRadius(12)
-    .backgroundColor(AuthUi.CARD_BG)
+    .backgroundColor(Color.Transparent)
     .justifyContent(FlexAlign.Center)
     .height('100%')
   }

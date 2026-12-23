@@ -67,6 +67,8 @@ struct QrLoginPage {
     }
       .width('100%')
       .height('100%')
+      // F38：页面底上移到根（整窗 windowBg 平铺）——背景涂在内层限宽列会在两侧露窗口默认底
+      .backgroundColor(AuthUi.CARD_BG)
   }
 
   @Builder
@@ -122,8 +124,6 @@ struct QrLoginPage {
     }
     .width('100%').constraintSize({ maxWidth: AuthUi.CARD_MAX_WIDTH })
     .padding(24)
-    .borderRadius(12)
-    .backgroundColor(AuthUi.CARD_BG)
     .justifyContent(FlexAlign.Center)
     .height('100%')
   }
