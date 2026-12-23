@@ -86,6 +86,24 @@ struct LoginPage {
           this.submit();
         })
 
+      // F17：QR 登录入口（官方 Log in via QR code 位置）——点击后状态机推进到
+      // waitOtherDeviceConfirmation，由 Index 路由跳转 QrLoginPage
+      Text('二维码登录')
+        .fontSize(13)
+        .fontColor(AuthUi.ACCENT)
+        .onClick((): void => {
+          this.submitting = true;
+          AuthService.getInstance().requestQrCode()
+            .then((): void => {
+              this.submitting = false;
+              // 状态推进到 waitOtherDeviceConfirmation 后由 Index 路由观察者跳转 QR 页
+            })
+            .catch((err: Error): void => {
+              this.submitting = false;
+              this.errorText = `二维码登录请求失败: ${err.message}`;
+            });
+        })
+
       Text('代理设置')
         .fontSize(13)
         .fontColor(AuthUi.ACCENT)

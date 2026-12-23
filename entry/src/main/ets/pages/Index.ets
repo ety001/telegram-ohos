@@ -86,6 +86,7 @@ const PAGE_CREDENTIALS: string = 'pages/CredentialsPage';
 const PAGE_LOGIN: string = 'pages/LoginPage';
 const PAGE_VERIFY: string = 'pages/VerifyCodePage';
 const PAGE_PASSWORD: string = 'pages/PasswordPage';
+const PAGE_QR_LOGIN: string = 'pages/QrLoginPage';
 const PAGE_CHAT: string = 'pages/ChatPage';
 const PAGE_FORUM: string = 'pages/ForumPage';
 
@@ -370,6 +371,10 @@ struct Index {
         break;
       case AuthStateType.WAIT_PASSWORD:
         this.routeToPage(PAGE_PASSWORD);
+        break;
+      case AuthStateType.WAIT_OTHER_DEVICE:
+        // F17：QR 登录页（同态防重保证 link 轮换不重复路由；页面自订观察者吃新 link 重绘）
+        this.routeToPage(PAGE_QR_LOGIN);
         break;
       case AppAuthState.READY:
         // 登录完成：清登录流程栈，回到本页（重建实例重新探测，无害）

@@ -11,6 +11,7 @@
     "pages/SettingsPage",
     "pages/MediaPage",
     "pages/ProfilePage",
-    "pages/GroupInfoPage"
+    "pages/GroupInfoPage",
+    "pages/QrLoginPage"
   ]
 }

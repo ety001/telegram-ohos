@@ -263,6 +263,15 @@ export class AuthService {
     return this.sendAction({ ['@type']: TdReq.RESEND_AUTHENTICATION_CODE }, 'resend');
   }
 
+  /** F17 QR 登录：请求二维码（waitPhoneNumber 态可调）；成功后状态机推进
+   *  authorizationStateWaitOtherDeviceConfirmation（rawState.link 为 tg:// QR 内容，会频繁轮换） */
+  requestQrCode(): Promise<Record<string, Object>> {
+    const ids: Array<number> = [];
+    return this.sendAction({
+      ['@type']: TdReq.REQUEST_QR_CODE_AUTHENTICATION, 'other_user_ids': ids
+    }, 'qr');
+  }
+
   requestCode(code: string): Promise<Record<string, Object>> {
     return this.sendAction({
       ['@type']: TdReq.CHECK_AUTHENTICATION_CODE,

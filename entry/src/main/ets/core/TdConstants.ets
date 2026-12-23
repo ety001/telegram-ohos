@@ -73,6 +73,8 @@ export class TdReq {
   // 1.8.63 schema：editMessageSchedulingState(chat_id, message_id, scheduling_state 可空；
   // scheduling_state=null = 立即发送) = Ok
   static readonly EDIT_MESSAGE_SCHEDULING_STATE: string = 'editMessageSchedulingState';
+  // F17 QR 登录：requestQrCodeAuthentication(other_user_ids:vector<int53> 可空) = Ok
+  static readonly REQUEST_QR_CODE_AUTHENTICATION: string = 'requestQrCodeAuthentication';
   // 1.8.63 schema：editMessageCaption(chat_id, message_id, reply_markup, caption:formattedText,
   // show_caption_above_media:Bool——必须从原消息 content 透传，否则原上方 caption 被移回下方)
   static readonly EDIT_MESSAGE_CAPTION: string = 'editMessageCaption';
