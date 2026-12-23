@@ -26,6 +26,7 @@ import { RichSegment, RichText } from '../core/RichText';
 import { ChatUi } from '../pages/ChatUi';
 import { MessageBubble, MessageBubbleModel, BubbleSendState } from './MessageBubble';
 import { showDeleteMessagesMenu } from './ChatMenuConfirm';
+import { menuIconModifier } from './MenuIcons';
 import { InlineKeyboardModel, BotButton, BotButtonKind, CallbackAnswer } from '../core/InlineKeyboardModel';
 import { LinkLauncher } from '../core/LinkLauncher';
 import { PollModel } from '../core/PollModel';
@@ -91,6 +92,8 @@ class SearchHit {
 /** 底部弹层模式（单 bindSheet 共用） */
 const REPORT_SHEET_MODE: string = 'report';
 const TRANSLATE_SHEET_MODE: string = 'translate';
+/** F14 定时消息面板 */
+const SCHEDULED_SHEET_MODE: string = 'scheduled';
 /** F30：目标语言预设（码, 显示名）——对齐 tdesktop 翻译「常用目标语言」的精简集 */
 const TRANSLATE_LANGS: Array<Array<string>> = [
   ['zh', '中文'],
@@ -390,6 +393,11 @@ export struct ChatPanel {
           .height(22)
           .margin({ top: 4 })
       }
+      // F14 定时消息入口条：会话存在 scheduled 消息时显示（updateChatHasScheduledMessages
+      // / scheduled 更新驱动 notifyChanged → build 重读 flag；静态求值安全性由整页重挂载兜底）
+      if (this.chatId !== 0 && MessageStore.getInstance().hasScheduledFlagOf(this.chatId)) {
+        this.scheduledEntryBar()
+      }
       if (this.entries.length === 0) {
         this.emptyState()
       } else {
@@ -657,6 +665,218 @@ export struct ChatPanel {
     })
   }
 
+  // ---------------- 定时消息（F14） ----------------
+
+  /** 定时消息入口条：会话存在 scheduled 消息时显示，点击开面板（顺带懒刷新列表） */
+  @Builder
+  scheduledEntryBar() {
+    Row({ space: 8 }) {
+      SymbolIcon({ symbol: $r('sys.symbol.clock'), iconSize: 15, iconColor: ChatUi.ACCENT })
+      Text('定时消息')
+        .fontSize(13)
+        .fontColor(ChatUi.ACCENT)
+      Blank()
+      Text('›')
+        .fontSize(14)
+        .fontColor(ChatUi.TEXT_SECONDARY)
+    }
+    .width('100%')
+    .height(38)
+    .padding({ left: 16, right: 16 })
+    .backgroundColor(ChatUi.INPUT_BG)
+    .onClick((): void => {
+      this.sheetMode = SCHEDULED_SHEET_MODE;
+      this.sheetVisible = true;
+      MessageStore.getInstance().loadScheduled(this.chatId);
+    })
+  }
+
+  /** 发送钮菜单（长按/右键）：定时发送（官方 Schedule Message 简化） */
+  @Builder
+  sendButtonMenu() {
+    Menu() {
+      MenuItem({
+        content: '定时发送…',
+        symbolStartIcon: menuIconModifier($r('sys.symbol.clock'), ChatUi.TEXT_PRIMARY)
+      })
+        .contentFontColor(ChatUi.TEXT_PRIMARY)
+        .onClick((): void => {
+          this.onScheduleRequest();
+        })
+    }
+  }
+
+  /** 定时发送入口：先选日期再选时间（系统两步选择器；官方为月历+时段列表） */
+  private onScheduleRequest(): void {
+    if (this.inputText.trim().length === 0) {
+      this.showToast('先输入消息内容');
+      return;
+    }
+    this.pickScheduleDate((sendDate: number): void => {
+      const text: string = this.inputText;
+      MessageStore.getInstance().scheduleText(this.chatId, text, sendDate)
+        .then((): void => {
+          this.applyProgrammaticInput('');
+          DraftStore.getInstance().clear(this.chatId);
+          this.showToast('消息已定时');
+        })
+        .catch((e: Error): void => {
+          this.showToast(e.message.length > 0 ? e.message : '定时发送失败');
+        });
+    });
+  }
+
+  /** 改时间入口（面板内单条操作） */
+  private onReschedulePick(item: Record<string, Object>): void {
+    const messageId: number = TdJson.readNumber(item, TdField.ID);
+    this.pickScheduleDate((sendDate: number): void => {
+      MessageStore.getInstance().changeScheduledTime(this.chatId, messageId, sendDate)
+        .then((): void => {
+          this.showToast('已修改定时');
+        })
+        .catch((e: Error): void => {
+          this.showToast(e.message.length > 0 ? e.message : '修改定时失败');
+        });
+    });
+  }
+
+  /** 日期→时间两步选择器（回调带 unix 秒；过去时间拒绝）。DatePickerResult.month 为 0 基索引 */
+  private pickScheduleDate(onPicked: (sendDate: number) => void): void {
+    const now: Date = new Date();
+    DatePickerDialog.show({
+      start: new Date(now.getFullYear(), now.getMonth(), now.getDate()),
+      selected: now,
+      lunar: false,
+      onAccept: (value: DatePickerResult): void => {
+        const y: number = value.year ?? now.getFullYear();
+        const m: number = value.month ?? now.getMonth();
+        const d: number = value.day ?? now.getDate();
+        TimePickerDialog.show({
+          selected: now,
+          onAccept: (t: TimePickerResult): void => {
+            const sendDate: number = Math.floor(new Date(
+              y, m, d, t.hour, t.minute, 0).getTime() / 1000);
+            if (sendDate <= Math.floor(Date.now() / 1000)) {
+              this.showToast('定时时间需晚于当前时间');
+              return;
+            }
+            onPicked(sendDate);
+          }
+        });
+      }
+    });
+  }
+
+  /** scheduled 单条展示时间（send_date →「M月D日 HH:mm」） */
+  private scheduleTimeLabel(item: Record<string, Object>): string {
+    const d: Date = new Date(MessageStore.getInstance().scheduledSendDateOf(item) * 1000);
+    const hh: string = String(d.getHours()).padStart(2, '0');
+    const mm: string = String(d.getMinutes()).padStart(2, '0');
+    return `${d.getMonth() + 1}月${d.getDate()}日 ${hh}:${mm}`;
+  }
+
+  /** F14：定时消息面板（列表简化渲染 + 立即发送/改时间/删除） */
+  @Builder
+  scheduledSheet() {
+    Column() {
+      Row() {
+        Text('定时消息')
+          .fontSize(16)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(ChatUi.TEXT_PRIMARY)
+        Blank()
+        Text('关闭')
+          .fontSize(14)
+          .fontColor(ChatUi.ACCENT)
+          .onClick((): void => {
+            this.sheetVisible = false;
+            this.sheetMode = '';
+          })
+      }
+      .width('100%')
+      .height(48)
+      .padding({ left: 16, right: 16 })
+      .alignItems(VerticalAlign.Center)
+
+      if (MessageStore.getInstance().getScheduled(this.chatId).length === 0) {
+        Column() {
+          Text('暂无定时消息')
+            .fontSize(13)
+            .fontColor(ChatUi.TEXT_SECONDARY)
+        }
+        .width('100%')
+        .height(120)
+        .justifyContent(FlexAlign.Center)
+      } else {
+        List() {
+          ForEach(MessageStore.getInstance().getScheduled(this.chatId),
+            (item: Record<string, Object>): void => {
+              this.scheduledItemRow(item)
+            },
+            (item: Record<string, Object>): string =>
+              `${TdJson.readNumber(item, TdField.ID)}_${MessageStore.getInstance().scheduledSendDateOf(item)}`)
+        }
+        .layoutWeight(1)
+        .width('100%')
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(ChatUi.LIST_BG)
+  }
+
+  @Builder
+  scheduledItemRow(item: Record<string, Object>) {
+    Row({ space: 8 }) {
+      Column({ space: 3 }) {
+        Text(this.scheduleTimeLabel(item))
+          .fontSize(12)
+          .fontColor(ChatUi.ACCENT)
+        Text(MessageContent.previewTextOf(item))
+          .fontSize(14)
+          .fontColor(ChatUi.TEXT_PRIMARY)
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+
+      Text('发送')
+        .fontSize(13)
+        .fontColor(ChatUi.ACCENT)
+        .onClick((): void => {
+          MessageStore.getInstance().sendScheduledNow(this.chatId, TdJson.readNumber(item, TdField.ID))
+            .then((): void => {
+              this.showToast('已立即发送');
+            })
+            .catch((e: Error): void => {
+              this.showToast(e.message.length > 0 ? e.message : '立即发送失败');
+            });
+        })
+      Text('改时间')
+        .fontSize(13)
+        .fontColor(ChatUi.TEXT_PRIMARY)
+        .onClick((): void => {
+          this.onReschedulePick(item);
+        })
+      Text('删除')
+        .fontSize(13)
+        .fontColor(ChatUi.BUBBLE_ERROR)
+        .onClick((): void => {
+          MessageStore.getInstance().deleteScheduled(this.chatId, TdJson.readNumber(item, TdField.ID))
+            .then((): void => {
+              this.showToast('已删除');
+            })
+            .catch((e: Error): void => {
+              this.showToast(e.message.length > 0 ? e.message : '删除失败');
+            });
+        })
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+    .alignItems(VerticalAlign.Center)
+  }
+
   /** 弹层分发（mode 决定内容） */
   @Builder
   sheetContent() {
@@ -670,6 +890,8 @@ export struct ChatPanel {
       this.createPollSheet()
     } else if (this.sheetMode === CONTACT_SHEET_MODE) {
       this.sendContactSheet()
+    } else if (this.sheetMode === SCHEDULED_SHEET_MODE) {
+      this.scheduledSheet()
     }
   }
 
@@ -1488,6 +1710,9 @@ export struct ChatPanel {
           .height(46)
           .justifyContent(FlexAlign.Center)
           .alignItems(HorizontalAlign.Center)
+          // F14：长按/右键发送钮 → 定时发送（官方 Schedule Message 入口）
+          .bindContextMenu(this.sendButtonMenu(), ResponseType.LongPress)
+          .bindContextMenu(this.sendButtonMenu(), ResponseType.RightClick)
           .onClick((): void => {
             this.sendCurrent();
           })
