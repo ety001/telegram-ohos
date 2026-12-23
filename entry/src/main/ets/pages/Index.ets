@@ -394,6 +394,12 @@ struct Index {
   }
 
   private routeToPage(url: string): void {
+    // F39 P1：栈顶已在该页则跳过——LOGGING_OUT/CLOSED 与 waitPhoneNumber 相继路由
+    // PAGE_LOGIN 时避免双 push（返回栈出现两个 LoginPage）
+    const state: router.RouterState | undefined = router.getState();
+    if (state !== undefined && state.path === url) {
+      return;
+    }
     router.pushUrl({ url: url }).catch((err: Error): void => {
       console.error(`route to ${url} failed: ${err.message}`);
     });

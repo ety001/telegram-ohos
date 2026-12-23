@@ -144,8 +144,9 @@ struct QrLoginPage {
         .fontSize(13)
         .fontColor(AuthUi.ACCENT)
         .onClick((): void => {
-          // 回手机号页（UI 层返回；TDLib 仍处于等待确认态，提交手机号被拒会经 errorText 透传）
-          router.back();
+          // F39 P2：改路由跳转——冷启动 pending QR 恢复场景栈中无 LoginPage，
+          // router.back() 会落 Index 未登录空态；pushUrl 在两种栈形态下均落登录页
+          router.pushUrl({ url: 'pages/LoginPage' });
         })
 
       Text('代理设置')
