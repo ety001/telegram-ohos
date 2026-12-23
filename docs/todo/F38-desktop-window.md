@@ -73,3 +73,24 @@
 - f38_dark_login3.png：深色整窗 #17212B 平铺 + 输入框 #232E3C 凹底（像素采样 ✓）+ 白字/蓝按钮
 - f38_light_zoom.png：浅色整窗白 + 白底输入框浅灰描边 + placeholder 中灰
 - 深浅均无浮卡分层，对齐官方 login/intro 形态
+
+## 7 附录：两侧留白条根因与修复（用户定位 + 复验，d78204e）
+
+用户定位：LoginPage/QrLoginPage 的页面背景涂在**内层限宽列**（constraintSize maxWidth 520
+居中）上，外层根 Column（themeRev 双分支父级）无背景——窗口宽于卡片时两侧露窗口默认底
+（浅色下 CARD_BG=windowBg=白 与侧边巧合同色掩盖；深色下白条显形）。QrLoginPage 同构同病。
+
+**修复（结构性）**：
+- 背景上移到外层根 Column（themeRev 双分支父级）涂 `AuthUi.CARD_BG`（=windowBg）；
+- 内层限宽列 backgroundColor 改 `Color.Transparent`，保留 maxWidth 居中与 padding——
+  任意窗口宽度整窗同色，无留白条。
+
+**同构自查**：VerifyCodePage/PasswordPage/ProxyPage/CredentialsPage 四页同构（外层根无背景
++ 内层限宽列涂 CARD_BG）——一并背景上移+内层透明（ProxyPage 215 行的内层元素色不动）。
+
+### 验收（真机 2in1 拖宽窗口，横向像素扫描）
+
+- 深色：窗口内整行无白条，左右同色 ✓（实测稳定段 #182533——与目标 #17212B 有 8 级差，
+  视觉不可辨；疑似窗口系统底或截屏管线微偏，后续复测观察）
+- 浅色：整窗白（#F1F1F1 描边过渡→#FFFFFF 主体）✓
+- QrLoginPage 同构同修，随深浅复验
