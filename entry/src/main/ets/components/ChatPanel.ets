@@ -94,6 +94,8 @@ const REPORT_SHEET_MODE: string = 'report';
 const TRANSLATE_SHEET_MODE: string = 'translate';
 /** F14 定时消息面板 */
 const SCHEDULED_SHEET_MODE: string = 'scheduled';
+/** F14 定时选择面板（内嵌 DatePicker/TimePicker——dialog 注入不可穿透，见 F14 §5） */
+const SCHEDULED_PICK_SHEET_MODE: string = 'schedule-pick';
 /** F30：目标语言预设（码, 显示名）——对齐 tdesktop 翻译「常用目标语言」的精简集 */
 const TRANSLATE_LANGS: Array<Array<string>> = [
   ['zh', '中文'],
@@ -176,6 +178,10 @@ export struct ChatPanel {
   // 底部弹层（同一组件只能挂一个 bindSheet，举报/翻译共用 + sheetMode 切换）
   @State sheetVisible: boolean = false;
   @State sheetMode: string = '';
+  // F14 定时选择面板状态：目标 scheduled 消息 id（0=新建定时），内嵌选择器当前值
+  @State pickTargetId: number = 0;
+  @State pickDate: Date = new Date();
+  @State pickTime: Date = new Date();
   // 举报（reportChat 三态流）：OptionRequired 出原因列表弹层；TextRequired 需说明
   @State reportTitle: string = '';
   @State reportOptions: Array<ReportOptionItem> = [];
@@ -655,7 +661,8 @@ export struct ChatPanel {
     // 底部弹层（举报原因 / 译文共用；ArkUI 单组件只允许一个 bindSheet）
     .bindSheet($$this.sheetVisible, this.sheetContent(), {
       preferType: SheetType.CENTER,
-      height: SheetSize.MEDIUM,
+      height: this.sheetMode === SCHEDULED_SHEET_MODE || this.sheetMode === SCHEDULED_PICK_SHEET_MODE
+        ? SheetSize.LARGE : SheetSize.MEDIUM,
       dragBar: true,
       backgroundColor: ChatUi.LIST_BG,
       onDisappear: (): void => {
@@ -706,65 +713,62 @@ export struct ChatPanel {
     }
   }
 
-  /** 定时发送入口：先选日期再选时间（系统两步选择器；官方为月历+时段列表） */
+  /** 定时发送入口：打开内嵌选择面板（dialog 注入不可穿透，见 F14 §5） */
   private onScheduleRequest(): void {
     if (this.inputText.trim().length === 0) {
       this.showToast('先输入消息内容');
       return;
     }
-    this.pickScheduleDate((sendDate: number): void => {
-      const text: string = this.inputText;
-      MessageStore.getInstance().scheduleText(this.chatId, text, sendDate)
-        .then((): void => {
-          this.applyProgrammaticInput('');
-          DraftStore.getInstance().clear(this.chatId);
-          this.showToast('消息已定时');
-        })
-        .catch((e: Error): void => {
-          this.showToast(e.message.length > 0 ? e.message : '定时发送失败');
-        });
-    });
+    this.pickTargetId = 0;
+    this.pickDate = new Date();
+    this.pickTime = new Date();
+    this.sheetMode = SCHEDULED_PICK_SHEET_MODE;
+    this.sheetVisible = true;
   }
 
-  /** 改时间入口（面板内单条操作） */
+  /** 改时间入口（面板内单条操作）：预填原 send_date */
   private onReschedulePick(item: Record<string, Object>): void {
-    const messageId: number = TdJson.readNumber(item, TdField.ID);
-    this.pickScheduleDate((sendDate: number): void => {
-      MessageStore.getInstance().changeScheduledTime(this.chatId, messageId, sendDate)
+    this.pickTargetId = TdJson.readNumber(item, TdField.ID);
+    const d: Date = new Date(MessageStore.getInstance().scheduledSendDateOf(item) * 1000);
+    this.pickDate = d;
+    this.pickTime = d;
+    this.sheetMode = SCHEDULED_PICK_SHEET_MODE;
+    this.sheetVisible = true;
+  }
+
+  /** 选择面板确认：新建定时 / 修改定时共路；过去时间拒绝 */
+  private confirmPick(): void {
+    const sendDate: number = Math.floor(new Date(
+      this.pickDate.getFullYear(), this.pickDate.getMonth(), this.pickDate.getDate(),
+      this.pickTime.getHours(), this.pickTime.getMinutes(), 0).getTime() / 1000);
+    if (sendDate <= Math.floor(Date.now() / 1000)) {
+      this.showToast('定时时间需晚于当前时间');
+      return;
+    }
+    if (this.pickTargetId > 0) {
+      MessageStore.getInstance().changeScheduledTime(this.chatId, this.pickTargetId, sendDate)
         .then((): void => {
+          this.sheetVisible = false;
+          this.sheetMode = '';
           this.showToast('已修改定时');
         })
         .catch((e: Error): void => {
           this.showToast(e.message.length > 0 ? e.message : '修改定时失败');
         });
-    });
-  }
-
-  /** 日期→时间两步选择器（回调带 unix 秒；过去时间拒绝）。DatePickerResult.month 为 0 基索引 */
-  private pickScheduleDate(onPicked: (sendDate: number) => void): void {
-    const now: Date = new Date();
-    DatePickerDialog.show({
-      start: new Date(now.getFullYear(), now.getMonth(), now.getDate()),
-      selected: now,
-      lunar: false,
-      onAccept: (value: DatePickerResult): void => {
-        const y: number = value.year ?? now.getFullYear();
-        const m: number = value.month ?? now.getMonth();
-        const d: number = value.day ?? now.getDate();
-        TimePickerDialog.show({
-          selected: now,
-          onAccept: (t: TimePickerResult): void => {
-            const sendDate: number = Math.floor(new Date(
-              y, m, d, t.hour, t.minute, 0).getTime() / 1000);
-            if (sendDate <= Math.floor(Date.now() / 1000)) {
-              this.showToast('定时时间需晚于当前时间');
-              return;
-            }
-            onPicked(sendDate);
-          }
+    } else {
+      const text: string = this.inputText;
+      MessageStore.getInstance().scheduleText(this.chatId, text, sendDate)
+        .then((): void => {
+          this.applyProgrammaticInput('');
+          DraftStore.getInstance().clear(this.chatId);
+          this.sheetVisible = false;
+          this.sheetMode = '';
+          this.showToast('消息已定时');
+        })
+        .catch((e: Error): void => {
+          this.showToast(e.message.length > 0 ? e.message : '定时发送失败');
         });
-      }
-    });
+    }
   }
 
   /** scheduled 单条展示时间（send_date →「M月D日 HH:mm」） */
@@ -877,6 +881,69 @@ export struct ChatPanel {
     .alignItems(VerticalAlign.Center)
   }
 
+  /** F14：定时选择面板（内嵌 DatePicker/TimePicker；新建与改时间共路） */
+  @Builder
+  schedulePickSheet() {
+    Column({ space: 12 }) {
+      Row() {
+        Text(this.pickTargetId > 0 ? '修改定时' : '定时发送')
+          .fontSize(16)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(ChatUi.TEXT_PRIMARY)
+        Blank()
+        Text('关闭')
+          .fontSize(14)
+          .fontColor(ChatUi.ACCENT)
+          .onClick((): void => {
+            this.sheetVisible = false;
+            this.sheetMode = '';
+          })
+      }
+      .width('100%')
+      .height(48)
+      .padding({ left: 16, right: 16 })
+      .alignItems(VerticalAlign.Center)
+
+      Row({ space: 12 }) {
+        DatePicker({ start: new Date(2020, 0, 1), end: new Date(2100, 11, 31), selected: this.pickDate })
+          .lunar(false)
+          .onChange((value: DatePickerResult): void => {
+            this.pickDate = new Date(
+              value.year ?? this.pickDate.getFullYear(),
+              value.month ?? this.pickDate.getMonth(),
+              value.day ?? this.pickDate.getDate());
+          })
+        TimePicker({ selected: this.pickTime })
+          .onChange((value: TimePickerResult): void => {
+            const d: Date = this.pickTime;
+            this.pickTime = new Date(d.getFullYear(), d.getMonth(), d.getDate(),
+              value.hour ?? d.getHours(), value.minute ?? d.getMinutes());
+          })
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.Center)
+
+      Row() {
+        Text(this.pickTargetId > 0 ? '确认修改' : '确认定时')
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(ChatUi.TEXT_PRIMARY)
+          .height(40)
+          .padding({ left: 32, right: 32 })
+          .borderRadius(8)
+          .backgroundColor('#265288C1')
+          .onClick((): void => {
+            this.confirmPick();
+          })
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.Center)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(ChatUi.LIST_BG)
+  }
+
   /** 弹层分发（mode 决定内容） */
   @Builder
   sheetContent() {
@@ -892,6 +959,8 @@ export struct ChatPanel {
       this.sendContactSheet()
     } else if (this.sheetMode === SCHEDULED_SHEET_MODE) {
       this.scheduledSheet()
+    } else if (this.sheetMode === SCHEDULED_PICK_SHEET_MODE) {
+      this.schedulePickSheet()
     }
   }
 
