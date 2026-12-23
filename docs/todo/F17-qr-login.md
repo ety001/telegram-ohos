@@ -100,3 +100,32 @@ QR 渲染链路用「loadContent 直载 QR 页 + 预置测试 link」替代验�
 附：AuthService.sendAction 的 reject 统一改 new Error(msg)（原 reject string 导致调用方
 err.message=undefined——"请求失败: undefined" 即此）。同批修：设置页登出钮 wrapper 挂点击
 （e5b090e，见 F35 附录）。
+
+## 7 真机出码与代理恢复链路修复（2026-12-23 深夜，2128d0b）
+
+用户怀疑 QR 超时因未用代理，外部实证：SOCKS5 localhost:1081 访问 api.telegram.org=302（2.5s）
+代理路径正常 → 定位到应用侧。链路核查：saveAndApply→applyProxy(addProxy+enable) 落 TDLib ✓，
+但 **启动恢复链路缺失**（getProxy 仅 ProxyPage 表单回填调用，登录前 TDLib 实例从未应用代理）
+→ QR 流程直连挂起 → 20s 超时。根因确认。
+
+### 修复（2128d0b）
+
+- AuthService.start()：自动恢复已存代理（getProxy→非 null→applyProxy=addProxy+enable）——
+  官方桌面同款行为（登录前配置对所有连接生效）；addProxy(enable) 后 TDLib 网络层自动按新
+  代理重连，晚于连接开始亦生效。日志 'restore saved proxy (enable)' ✓ 启动实证。
+- updateConnectionState 常驻路由 → AppStorage 'tdConnectionState'；QrLoginPage @StorageLink
+  镜像 + connectingLabel() 映射真实连接态文案（经代理连接/等待网络/连接中/同步中）。
+
+### 真机验收（出码 + 轮换）
+
+| # | 项 | 结果 |
+|---|---|---|
+| 1 | 代理启动恢复 | ✅ hilog 'restore saved proxy (enable)' 启动即达 |
+| 2 | QR 真实出码 | ✅ qr_live.png：完整 QR 白卡（经 SOCKS5 生成 login token → link 到达）|
+| 3 | link 轮换重绘 | ✅ 30s 前后图案指纹 9a41d2→d4d744 完全变化（重绘生效）|
+| 4 | 连接态真实映射 | ✅ connectionState Connecting 日志 + 文案映射接线 |
+
+### 待人工（用户扫码）
+
+QR 现于屏上轮换中——手机 Telegram 扫码 → 确认 → 本端状态机推进（READY 或 waitPassword）→
+自动进主界面/密码页。扫码后如遇异常抓 hilog authorizationState 流即可定位。
