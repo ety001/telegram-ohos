@@ -68,6 +68,8 @@ struct PasswordPage {
       }
 
       TextInput({ text: this.passwordText, placeholder: '两步验证密码' })
+          .placeholderColor(AuthUi.TEXT_SECONDARY)
+        .placeholderColor(AuthUi.TEXT_SECONDARY)
         .type(InputType.Password)
         .height(AuthUi.INPUT_HEIGHT)
         .backgroundColor(AuthUi.INPUT_BG)
@@ -89,7 +91,7 @@ struct PasswordPage {
           this.submit();
         })
     }
-    .width(AuthUi.CARD_WIDTH)
+    .width('100%').constraintSize({ maxWidth: AuthUi.CARD_MAX_WIDTH })
     .padding(24)
     .borderRadius(12)
     .backgroundColor(AuthUi.CARD_BG)

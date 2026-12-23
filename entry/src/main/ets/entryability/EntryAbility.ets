@@ -2,6 +2,8 @@ import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { BusinessError, deviceInfo } from '@kit.BasicServicesKit';
+import { display } from '@kit.ArkUI';
+import { fileIo } from '@kit.CoreFileKit';
 import { ConfigStore } from '../core/ConfigStore';
 import { DraftStore } from '../core/DraftStore';
 import { ThemeStore } from '../core/ThemeStore';
@@ -67,9 +69,10 @@ export default class EntryAbility extends UIAbility {
     AppStorage.setOrCreate('windowStage', windowStage);
     // 断点初值先于首页 loadContent 就绪（Index aboutToAppear 即可读到真实断点）
     BreakpointTool.getInstance().attach(windowStage);
-    // 2in1：启动即最大化。实测（2026-12-20）浮动窗口模式下系统不向本应用派发
-    // 滚轮/触摸板 axis 事件（点击/悬停正常），表现为「消息列表滚不动」；最大化后恢复。
-    this.maximizeOnPc(windowStage);
+    // F38：2in1 桌面自由窗口——默认 900×720vp，记住上次窗口化尺寸（最大化尺寸不记，
+    // 退出时若最大化则下次回落默认）。原 maximizeOnPc workaround（axis 不派发规避）移除：
+    // 消息列表滚动不依赖应用层 axis 事件，浮窗滚动异常的真正根因（空 overlay）已修（§十八）。
+    this.applyDesktopWindow(windowStage);
     // 注意：不注册 windowStageClose 监听！
     // 因为注册后会导致 onPrepareToTerminate 不再被调用（官方文档明确说明）
     // 窗口关闭拦截完全依赖 onPrepareToTerminate 返回 true
@@ -84,18 +87,53 @@ export default class EntryAbility extends UIAbility {
     });
   }
 
-  /** 2in1 启动最大化（非 PC 形态忽略；失败不影响主流程） */
-  private maximizeOnPc(windowStage: window.WindowStage): void {
+  /** F38：2in1 桌面窗口——恢复上次窗口化尺寸（无记录则默认 900×720vp），并挂
+   *  windowSizeChange 持久化（最大化/近满屏尺寸不持久化，下次回落默认；非 2in1 不动） */
+  private applyDesktopWindow(windowStage: window.WindowStage): void {
+    if (deviceInfo.deviceType !== '2in1') {
+      return;
+    }
     try {
-      if (deviceInfo.deviceType !== '2in1') {
-        return;
-      }
+      const disp: display.Display = display.getDefaultDisplaySync();
+      const density: number = disp.densityPixels > 0 ? disp.densityPixels : 1;
       const mainWindow: window.Window = windowStage.getMainWindowSync();
-      mainWindow.maximize().catch((err: BusinessError): void => {
-        hilog.warn(LOG_DOMAIN, TAG, 'maximize failed: %{public}s', JSON.stringify(err));
+      let wVp: number = 900;
+      let hVp: number = 720;
+      try {
+        const path: string = `${ConfigStore.getFilesDir()}/window.json`;
+        if (fileIo.accessSync(path)) {
+          const parsed: Record<string, number> =
+            JSON.parse(fileIo.readTextSync(path)) as Record<string, number>;
+          const savedW: number = Number(parsed['w']) || 0;
+          const savedH: number = Number(parsed['h']) || 0;
+          // 合法区间护栏（过小不可用；≈满屏视为曾最大化，不恢复）
+          if (savedW >= 480 && savedH >= 480 && savedW < disp.width * 0.9) {
+            wVp = savedW;
+            hVp = savedH;
+          }
+        }
+      } catch (err) {
+        hilog.warn(LOG_DOMAIN, TAG, 'window.json read failed, use default');
+      }
+      mainWindow.resize(Math.round(wVp * density), Math.round(hVp * density));
+      mainWindow.on('windowSizeChange', (size: window.Size): void => {
+        try {
+          // 近满屏（最大化）不持久化：退出时最大化 → 下次回落默认窗口尺寸
+          if (size.width >= disp.width * 0.9) {
+            return;
+          }
+          const path: string = `${ConfigStore.getFilesDir()}/window.json`;
+          const file: fileIo.File = fileIo.openSync(path,
+            fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
+          fileIo.writeSync(file.fd,
+            JSON.stringify({ w: Math.round(size.width / density), h: Math.round(size.height / density) }));
+          fileIo.closeSync(file);
+        } catch (err) {
+          hilog.warn(LOG_DOMAIN, TAG, 'window.json write failed');
+        }
       });
     } catch (err) {
-      hilog.warn(LOG_DOMAIN, TAG, 'maximize skipped: %{public}s', JSON.stringify(err));
+      hilog.warn(LOG_DOMAIN, TAG, 'applyDesktopWindow skipped: %{public}s', JSON.stringify(err));
     }
   }
 

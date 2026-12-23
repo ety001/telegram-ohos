@@ -13,6 +13,8 @@ export class AuthUi {
   static get TEXT_SECONDARY(): string { return ThemeStore.pick('TEXT_SECONDARY', '#708499'); } // windowSubTextFg
   static get TEXT_ERROR(): string { return ThemeStore.pick('BUBBLE_ERROR', '#EF5959'); } // windowTextFgError
   static get TEXT_OK(): string { return ThemeStore.pick('ONLINE_DOT', '#85DE85'); } // peer2 绿
+  /** F38：卡片最大宽（窗口自适应——窄窗口撑满-边距，宽窗口封顶居中） */
+  static readonly CARD_MAX_WIDTH: number = 520;
   static readonly CARD_WIDTH: number = 380;
   static readonly INPUT_HEIGHT: number = 44;
 }

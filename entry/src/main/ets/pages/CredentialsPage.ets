@@ -82,6 +82,7 @@ struct CredentialsPage {
       Column({ space: 8 }) {
         Text('api_id').fontSize(13).fontColor(AuthUi.TEXT_SECONDARY)
         TextInput({ text: this.apiIdText, placeholder: '例如 1234567' })
+          .placeholderColor(AuthUi.TEXT_SECONDARY)
           .type(InputType.Number)
           .height(AuthUi.INPUT_HEIGHT)
           .backgroundColor(AuthUi.INPUT_BG)
@@ -92,6 +93,7 @@ struct CredentialsPage {
 
         Text('api_hash').fontSize(13).fontColor(AuthUi.TEXT_SECONDARY)
         TextInput({ text: this.apiHashText, placeholder: '32 位十六进制字符串' })
+          .placeholderColor(AuthUi.TEXT_SECONDARY)
           .height(AuthUi.INPUT_HEIGHT)
           .backgroundColor(AuthUi.INPUT_BG)
           .fontColor(AuthUi.TEXT_PRIMARY)
@@ -115,7 +117,7 @@ struct CredentialsPage {
           this.submit();
         })
     }
-    .width(AuthUi.CARD_WIDTH)
+    .width('100%').constraintSize({ maxWidth: AuthUi.CARD_MAX_WIDTH })
     .padding(24)
     .borderRadius(12)
     .backgroundColor(AuthUi.CARD_BG)

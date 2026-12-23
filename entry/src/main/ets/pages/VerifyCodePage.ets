@@ -119,6 +119,8 @@ struct VerifyCodePage {
       }
 
       TextInput({ text: this.codeText, placeholder: '验证码' })
+          .placeholderColor(AuthUi.TEXT_SECONDARY)
+        .placeholderColor(AuthUi.TEXT_SECONDARY)
         .type(InputType.Number)
         .height(AuthUi.INPUT_HEIGHT)
         .backgroundColor(AuthUi.INPUT_BG)
@@ -147,7 +149,7 @@ struct VerifyCodePage {
           this.resend();
         })
     }
-    .width(AuthUi.CARD_WIDTH)
+    .width('100%').constraintSize({ maxWidth: AuthUi.CARD_MAX_WIDTH })
     .padding(24)
     .borderRadius(12)
     .backgroundColor(AuthUi.CARD_BG)

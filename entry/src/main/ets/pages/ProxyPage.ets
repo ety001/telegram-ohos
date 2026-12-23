@@ -234,7 +234,7 @@ struct ProxyPage {
           router.back();
         })
     }
-    .width(AuthUi.CARD_WIDTH)
+    .width('100%').constraintSize({ maxWidth: AuthUi.CARD_MAX_WIDTH })
     .padding(24)
     .borderRadius(12)
     .backgroundColor(AuthUi.CARD_BG)
