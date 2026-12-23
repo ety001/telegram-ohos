@@ -46,3 +46,30 @@
 
 - 窗口自由化+卡片自适应+placeholder 主题化（一次提交）
 - window resize 被 clamp 至 520×683 的系统行为待观察（F38 §1）
+
+## 6 附录：登录页/QR 页配色对齐官方 login-intro（F38/F17 交叉，用户复测驱动）
+
+用户复测发现浅色登录页三层色不搭（白页面+浅灰浮卡+异色输入框）——官方桌面登录/intro 页
+**没有浮卡结构**：整窗 windowBg 平铺，输入框是页面底上的凹入 field。
+
+### 官方实值（tdesktop 两主题 palette，theme_extract/day-base|night-base）
+
+| 键 | day | night | 落地 |
+|---|---|---|---|
+| windowBg（页面底/卡片底） | #ffffff | #17212b | AuthUi.CARD_BG（语义=页面底）|
+| 输入框凹底 | #ffffff（白底靠描边区分） | windowBgOver #232e3c | AuthUi.INPUT_BG（新键 INPUT_FIELD_BG）|
+| 输入框描边 | 浅灰线（windowFg 黑 12% 近似） | 无（凹底自区分） | AuthUi.INPUT_BORDER（新键 INPUT_FIELD_BORDER）|
+| windowFg（文字） | #000000 | #f5f5f5 | 既有 TEXT_PRIMARY |
+
+### 改动
+
+- AuthUi：CARD_BG 改读 PAGE_BG（页面底语义）；新增 INPUT_FIELD_BG/INPUT_FIELD_BORDER 两键；
+  ThemeStore.LIGHT 同步（深色走 fallback）。
+- 五页 TextInput 补 `.border({ width: 1, color: AuthUi.INPUT_BORDER })`（浅色浅灰线、深色透明）。
+- placeholderColor（F38 主修）+ 描边（本附录）共同构成官方输入框形态。
+
+### 验收截图（真机 2in1 登录页）
+
+- f38_dark_login3.png：深色整窗 #17212B 平铺 + 输入框 #232E3C 凹底（像素采样 ✓）+ 白字/蓝按钮
+- f38_light_zoom.png：浅色整窗白 + 白底输入框浅灰描边 + placeholder 中灰
+- 深浅均无浮卡分层，对齐官方 login/intro 形态
