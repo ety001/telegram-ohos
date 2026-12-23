@@ -80,3 +80,23 @@ generateBarcode.createBarcode(content: string, {
 QR 渲染链路用「loadContent 直载 QR 页 + 预置测试 link」替代验证（验收后 loadContent 与
 预置 link 钩子均已还原删除，grep TODO-REMOVE 零残留）。generateBarcode 系统组件
 （@kit.ScanKit，since 11）在本 SDK/HMS 层实证可用，无需自实现编码器。
+
+## 6 用户复测修复（2026-12-23 晚，6e9707a）
+
+用户复测两问题（ProxyPage/QR 入口），已修：
+
+1. **ProxyPage 输入框 placeholder 黑色**：上次 placeholderColor 是逐输入框设置（非全局），
+   ProxyPage 五框漏了——本轮全工程 TextInput 审计补齐（placeholderColor + INPUT_BORDER 凹底
+   描边对齐登录页形态）；深浅双主题截图验证 ✓（proxy_dark/proxy_light——深浅均浅灰/中灰可读）。
+2. **「二维码登录」点击无反应（主因=形态缺陷）**：原实现等 WAIT_OTHER_DEVICE 到达才路由，
+   未连 TDLib 时永远无反应。改官方同款：**点击立即进 QR 页**，页内显示「连接 TDLib 中…」；
+   20s 无 link → 超时提示「请检查网络或先配置代理」。真机验证：未连 TDLib 点击 → 立即进 QR
+   页显示连接中 ✓（qr_connecting.png，日志 requestQrCode sent + connectionState Connecting）。
+   用户配好 SOCKS5 localhost:1081 连通后 link 到达自动出码（待用户复测）。
+3. **连通测试按钮隐形**：底色 CARD_BG 语义改页面底后按钮与页面同色 → 改官方 secondary
+   button 形态（透明底+ACCENT 描边+ACCENT 文字），与保存并应用主按钮形成主次对比；深浅
+   截图 ✓（proxy_dark/proxy_light）。
+
+附：AuthService.sendAction 的 reject 统一改 new Error(msg)（原 reject string 导致调用方
+err.message=undefined——"请求失败: undefined" 即此）。同批修：设置页登出钮 wrapper 挂点击
+（e5b090e，见 F35 附录）。
