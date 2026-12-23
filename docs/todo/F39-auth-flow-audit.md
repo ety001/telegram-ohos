@@ -70,3 +70,21 @@ onAuthState 观察者独立吃新 link 重绘 ✓——两者配合正确（F17 
 ## 5 修复与验证记录
 
 见 §6（本轮 P1/P2 修复提交）。
+
+## 6 P1/P2 修复与真机验证（2026-12-24）
+
+- **P1**：Index.routeToPage 加 `router.getState().path` 防重（栈顶同页跳过）——
+  LOGGING_OUT/CLOSED 与 waitPhoneNumber 相继路由 PAGE_LOGIN 不再双 push。
+- **P2**：QrLoginPage「使用手机号登录」由 router.back() 改 pushUrl(PAGE_LOGIN)——
+  冷启动 pending QR 栈（Index→QrLogin，无 LoginPage）下正确落登录页。
+
+### 真机验证（登出态 + pending QR 恢复场景，一石二鸟）
+
+设备重启后 TDLib 恢复 pending QR query → WAIT_OTHER_DEVICE → **直达 QR 页 ✓**（场景 3 路由
+正确性顺带实证）；dumpLayout 确认页面元素唯一无重复 ✓；点「使用手机号登录」→ **LoginPage
+正确出现**（pushUrl 落点 ✓）——P2 修复实证。P1 防重由「waitPhoneNumber 态下页面唯一」
+旁证（未被二次 push）。proxy_light/f38_light_zoom 等深浅截图沿用上轮。
+
+### 遗留（真人配合）
+
+- 真实 SMS 验证码、真实扫码二次登录（P1 防重的 back 行为复验）——留用户下次登录。
