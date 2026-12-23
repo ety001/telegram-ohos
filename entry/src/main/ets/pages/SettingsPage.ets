@@ -486,14 +486,12 @@ struct SettingsPage {
     .borderRadius(12)
     .backgroundColor('#2EEF5959')
     .onClick((): void => {
-      hilog.info(0x0012, 'SettingsPage', 'TODO-REMOVE-LOGOUT onClick fired');
       this.confirmLogout();
     })
   }
 
   /** 登出二次确认（AlertDialog）：logOut 触发授权状态机流转自动回登录页 */
   private confirmLogout(): void {
-    hilog.info(0x0012, 'SettingsPage', 'TODO-REMOVE-LOGOUT confirmLogout entered');
     this.getUIContext().showAlertDialog({
 
       title: '登出账号',
@@ -512,7 +510,6 @@ struct SettingsPage {
         }
       }
     });
-    hilog.info(0x0012, 'SettingsPage', 'TODO-REMOVE-LOGOUT showAlertDialog called');
   }
 
   /** td_execute 同步探测 TDLib 版本（1.8.63 契约：getOption(version) 可同步调用） */
