@@ -64,3 +64,25 @@ Scroll
   "切主题会跳回会话列表"是既有设计，未在本次改动；
 - 无滚动位置记忆（设置页很短，暂不需要）；
 - 未做无障碍/键盘焦点态（桌面端 Tab 走查未覆盖）。
+
+## 附：登出按钮点击无反应 bug（2026-12-23 修复，e5b090e）
+
+用户真机报：登出整宽红底钮点击无任何反应（对话框不弹）。
+
+**取证**：三点探针（onClick/confirmLogout/showAlertDialog）+ 注入点击——因会话恰处于已登出态
+（用户 F17 验收前置），设置页不可达，取证改为确定性探针（aboutToAppear 直调）+ 静态对照分析。
+
+**双根因**：
+1. §十二坑2 变体：登出 Text 的 onClick 位于 sectionAccount @Builder 深处，部分更新场景偶发
+   不响应（同轮 F14 面板条目条 onClick 偶发失效实证同款）→ 修：点击上移到 wrapper Column
+   （坑2 处方）。同构的清除缓存钮（:77）同批加固。
+2. 顺带实锤独立缺陷：AuthService.sendAction 的 reject 一律传 **string**（"qr timeout"/error msg），
+   调用方 `catch((err: Error) => err.message)` 全部拿到 **undefined**（F17 二维码登录
+   "请求失败: undefined" 直证）→ 修：reject 统一 `new Error(msg)`（ExtraWaiter.reject 类型
+   放宽为 Object）。
+
+**requestQrCode 改 fire-and-forget**：TDLib 生成 QR token 需联网，慢网络下 Ok 响应可能远超
+15s；官方语义只发请求，状态机推进（WAIT_OTHER_DEVICE 到达 → Index 路由 QR 页）才是 UI 信号，
+不等待响应。
+
+**遗留验证（需登录态）**：用户扫码登录后点登出钮 → 对话框应弹出（点「取消」保护会话即可）。
