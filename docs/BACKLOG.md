@@ -57,6 +57,7 @@
 | F22 | 草稿跨重启持久化 | `[x]` | 完成：落盘 `filesDir/drafts.json`（preferences 的 put/flush 在本机不 resolve）；修启动期误清 + 空文本回写抹除；顺带修复「聊天输入栏被挤出窗口」（根容器 Stack→Column+overlay、layoutWeight 撑满）。见 `docs/todo/F22-draft-persistence.md` |
 | F23 | 编辑可用性精确判定 | `[x]` | 完成：`getMessageProperties.can_be_edited` 三态判定真机闭环（服务端权威值实测往返，can_be_edited=true/false 显隐正确；own 48h 内/对方/超窗三类菜单全部验证）；顺带修取消编辑泄漏原文（9d5a01d）。同 API 扩展 can_be_deleted 等另立任务，见 `docs/todo/F23-editable.md` §2 |
 | F24 | 手机端保活实测（>24h） | `[ ]` | PC 免 ACL；手机端需系统 ACL（被拒，已确定性处理，待实测口径确认） |
+| F40 | 快捷栏图标右键「退出」无效 | `[ ]` | 现象：2in1 快捷栏应用图标右键菜单点「退出」应用不退出（2026-12-25 用户报）。头号嫌疑：KeepAliveService 长时任务未释放阻止终止（参见 PLAN.md M4）；下一步：hilog 抓退出信号生命周期回调 + ps 查进程存活 + 验证释放长时任务后 terminateSelf 生效。调试因 LLM 网关全天不稳定暂停 |
 
 ## 五、界面 1:1 细节
 
