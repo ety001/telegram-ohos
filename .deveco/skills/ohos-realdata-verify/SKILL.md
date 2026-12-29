@@ -50,6 +50,7 @@ if (this.chatId !== 0 && !AppStorage.get<boolean>(flag)) {
 | `uitest uiInput swipe/drag/fling` | 对本工程 ArkUI `List` **不产生滚动**（多次实测位移为 0） |
 | `uitest uiInput doubleClick <x> <y>` | 点标题栏可最大化窗口，最大化后坐标按 `截图坐标 × density` 换算（本机 1.6125，约 ×3） |
 | `uitest uiInput text` | 只支持中文；ASCII 走 `uinput -K -t 'text'` |
+| `uitest uiInput keyEvent` | **安全红线（F40 教训）**：键事件全局生效不认窗口归属——禁发 `Alt+F4` 等窗口管理快捷键（2026-12-30 一条 `keyEvent 2045 2093` 直接关掉了用户的 DevEco Studio）；也**禁止拉起无关系统应用抢焦点**制造后台态（干扰用机且 PC 上失焦根本不触发 onBackground）。窗口三键/右键菜单/托盘点击注入不了，用 question 请用户点 |
 
 需要"滚到底部"时，与其跟注入较劲，不如**重启 app 再进会话**（进入会话会自动定位到底部），
 或用业务动作（发送一条消息）驱动列表滚动。
