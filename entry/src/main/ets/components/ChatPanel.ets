@@ -213,6 +213,8 @@ export struct ChatPanel {
   @State translateTargetLang: string = '';
   /** F30：待译原文（切目标语言时复用，不必回查消息） */
   private translateSourceText: string = '';
+  /** F30 选区翻译：原文预览（非空=本次面板来自选区翻译；面板内展示供用户确认） */
+  @State translateSourcePreview: string = '';
   /** F30：翻译失败原因（面板内展示 + 可重试；不再直接关面板丢上下文） */
   @State translateError: string = '';
   @State translateSourceLabel: string = '';
@@ -490,6 +492,9 @@ export struct ChatPanel {
                   onTranslateAction: (messageId: number): void => {
                     this.translateMessage(messageId);
                   },
+                  onTranslateSelection: (text: string): void => {
+                    this.translateSelection(text);
+                  },
                   onPollVote: (messageId: number, poll: PollModel, optionIds: Array<number>): void => {
                     this.votePoll(messageId, poll, optionIds);
                   }
@@ -677,6 +682,9 @@ export struct ChatPanel {
       height: this.sheetMode === SCHEDULED_SHEET_MODE || this.sheetMode === SCHEDULED_PICK_SHEET_MODE
         ? SheetSize.LARGE : SheetSize.MEDIUM,
       dragBar: true,
+      // F30：译文面板用自绘关闭钮（系统 X 在应用内深色主题下不可辨，且与首行内容重叠），
+      // 其余弹层维持系统关闭钮
+      showClose: this.sheetMode !== TRANSLATE_SHEET_MODE,
       backgroundColor: ChatUi.LIST_BG,
       onDisappear: (): void => {
         this.sheetVisible = false;
@@ -987,11 +995,32 @@ export struct ChatPanel {
   @Builder
   translateSheet() {
     Column() {
-      Text(this.translateSourceLabel.length > 0 ? this.translateSourceLabel : '翻译')
-        .fontSize(16)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(ChatUi.TEXT_PRIMARY)
-        .margin({ top: 12, bottom: 6 })
+      // 标题行 + 自绘关闭钮（showClose 关掉系统 X：深色主题不可辨且与内容重叠）
+      Row() {
+        Text(this.translateSourceLabel.length > 0 ? this.translateSourceLabel : '翻译')
+          .fontSize(16)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(ChatUi.TEXT_PRIMARY)
+          .layoutWeight(1)
+        SymbolIcon({ symbol: $r('sys.symbol.xmark'), iconSize: 16, iconColor: ChatUi.TEXT_SECONDARY })
+          .padding(8)
+          .onClick((): void => {
+            this.sheetVisible = false;
+          })
+      }
+      .width('100%')
+      .padding({ left: 16, right: 8, top: 4 })
+      .margin({ bottom: 4 })
+      // F30 选区翻译：原文预览（仅选区路径有值）——让用户一眼确认翻的是选区而非整条
+      if (this.translateSourcePreview.length > 0) {
+        Text(this.translateSourcePreview)
+          .fontSize(13)
+          .fontColor(ChatUi.TEXT_SECONDARY)
+          .maxLines(3)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+          .padding({ left: 20, right: 20, top: 2, bottom: 4 })
+      }
       // F30：目标语言切换（点选即重译；当前语言高亮）
       Scroll() {
         Row({ space: 8 }) {
@@ -2735,6 +2764,21 @@ export struct ChatPanel {
     }
     const lang: string = this.translateTargetLang.length > 0 ? this.translateTargetLang : this.systemLanguageCode();
     this.translateSourceText = text;
+    this.translateSourcePreview = ''; // 整条翻译：消息本体在屏上，无需预览
+    this.sheetMode = TRANSLATE_SHEET_MODE;
+    this.sheetVisible = true;
+    this.requestTranslation(lang);
+  }
+
+  /** F30 选区翻译：以选中片段为原文复用译文面板（面板内展示原文预览供确认翻的是选区） */
+  private translateSelection(text: string): void {
+    const trimmed: string = text.trim();
+    if (trimmed.length === 0) {
+      return;
+    }
+    const lang: string = this.translateTargetLang.length > 0 ? this.translateTargetLang : this.systemLanguageCode();
+    this.translateSourceText = trimmed;
+    this.translateSourcePreview = trimmed;
     this.sheetMode = TRANSLATE_SHEET_MODE;
     this.sheetVisible = true;
     this.requestTranslation(lang);

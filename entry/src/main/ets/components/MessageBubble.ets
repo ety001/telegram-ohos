@@ -350,6 +350,9 @@ export struct MessageBubble {
   /** 翻译回调（translateText 流程在宿主：结果面板） */
   onTranslateAction: (messageId: number) => void = (messageId: number): void => {
   };
+  /** 选区翻译回调（F30：气泡文本可选，选区文本交宿主复用译文面板） */
+  onTranslateSelection: (text: string) => void = (text: string): void => {
+  };
   /** 已读时间回调（getMessageReadDate → toast 结果） */
   onReadInfoAction: (messageId: number) => void = (messageId: number): void => {
   };
@@ -939,6 +942,27 @@ export struct MessageBubble {
   bubbleMenu() {
     Menu() {
       if (!this.selectionMode) {
+      // F30：右键/长按时存在文字选区 → 只弹「复制/翻译片段」（tdesktop 选区语义），
+      // 整条消息菜单让位；无选区回退完整消息菜单
+      if (this.selectionActive()) {
+        MenuItem({
+          content: '复制片段',
+          symbolStartIcon: menuIconModifier($r('sys.symbol.doc_filled_on_doc'), ChatUi.TEXT_PRIMARY)
+        })
+          .contentFontColor(ChatUi.TEXT_PRIMARY)
+          .onClick((): void => {
+            this.copySelection();
+          })
+        MenuItem({
+          content: '翻译片段',
+          symbolStartIcon: menuIconModifier($r('sys.symbol.translate'), ChatUi.TEXT_PRIMARY)
+        })
+          .contentFontColor(ChatUi.TEXT_PRIMARY)
+          .onClick((): void => {
+            this.onTranslateSelection(
+              this.currentSelectionText(this.activePlain(), this.activeSegments()));
+          })
+      } else {
       if (this.model.messageId > 0 && this.model.sendState !== BubbleSendState.SENDING &&
         this.model.sendState !== BubbleSendState.FAILED) {
         // 仅已确认消息可回复：对 yet-unsent/local 消息回复会让 TDLib 生成非法 reply_to
@@ -1096,6 +1120,7 @@ export struct MessageBubble {
           .onClick((): void => {
             this.onReadInfoAction(this.model.messageId);
           })
+      }
       }
       }
     }
@@ -3192,13 +3217,127 @@ export struct MessageBubble {
       .fontSize(fontSize)
       .lineHeight(lineHeight)
       .textAlign(TextAlign.Start)
+      // F30：气泡文本可选（长按/拖拽选区，600ms 选区菜单优先于 800ms 消息长按菜单——官方规则）。
+      // 右键仍走气泡消息菜单（bubbleMenu 内按选区状态分流「复制/翻译片段」，
+      // bindSelectionMenu(RIGHT_CLICK) 与消息右键菜单同弹无优先级，实测冲突弃用）
+      .copyOption(CopyOptions.LocalDevice)
+      .editMenuOptions(this.selectionEditMenu(plain, segments))
+      .onTextSelectionChange((start: number, end: number): void => {
+        this.selectionStart = start;
+        this.selectionEnd = end;
+      })
+      // 接管可选文本的右键触发槽位：不接管时 ArkUI 会先弹系统默认文本右键菜单
+      // （文档称默认仅 LONG_PRESS 响应，PC 实测右键也弹）再被气泡菜单顶掉 = 菜单闪现
+      .bindSelectionMenu(TextSpanType.TEXT, emptySelectionMenu(), TextResponseType.RIGHT_CLICK)
     } else {
       Text(plain)
         .fontSize(fontSize)
         .lineHeight(lineHeight)
         .fontColor(this.model.isOutgoing ? ChatUi.BUBBLE_TEXT_OUT : ChatUi.TEXT_PRIMARY)
         .textAlign(TextAlign.Start)
+        .copyOption(CopyOptions.LocalDevice)
+        .editMenuOptions(this.selectionEditMenu(plain, segments))
+        .onTextSelectionChange((start: number, end: number): void => {
+          this.selectionStart = start;
+          this.selectionEnd = end;
+        })
+        .bindSelectionMenu(TextSpanType.TEXT, emptySelectionMenu(), TextResponseType.RIGHT_CLICK)
     }
+  }
+
+  // ---------------- 选区翻译（F30） ----------------
+
+  /** 选区菜单「翻译」项 id（同一实例，equals 稳定命中） */
+  private readonly translateMenuId: TextMenuItemId = TextMenuItemId.of('translate_selection');
+  /** 当前选区范围（onTextSelectionChange 持续跟踪；消息菜单按此分流「复制/翻译片段」） */
+  private selectionStart: number = -1;
+  private selectionEnd: number = -1;
+
+  /**
+   * 选区菜单工厂：保留系统复制/全选默认样式与触发条件（官方语义），追加「翻译」项。
+   * onMenuItemClick 的 range 为选区 UTF-16 索引（TextRange）。
+   */
+  private selectionEditMenu(plain: string, segments: Array<RichSegment>): EditMenuOptions {
+    return {
+      onCreateMenu: (menuItems: Array<TextMenuItem>): Array<TextMenuItem> => {
+        const item: TextMenuItem = { content: '翻译', id: this.translateMenuId };
+        menuItems.push(item);
+        return menuItems;
+      },
+      onMenuItemClick: (menuItem: TextMenuItem, range: TextRange): boolean => {
+        if (!menuItem.id.equals(this.translateMenuId)) {
+          return false; // 系统项走系统默认逻辑
+        }
+        const text: string = this.selectionTextOf(plain, segments, range);
+        if (text.length > 0) {
+          this.onTranslateSelection(text);
+        }
+        return true; // 拦截系统逻辑
+      }
+    };
+  }
+
+  /** 选区 [start,end) → 可译文本：纯文本直接截取；富文本按非表情 Span 拼接串映射（表情位丢弃） */
+  private selectionTextOf(plain: string, segments: Array<RichSegment>, range: TextRange): string {
+    const start: number = range.start !== undefined ? range.start : 0;
+    const end: number = range.end !== undefined ? range.end : 0;
+    if (end <= start) {
+      return '';
+    }
+    if (!this.hasRichStyle(segments)) {
+      return plain.substring(start, Math.min(end, plain.length)).trim();
+    }
+    let result: string = '';
+    let offset: number = 0;
+    for (const segment of segments) {
+      if (segment.emojiId !== 0) {
+        continue; // 表情切片在选区拼接串中无文本位
+      }
+      const segEnd: number = offset + segment.text.length;
+      const from: number = Math.max(start, offset);
+      const to: number = Math.min(end, segEnd);
+      if (to > from) {
+        result += segment.text.substring(from - offset, to - offset);
+      }
+      offset = segEnd;
+    }
+    return result.trim();
+  }
+
+  /** 当前选区文本（选区菜单动作取用；-1 = 尚无有效选区） */
+  private currentSelectionText(plain: string, segments: Array<RichSegment>): string {
+    if (this.selectionStart < 0 || this.selectionEnd <= this.selectionStart) {
+      return '';
+    }
+    const range: TextRange = { start: this.selectionStart, end: this.selectionEnd };
+    return this.selectionTextOf(plain, segments, range);
+  }
+
+  /** 选区上下文是否有效（bubbleMenu 分流判定：有真实选中文字才显示「复制/翻译片段」） */
+  private selectionActive(): boolean {
+    return this.currentSelectionText(this.activePlain(), this.activeSegments()).length > 0;
+  }
+
+  /** 当前可选文本的原文（文本气泡=正文；媒体气泡=caption） */
+  private activePlain(): string {
+    return this.model.text.length > 0 ? this.model.text : this.model.caption;
+  }
+
+  /** 当前可选文本的富文本切片（与 activePlain 配对） */
+  private activeSegments(): Array<RichSegment> {
+    return this.model.text.length > 0 ? this.model.segments : this.model.captionSegments;
+  }
+
+  /** 复制当前选区（消息菜单「复制片段」动作） */
+  private copySelection(): void {
+    const text: string = this.currentSelectionText(this.activePlain(), this.activeSegments());
+    if (text.length === 0) {
+      return;
+    }
+    const data: pasteboard.PasteData =
+      pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, text);
+    pasteboard.getSystemPasteboard().setData(data).catch((): void => {
+    });
   }
 
   /**
@@ -3547,4 +3686,12 @@ export struct MessageBubble {
         .fontColor(this.model.isRead ? ChatUi.DATE_TEXT_OUT : ChatUi.SERVICE_TEXT_OUT)
     }
   }
+}
+
+/** F30：空选区菜单——占位接管 Text 右键触发槽位，抑制系统默认文本右键菜单（防菜单闪现） */
+@Builder
+export function emptySelectionMenu() {
+  Row()
+    .width(0)
+    .height(0)
 }
