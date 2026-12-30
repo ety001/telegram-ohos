@@ -61,6 +61,16 @@ if (this.chatId !== 0 && !AppStorage.get<boolean>(flag)) {
 setTimeout((): void => { this.scroller.scrollToIndex(0, false); }, 1500);  // 0 = 顶部
 ```
 
+### hilog 持续捕获的内存红线（F30 OOM 事故）
+
+`/data/storage/el2/base/cache` 是 **tmpfs（内存盘）**。后台挂 `hdc shell hilog > 文件`
+全量流式捕获（无过滤、无轮转、无人管）跑几小时就能吃掉 **GB 级真实内存**——2026-12-30
+F30 排查中两个未停的捕获累计 ~2.1GB 直接把系统顶到 OOM。规则：
+
+- 持续捕获必须**源头过滤**（`hdc shell "hilog | grep TAG" > 文件`），只留目标行；
+- 用完立即 kill 进程 + 删文件（`ps -ef | grep "hdc shell"` 核对，nohup 会脱离会话存活）；
+- 预估量级：全量 hilog ≈ 每小时数 GB，任何「挂着回头再看」的做法都必须先过滤。
+
 **别用 `uitest uiInput keyEvent 1`（BACK）当"收起弹层"**：它会把当前 app 窗口关掉/失焦，
 再截图拿到的是背后别的应用（本轮踩过，误以为 app 崩了）。收起菜单用 `click` 点空白处。
 
