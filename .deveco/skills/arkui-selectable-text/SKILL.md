@@ -60,3 +60,19 @@ Span 优先级更高不受影响）。另注意 TextMenuController 只有 setMen
 3. 点空白取消选区 → 同一气泡右键恢复完整消息菜单（粘滞回归测试）；
 4. 富文本气泡链接点击不破（可选模式下 Span onClick 行为需回归）；
 5. 长按触屏路径仍可用（系统选择菜单 + editMenuOptions 追加项）。
+
+## 六、富文本块级渲染（F37 spoiler/block_quote 补充坑）
+
+6. **Span 没有块级能力**（无左边框/块缩进）——block_quote 这类块级实体按实体边界把切片
+   序列拆 run（连续引用段 = `Row[左竖条 + 内嵌 Text]`），内嵌 Text 复用同一行内渲染函数。
+   嵌套实体（quote 含 quote）不递归，按普通行内切片渲染。
+7. **多文本节点必须节点级选区坐标系**：正文与引用块内嵌文本是两个 Text，选区索引坐标系
+   不同——每个节点的 `onTextSelectionChange` 闭包捕获自己的 (plain, segments) 存到组件字段，
+   选区菜单动作读该字段。用「消息级唯一 activePlain()」会在引用块内选区时映射错文本。
+8. **Span `textBackgroundStyle` 会被文本整形拆成多个视觉 run**（CJK 字体回退边界），
+   相邻 run 背景步进有缝 → 连续遮罩条断成多段，radius 0 也治不了（不是圆角问题）。
+   静态遮罩做到「语义正确」（文字全隐+可点击揭示）即止，无缝条带需要自绘 overlay（未做）。
+9. **hug 容器链上 `width('100%')` 解析成可用全宽**（F25 bubbleTimeRow 同型坑再现）：
+   引用块底条曾画到聊天区边缘。块级子项用 `constraintSize({maxWidth})` + hug，不要 100%。
+10. **`Text({controller})` 单参编译失败**（字面量落 content 槽位）；双参 `Text('', {controller})`
+    可用。TextMenuController 无 close 方法，程序化关选区菜单只能 TextController.closeSelectionMenu()。
