@@ -960,7 +960,7 @@ export struct MessageBubble {
           .contentFontColor(ChatUi.TEXT_PRIMARY)
           .onClick((): void => {
             this.onTranslateSelection(
-              this.currentSelectionText(this.activePlain(), this.activeSegments()));
+              this.currentSelectionText(this.selPlain, this.selSegments));
           })
       } else {
       if (this.model.messageId > 0 && this.model.sendState !== BubbleSendState.SENDING &&
@@ -3017,6 +3017,10 @@ export struct MessageBubble {
   private textInlineCacheValue: boolean = false;
 
   private textInline(): boolean {
+    // F37：引用块消息一律堆叠布局（块级引用与同行时间并排会互相挤压）
+    if (this.hasBlockQuote(this.model.segments)) {
+      return false;
+    }
     const text: string = this.model.text;
     // 键要能区分"同长度的不同文本"（编辑后长度可能不变）：带上首末字符
     const head: number = text.charCodeAt(0);
@@ -3180,11 +3184,58 @@ export struct MessageBubble {
    * Span 仅支持 onClick/onHover 两个通用事件（官方 span.d.ts 声明），链接点击经
    * stopPropagation 阻断冒泡，避免误触气泡级 onClick（图片预览/失败重试）。
    */
+  /**
+   * F37 富文本总入口：含 blockQuote 时按块边界拆 run（引用段 = 左竖条 + 内嵌文本的块级
+   * 容器——Span 无左边框/块级能力），否则单一直走 richInline（布局与原实现零差异）。
+   */
   @Builder
   richBody(segments: Array<RichSegment>, plain: string, fontSize: number, lineHeight: number) {
+    if (this.hasBlockQuote(segments)) {
+      // 注意：本 Column 不设 width('100%')——hug 容器链上 100% 会解析成聊天区全宽，
+      // 引用条溢出气泡右缘（F25 bubbleTimeRow 同型坑）；改为子项 hug + maxWidth 收敛
+      Column({ space: 4 }) {
+        ForEach(this.splitQuoteRuns(segments), (run: QuoteRun) => {
+          if (run.quote) {
+            Row({ space: 6 }) {
+              Column()
+                .width(3)
+                .borderRadius(2)
+                .backgroundColor(ChatUi.ACCENT)
+                .alignSelf(ItemAlign.Stretch)
+              this.richInline(run.segments, run.plain, fontSize, lineHeight,
+                `${this.model.messageId}_${run.absStart}`)
+            }
+            .alignItems(VerticalAlign.Top)
+            .backgroundColor(ChatUi.QUOTE_BG)
+            .borderRadius(4)
+            .padding({ left: 6, right: 6, top: 3, bottom: 3 })
+            .constraintSize({ maxWidth: TEXT_MAX_WIDTH })
+          } else {
+            this.richInline(run.segments, run.plain, fontSize, lineHeight,
+              `${this.model.messageId}_${run.absStart}`)
+          }
+        }, (run: QuoteRun) => `${run.absStart}_${run.quote}_${run.plain.length}`)
+      }
+      .alignItems(HorizontalAlign.Start)
+    } else {
+      this.richInline(segments, plain, fontSize, lineHeight, `${this.model.messageId}_0`)
+    }
+  }
+
+  /**
+   * 行内富文本（引用块内嵌同构复用）：
+   * - 无样式（无 entities 或全部为普通切片）→ 单 Text 纯文本（原路径，零开销）；
+   * - 有样式 → Text 内 ForEach Span 切片（Span 属性显式全量设置：不依赖父 Text 继承，
+   *   基色/装饰按切片样式计算）；F37 spoiler 未揭示切片以同色遮罩 + 微底条呈现，点击揭示。
+   * Span 仅支持 onClick/onHover 两个通用事件（官方 span.d.ts 声明），链接点击经
+   * stopPropagation 阻断冒泡，避免误触气泡级 onClick（图片预览/失败重试）。
+   */
+  @Builder
+  richInline(segments: Array<RichSegment>, plain: string, fontSize: number, lineHeight: number,
+    keyBase: string) {
     if (this.hasRichStyle(segments)) {
       Text() {
-        ForEach(segments, (segment: RichSegment) => {
+        ForEach(segments, (segment: RichSegment, index: number) => {
           if (segment.emojiId !== 0 && CustomEmojiStore.getInstance().imageUri(segment.emojiId).length > 0) {
             // F10：自定义表情——有图就画图（行内图随字号缩放），没图保留原字符
             ImageSpan(CustomEmojiStore.getInstance().imageUri(segment.emojiId))
@@ -3198,11 +3249,21 @@ export struct MessageBubble {
             .fontWeight(segment.bold ? FontWeight.Bold : FontWeight.Normal)
             .fontStyle(segment.italic ? FontStyle.Italic : FontStyle.Normal)
             .decoration(this.decorationOf(segment))
-            .fontColor(this.segmentColorOf(segment))
+            .fontColor(this.spoilerMasked(keyBase, index, segment) ? '#00000000' : this.segmentColorOf(segment))
+            .textBackgroundStyle(this.spoilerMasked(keyBase, index, segment) ?
+              MessageBubble.spoilerMaskStyle() : MessageBubble.CLEAR_BG)
             // 等宽字体：monospace 不可用时按列表回落 HarmonyOS Sans（fontFamily 官方支持逗号回落）
             .fontFamily(segment.code ? 'monospace, HarmonyOS Sans' : 'HarmonyOS Sans')
             .onClick((): void => {
               if (this.selectionMode) {
+                return;
+              }
+              const spoilerKey: string = this.spoilerKeyOf(keyBase, index);
+              if (segment.spoiler && !this.revealedSpoilers.has(spoilerKey)) {
+                // F37：点击剧透切片揭示明文（同切片再点 = 已揭示，走链接分支）
+                this.revealedSpoilers.add(spoilerKey);
+                this.spoilerTick += 1;
+                this.linkClickConsumed = true;
                 return;
               }
               if (segment.url.length > 0) {
@@ -3212,7 +3273,7 @@ export struct MessageBubble {
             })
           }
         }, (segment: RichSegment, index: number) =>
-        `${index}_${segment.text.length}_${segment.url.length}_${segment.emojiId}_${this.emojiRev}`)
+        `${index}_${segment.text.length}_${segment.url.length}_${segment.emojiId}_${this.emojiRev}_${this.spoilerTick}`)
       }
       .fontSize(fontSize)
       .lineHeight(lineHeight)
@@ -3225,6 +3286,9 @@ export struct MessageBubble {
       .onTextSelectionChange((start: number, end: number): void => {
         this.selectionStart = start;
         this.selectionEnd = end;
+        // F37：捕获选区所属节点上下文（引用块内嵌文本与正文坐标系不同）
+        this.selPlain = plain;
+        this.selSegments = segments;
       })
       // 接管可选文本的右键触发槽位：不接管时 ArkUI 会先弹系统默认文本右键菜单
       // （文档称默认仅 LONG_PRESS 响应，PC 实测右键也弹）再被气泡菜单顶掉 = 菜单闪现
@@ -3240,6 +3304,8 @@ export struct MessageBubble {
         .onTextSelectionChange((start: number, end: number): void => {
           this.selectionStart = start;
           this.selectionEnd = end;
+          this.selPlain = plain;
+          this.selSegments = segments;
         })
         .bindSelectionMenu(TextSpanType.TEXT, emptySelectionMenu(), TextResponseType.RIGHT_CLICK)
     }
@@ -3252,6 +3318,12 @@ export struct MessageBubble {
   /** 当前选区范围（onTextSelectionChange 持续跟踪；消息菜单按此分流「复制/翻译片段」） */
   private selectionStart: number = -1;
   private selectionEnd: number = -1;
+  /** F37：选区所属文本节点上下文（正文/引用块内嵌文本坐标系不同，由各节点回调捕获） */
+  private selPlain: string = '';
+  private selSegments: Array<RichSegment> = new Array<RichSegment>();
+  /** F37：剧透揭示态（key = 消息id:切片绝对起点；Set 变更靠 spoilerTick 驱动重建） */
+  @State spoilerTick: number = 0;
+  private readonly revealedSpoilers: Set<string> = new Set<string>();
 
   /**
    * 选区菜单工厂：保留系统复制/全选默认样式与触发条件（官方语义），追加「翻译」项。
@@ -3315,22 +3387,12 @@ export struct MessageBubble {
 
   /** 选区上下文是否有效（bubbleMenu 分流判定：有真实选中文字才显示「复制/翻译片段」） */
   private selectionActive(): boolean {
-    return this.currentSelectionText(this.activePlain(), this.activeSegments()).length > 0;
-  }
-
-  /** 当前可选文本的原文（文本气泡=正文；媒体气泡=caption） */
-  private activePlain(): string {
-    return this.model.text.length > 0 ? this.model.text : this.model.caption;
-  }
-
-  /** 当前可选文本的富文本切片（与 activePlain 配对） */
-  private activeSegments(): Array<RichSegment> {
-    return this.model.text.length > 0 ? this.model.segments : this.model.captionSegments;
+    return this.currentSelectionText(this.selPlain, this.selSegments).length > 0;
   }
 
   /** 复制当前选区（消息菜单「复制片段」动作） */
   private copySelection(): void {
-    const text: string = this.currentSelectionText(this.activePlain(), this.activeSegments());
+    const text: string = this.currentSelectionText(this.selPlain, this.selSegments);
     if (text.length === 0) {
       return;
     }
@@ -3345,6 +3407,26 @@ export struct MessageBubble {
    * 利用点击冒泡「子（Span）先、父（气泡）后」的顺序——Span 命中置位，气泡 onClick 首行检查并复位
    */
   private linkClickConsumed: boolean = false;
+
+  /** F37：剧透遮罩底样式（windowFg 低透明条，主题 token 取值；radius 必须 0——
+   *  文本整形会把 CJK 切成多个视觉 run，各 run 独立圆角底会在圆角处露缝断裂） */
+  private static spoilerMaskStyle(): TextBackgroundStyle {
+    const style: TextBackgroundStyle = { color: ChatUi.SPOILER_BG, radius: 0 };
+    return style;
+  }
+
+  /** F37：无背景样式（透明 = 不渲染背景，官方语义） */
+  private static readonly CLEAR_BG: TextBackgroundStyle = { color: '#00000000', radius: 0 };
+
+  /** F37：剧透切片 key（消息id + 节点基址 + 子集索引，跨正文/引用块唯一） */
+  private spoilerKeyOf(keyBase: string, index: number): string {
+    return `${keyBase}_${index}`;
+  }
+
+  /** F37：切片当前是否处于遮罩态（未揭示的 spoiler） */
+  private spoilerMasked(keyBase: string, index: number, segment: RichSegment): boolean {
+    return segment.spoiler && !this.revealedSpoilers.has(this.spoilerKeyOf(keyBase, index));
+  }
 
   /** 链接切片点击是否已消费（取用即复位；冒泡顺序保证 Span 先于气泡 onClick 置位） */
   private consumeLinkClick(): boolean {
@@ -3361,6 +3443,38 @@ export struct MessageBubble {
       }
     }
     return false;
+  }
+
+  /** F37：是否存在引用块切片（决定块级拆分渲染） */
+  private hasBlockQuote(segments: Array<RichSegment>): boolean {
+    for (const segment of segments) {
+      if (segment.blockQuote) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * F37：切片序列 → 块级 run 序列（连续 blockQuote 段为一个引用 run；
+   * 嵌套引用（quote 含 quote，schema 允许完全包含）在 run 内按普通行内切片渲染，不再递归加条）。
+   */
+  private splitQuoteRuns(segments: Array<RichSegment>): Array<QuoteRun> {
+    const runs: Array<QuoteRun> = [];
+    let offset: number = 0;
+    let current: QuoteRun | null = null;
+    for (const segment of segments) {
+      if (current === null || current.quote !== segment.blockQuote) {
+        current = new QuoteRun();
+        current.quote = segment.blockQuote;
+        current.absStart = offset;
+        runs.push(current);
+      }
+      current.segments.push(segment);
+      current.plain += segment.text;
+      offset += segment.text.length;
+    }
+    return runs;
   }
 
   /**
@@ -3694,4 +3808,12 @@ export function emptySelectionMenu() {
   Row()
     .width(0)
     .height(0)
+}
+
+/** F37：富文本块级 run（连续 blockQuote 段聚合；absStart = 在全消息文本中的绝对偏移） */
+export class QuoteRun {
+  quote: boolean = false;
+  segments: Array<RichSegment> = new Array<RichSegment>();
+  plain: string = '';
+  absStart: number = 0;
 }

@@ -55,6 +55,10 @@ export class ChatUi {
   static get SEARCH_BG(): string { return ThemeStore.pick('SEARCH_BG', '#242F3D'); } // 搜索框实测 rgb(36,47,61)（windowBgOver）
   static get INPUT_BG(): string { return ThemeStore.pick('INPUT_BG', '#17212B'); } // historyComposeAreaBg（平贴，非浮卡）
   static get ACCENT(): string { return ThemeStore.pick('ACCENT', '#5288C1'); } // windowBgActive（发送图标/主按钮）
+  /** F37 剧透遮罩底（windowFg 低透明叠加，深浅主题下与气泡底色均可辨；点击揭示） */
+  static get SPOILER_BG(): string { return ThemeStore.pick('SPOILER_BG', '#2EFFFFFF'); }
+  /** F37 引用块微底色（比气泡底微亮的整块底，衬左竖条） */
+  static get QUOTE_BG(): string { return ThemeStore.pick('QUOTE_BG', '#14FFFFFF'); }
   static get TEXT_PRIMARY(): string { return ThemeStore.pick('TEXT_PRIMARY', '#F5F5F5'); } // windowFg
   static get TEXT_SECONDARY(): string { return ThemeStore.pick('TEXT_SECONDARY', '#708499'); } // windowSubTextFg
   static get ICON_FG(): string { return ThemeStore.pick('ICON_FG', '#6C7883'); } // 顶栏/输入区图标实测色（windowSubTextFg 图标档）

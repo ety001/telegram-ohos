@@ -10,7 +10,7 @@
  * 实现为纯函数式数据投影（不改 TDLib 原对象），防御策略：
  * - offset/length 越界（负值 / 超长）钳制到 [0, text.length]，零长度 entity 丢弃；
  * - 相邻同样式片段合并（减少 Span 数量）；
- * - 未识别的 entity 类型按普通文本处理（custom_emoji/spoiler/block_quote 等，见 TdTextEntityType 注释）。
+ * - 未识别的 entity 类型按普通文本处理（media_timestamp/date_time 等，见 TdTextEntityType 注释）。
  *
  * 日志红线：本模块不产生日志（text/url 属消息内容）。
  */
@@ -32,11 +32,16 @@ export class RichSegment {
   url: string = '';
   /** F10 自定义表情 id（0 = 普通文本；UI 有贴纸时用 ImageSpan 替换该片段） */
   emojiId: number = 0;
+  /** F37 剧透文字：揭示前不可读（遮罩态），点击切片揭示 */
+  spoiler: boolean = false;
+  /** F37 引用块（blockQuote/expandableBlockQuote）：块级渲染（左竖条 + 微底色） */
+  blockQuote: boolean = false;
 
   /** 无任何样式（与纯文本等价，视图可走原 Text 路径） */
   isPlain(): boolean {
     return !this.bold && !this.italic && !this.underline && !this.strikethrough &&
-      !this.code && !this.link && this.url.length === 0 && this.emojiId === 0;
+      !this.code && !this.link && this.url.length === 0 && this.emojiId === 0 &&
+      !this.spoiler && !this.blockQuote;
   }
 }
 
@@ -125,6 +130,12 @@ export class RichText {
       if (segment.link) {
         flags += 32;
       }
+      if (segment.spoiler) {
+        flags += 64;
+      }
+      if (segment.blockQuote) {
+        flags += 128;
+      }
       fp += `_${flags}:${segment.url.length}:${segment.emojiId}`;
     }
     return fp;
@@ -174,6 +185,14 @@ export class RichText {
       case TdTextEntityType.CUSTOM_EMOJI:
         // 片段文本是 emoji 的 fallback 字符；有贴纸就画图，没有就保留原字符
         segment.emojiId = range.emojiId;
+        break;
+      case TdTextEntityType.SPOILER:
+        segment.spoiler = true;
+        break;
+      case TdTextEntityType.BLOCK_QUOTE:
+      case TdTextEntityType.EXPANDABLE_BLOCK_QUOTE:
+        // expandable 同块级渲染（折叠/展开交互属后续迭代，实体语义记录在 TdConstants）
+        segment.blockQuote = true;
         break;
       case TdTextEntityType.BOLD:
         segment.bold = true;
@@ -228,9 +247,11 @@ export class RichText {
 
   private static sameStyle(a: RichSegment, b: RichSegment): boolean {
     // emojiId 必须参与比较：否则自定义表情片段会被并入相邻纯文本，样式信息丢失（F10 实测）
+    // spoiler/blockQuote 同理（F37）：合并会丢失遮罩/块级渲染边界
     return a.bold === b.bold && a.italic === b.italic && a.underline === b.underline &&
       a.strikethrough === b.strikethrough && a.code === b.code && a.link === b.link &&
-      a.url === b.url && a.emojiId === b.emojiId;
+      a.url === b.url && a.emojiId === b.emojiId && a.spoiler === b.spoiler &&
+      a.blockQuote === b.blockQuote;
   }
 
 }

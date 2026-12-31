@@ -320,16 +320,22 @@ export class TdType {
 
 /**
  * TextEntityType 子类型（formattedText.entities[].type['@type']，M5 富文本渲染）。
- * 1.8.63 td_api.tl（commit f06b0bac）逐条核对；未列出的类型（custom_emoji/spoiler/block_quote/
- * media_timestamp/date_time）M5 暂按普通文本渲染（贴纸面板/剧透遮罩等属后续迭代）。
- */
-export class TdTextEntityType {
+  * 1.8.63 td_api.tl（commit f06b0bac）逐条核对；未列出的类型（media_timestamp/date_time 等）
+  * 暂按普通文本渲染（占位不崩溃）。
+  */
+ export class TdTextEntityType {
   static readonly BOLD: string = 'textEntityTypeBold';
   /** F10：自定义表情实体（entity 内带 custom_emoji_id） */
   static readonly CUSTOM_EMOJI: string = 'textEntityTypeCustomEmoji';
   static readonly ITALIC: string = 'textEntityTypeItalic';
   static readonly UNDERLINE: string = 'textEntityTypeUnderline';
   static readonly STRIKETHROUGH: string = 'textEntityTypeStrikethrough';
+  /** F37：剧透文字（点击揭示前不可读；td_api.tl:5345） */
+  static readonly SPOILER: string = 'textEntityTypeSpoiler';
+  /** F37：引用块（左侧竖条 + 微底色；td_api.tl:5357） */
+  static readonly BLOCK_QUOTE: string = 'textEntityTypeBlockQuote';
+  /** F37：可折叠引用块（同 BlockQuote 渲染，折叠交互属后续迭代；td_api.tl:5360） */
+  static readonly EXPANDABLE_BLOCK_QUOTE: string = 'textEntityTypeExpandableBlockQuote';
   static readonly CODE: string = 'textEntityTypeCode';
   static readonly PRE: string = 'textEntityTypePre';
   static readonly PRE_CODE: string = 'textEntityTypePreCode';

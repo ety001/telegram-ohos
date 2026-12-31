@@ -52,6 +52,8 @@ export class ThemeStore {
     m['INPUT_BG'] = '#FFFFFF';
     m['ACCENT'] = '#3390EC';
     m['ACCENT_DISABLED'] = '#A9D4F0'; // 浅色禁用按钮（day-blue 系按钮灰化近似）
+    m['SPOILER_BG'] = '#1F000000'; // F37 剧透遮罩（windowFg 黑 12%，白/绿气泡上可辨）
+    m['QUOTE_BG'] = '#0D000000'; // F37 引用块微底色（windowFg 黑 5%）
     m['TEXT_PRIMARY'] = '#000000';
     m['TEXT_SECONDARY'] = '#999999';
     m['ICON_FG'] = '#A0A0A0';
